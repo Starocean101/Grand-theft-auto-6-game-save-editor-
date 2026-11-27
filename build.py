@@ -1,0 +1,18 @@
+"""Build index.html: inline src/engine.js, data/names.json and data/cars.json into src/template.html.
+
+    python3 build.py
+"""
+import json
+import os
+
+root = os.path.dirname(os.path.abspath(__file__))
+names = json.load(open(os.path.join(root, "data", "names.json"), encoding="utf-8"))
+cars = json.load(open(os.path.join(root, "data", "cars.json"), encoding="utf-8"))
+tpl = open(os.path.join(root, "src", "template.html"), encoding="utf-8").read()
+engine = open(os.path.join(root, "src", "engine.js"), encoding="utf-8").read()
+assert "</script" not in engine.lower()
+blob = json.dumps(names, separators=(",", ":")).replace("<", "\\u003c")
+carblob = json.dumps(cars, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+out = tpl.replace("/*NAMES*/", blob, 1).replace("/*CARS*/", carblob, 1).replace("/*ENGINE*/", engine, 1)
+open(os.path.join(root, "index.html"), "w", encoding="utf-8").write(out)
+print(f"index.html: {len(out.encode('utf-8')):,} bytes, {len(names)} names, {len(cars)} car models")

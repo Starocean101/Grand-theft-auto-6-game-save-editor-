@@ -1,0 +1,14 @@
+This project includes data derived from the SaveRift GTA VI catalog
+(https://github.com/SaveRift/SaveRift-Ecosystem), used in data/cars.json and index.html.
+That data is licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Its notice reads:
+
+  SaveRift GTA VI game connector and public catalog scaffold.
+  Copyright 2026 SaveRift contributors.
+  Licensed under the Apache License, Version 2.0.
+  Grand Theft Auto and related marks are the property of their respective owners.
+  This community project is not affiliated with Rockstar Games, Take-Two Interactive,
+  Microsoft or Sony Interactive Entertainment.
+
+The wallet and car badge images embedded in index.html are designs by @achagamestudio,
+used with permission.

@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA 6 Save Editor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c5a5f'/%3E%3Crect x='12' y='34' width='40' height='14' rx='3' fill='%23cbe7bf'/%3E%3Crect x='12' y='24' width='40' height='14' rx='3' fill='%23cbe7bf' stroke='%230c5a5f' stroke-width='2'/%3E%3Crect x='12' y='14' width='40' height='14' rx='3' fill='%23c81f5b' stroke='%230c5a5f' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE work tool for a hobbyist, carrying Leonida's colours
+   IDEA a cash count: the save's money shown as the money boxes the game actually stores
+   PICTURE full-width teal band of bill stacks, one per money box, each filled to its share of that box's capacity, previewing edits live
+   COLOUR white ground, Vice-water teal field, flamingo pink actions, bill green and paper cream
+   TYPE Anton for title and figures + IBM Plex Sans, Plex Mono for hashes and paths
+   LAYOUT title row; teal band (figures + controls left, stacks right; stacked on phone); tabs; sticky save bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1314);--ink:light-dark(#121416,#edf2f1);--dim:light-dark(#5b6568,#9aa6a8);--line:light-dark(#d8dfdd,#2a3336);--panel:light-dark(#f4f7f6,#161c1e);--teal:#0c5a5f;--teal2:#0a4a4f;--pink:light-dark(#d92766,#ff5c93);--pinkbg:light-dark(#fde7ef,#3a1424);--good:light-dark(#1e7a45,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{padding-top:22px;padding-bottom:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font:400 clamp(34px,5vw,48px)/1.05 Anton,Impact,sans-serif;letter-spacing:-.01em;margin:0}
+.status{margin:6px 0 0;color:var(--dim);font-size:15px;overflow-wrap:anywhere}
+.open{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);max-width:100%}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn.primary{background:#c81f5b;border-color:#c81f5b;color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.cash{background:linear-gradient(180deg,var(--teal),var(--teal2));color:#fff;padding-top:22px;padding-bottom:22px}
+.cashgrid{display:grid;gap:18px 28px}
+@media(min-width:900px){.cashgrid{grid-template-columns:minmax(280px,340px) minmax(0,1fr);grid-template-rows:auto 1fr}.pic{grid-column:2;grid-row:1/3;min-height:320px}}
+.recs{display:flex;flex-wrap:wrap;gap:8px}
+.rec{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.rec b{font:400 18px Anton,Impact,sans-serif;letter-spacing:.01em}
+.rec.on{background:#fff;color:var(--teal)}
+.total{margin:14px 0 0;font:400 clamp(44px,6vw,64px)/1 Anton,Impact,sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.sub{margin:6px 0 0;color:#d4ecea;font-size:15px}
+.pic{position:relative;min-height:210px}
+.pic>svg{position:absolute;inset:0;width:100%;height:100%}
+.slot{fill:rgba(255,255,255,.1)}
+.bill{fill:#c9e9bd}
+.bill.new{fill:#ffc9db;stroke:#ff5c93;stroke-width:1.2}
+.bill.chg{fill:#eaf9cf;stroke:#fff;stroke-width:.8}
+.strap{fill:#f4ebcf;opacity:.95}
+.none{fill:#d4ecea;font:15px "IBM Plex Sans",sans-serif}
+.slot.unk{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.55);stroke-dasharray:3 3}
+.slot.ghost{fill:none;stroke:rgba(255,255,255,.4);stroke-dasharray:4 4}
+.cap{fill:#d4ecea;font:12px "IBM Plex Mono",monospace}
+.xtra{fill:#ffc9db;font:600 12px "IBM Plex Sans",sans-serif}
+.glab{fill:#d4ecea;font:500 13px "IBM Plex Sans",sans-serif}
+.glab.on{fill:#fff;font-weight:600}
+.gline{stroke:rgba(255,255,255,.35);stroke-width:2}
+.gline.on{stroke:#fff;stroke-width:3}
+.accts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.saves{display:grid;gap:10px}
+.save{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.save.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
+.save img,.save .noimg{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
+.save .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.save .meta span{font-size:14px;overflow-wrap:anywhere}
+.save .btn{flex:none}
+@media (max-width:520px){.save{flex-wrap:wrap}.save img,.save .noimg{width:96px}}
+.badge{width:22px;height:22px;vertical-align:-6px;margin-right:6px;border-radius:50%}
+.btn.small{min-height:34px;padding:0 10px;font-size:13px;margin-top:6px}
+.seg svg{width:18px;height:18px;vertical-align:-4px;margin-right:6px}
+.seg{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:600 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.seg.on{background:#fff;color:var(--teal);border-color:#fff}
+.seg:disabled{opacity:.4;cursor:not-allowed}
+.seg:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.money label{font-weight:600;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.money input#amount{flex:1 1 180px;font:400 22px Anton,Impact,sans-serif;letter-spacing:.02em;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;min-height:44px}
+.money input#amount::placeholder{color:#a9cfcc}
+.presets button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.presets button:hover{background:rgba(255,255,255,.12)}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:400}
+.check input{width:18px;height:18px;accent-color:var(--pink)}
+.msg{margin:10px 0 0;font-size:15px;min-height:1.5em;color:#fff}
+.msg.bad{color:#ffd0df}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding-top:6px;scrollbar-width:thin}
+.tab{flex:0 0 auto;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}
+.tab.on{color:var(--ink);border-bottom-color:var(--pink)}
+main{padding-top:20px}
+.cols{display:grid;gap:18px}
+@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+h3{margin:0 0 10px;font:600 17px "IBM Plex Sans",sans-serif}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--dim);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.q{width:9.5em;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.plate{width:8.5em;text-align:left;font-family:"IBM Plex Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.tools input:not([type=checkbox]){flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.hint{color:var(--dim);font-size:15px;margin:0 0 12px}
+.chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.chip.t{background:var(--pinkbg);border-color:transparent}
+.dim{color:var(--dim)}
+.steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:400 28px Anton,Impact,sans-serif;color:var(--pink)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.tree{font-size:15px}
+.tree .kv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tree details{margin:4px 0 4px 14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+.barin{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.barin .grow{flex:1 1 240px}
+#count{font-weight:600}
+#note{display:block;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+#note.bad{color:var(--pink)}
+#note.good{color:var(--good)}
+#loglist{margin:6px 0 0;padding-left:18px;font-size:14px;max-height:30vh;overflow:auto}
+.drop{outline:3px dashed var(--pink);outline-offset:-10px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}.pic{min-height:190px}}
+@media(prefers-reduced-motion:no-preference){.bill{transition:fill .2s}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>GTA 6 Save Editor</h1>
+      <p id="status" class="status">Open the zip Garlic Saves gave you (PPSA01547). It's read and rebuilt in this page; nothing is uploaded.</p>
+    </div>
+    <div class="open">
+      <select id="target" aria-label="Save file to edit" hidden></select>
+      <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
+      <input id="file" type="file" multiple hidden>
+    </div>
+  </div>
+</header>
+
+<section class="cash band" aria-label="Money">
+  <div class="wrap cashgrid">
+    <div>
+      <div id="recs" class="recs" role="tablist" aria-label="Character record"></div>
+      <p class="total" id="total">$0</p>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div id="pic" class="pic" aria-hidden="true"></div>
+    <form id="moneyform" class="money" autocomplete="off">
+      <div class="accts" id="accts" role="group" aria-label="Which money to change"></div>
+      <label for="amount" id="amountlabel">New amount</label>
+      <div class="row">
+        <input id="amount" inputmode="numeric" placeholder="e.g. 1,000,000">
+        <button class="btn primary" id="applymoney" type="submit">Apply</button>
+      </div>
+      <div class="row presets" id="presets"></div>
+      <p id="moneymsg" class="msg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<nav class="tabs band" id="tabs" role="tablist" aria-label="Sections"></nav>
+<main class="band"><div class="wrap" id="panel"></div></main>
+
+<div class="bar" id="bar">
+  <div class="barin">
+    <div class="grow">
+      <span id="count">No changes yet</span>
+      <span id="note" role="status"></span>
+      <details id="logwrap" hidden><summary>Change log</summary><ol id="loglist"></ol></details>
+    </div>
+    <button class="btn" id="reset" type="button" disabled>Reset</button>
+    <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
+  </div>
+</div>
+
+<script type="application/json" id="names">{"0x002f77d9":"pedappearance","0x034ac965":"hit","0x04044647":"tank","0x047430ea":"gym","0x049177fe":"electronics","0x072b3ff4":"player_jason","0x0787d01e":"tipping","0x07b3c2bf":"tollbooth","0x08dcb100":"taxis","0x0903c14b":"arms","0x0980b953":"nails","0x09cae121":"accomplice","0x0a19a19f":"partner","0x0a1d2e2d":"convenience","0x0b71a8a7":"advanced","0x0c04126d":"pawnshop","0x0c4f9f31":"vandalismlaw","0x0d05319f":"ammo_rifle","0x0dc60d2b":"speeder","0x0f00bc17":"vandalism","0x0f678e23":"time","0x0fbfda6f":"ammo_sporting","0x0fc98b60":"walter","0x10b73976":"challengesunlocked","0x1187e909":"stealthrunning","0x11ca4541":"law","0x124563ff":"outfits","0x125b4637":"ammo","0x16e8faec":"combatfocus","0x18310f2a":"travelled","0x186b4155":"takedown","0x18a68431":"stolen","0x19759604":"unlocked","0x198530f1":"plane","0x19b39fbd":"counter","0x1a10b2a1":"transport","0x1a9a4962":"kat","0x1ab68ed9":"throat","0x1b60404d":"id","0x1c2b2213":"male","0x1cd859ac":"coke","0x1ce5644c":"vehicleweapon","0x1fc6d6c0":"downtown","0x1fef187b":"drequan","0x20e48144":"square","0x21139f32":"glasses_raised","0x21fe96e9":"runover","0x2283966d":"karin","0x24fee321":"pat","0x257e5bac":"jason","0x2609278b":"warehouse","0x2791e101":"impound","0x27e0ea64":"healthy","0x28881ded":"shirley","0x28c2ae44":"bestscore","0x28f07cba":"brute","0x2913c629":"brian","0x29bf0dee":"currentlevel","0x2a13d29a":"black","0x2a1d4bf0":"murder","0x2b393413":"linda","0x2bbea605":"dingus","0x2c89e9c5":"numcompleted","0x2c99b768":"keys","0x2cb23b15":"danny","0x2eabe1b1":"poison","0x2edf4afc":"gunshop","0x2f043da1":"whiffler","0x2fe5af54":"lucia","0x31ffe8bb":"fishing","0x3389fae9":"andy","0x339ebdba":"circumcision","0x34d90761":"ped","0x350bcc77":"wardrobe","0x351391b1":"sports","0x362e5b2f":"completed","0x364af829":"cover","0x36efdb93":"walking","0x377360e3":"fathom","0x37a41bb6":"wasted","0x388872ff":"truffade","0x38d89c16":"throwing","0x3a0eb4fd":"animal","0x3a15db98":"bank","0x3aa5d196":"garment","0x3b8f078a":"melee","0x3bf7aa25":"scold","0x3c8e7b9d":"train","0x3cd82f9f":"ambrosia","0x3ce8b04e":"clothingshop","0x3d60c83d":"grotti","0x41aac99d":"trespass","0x439a2ae5":"gun","0x43ac174c":"intimidation","0x43d760cb":"tattoo","0x43f665b1":"albany","0x44e21c90":"base","0x4538c3b2":"aircraft","0x456ebf8c":"brown","0x45835226":"all","0x45ee0036":"exercise","0x46fd1bd8":"hamlet","0x4806ccca":"vault","0x48b9fa8e":"jewelrypawn","0x48c58e62":"sp_player","0x4929d77a":"assault","0x4951a688":"chest","0x4a7f0e41":"human","0x4c2f1836":"zenith","0x4c98087b":"ammo_sniper","0x4deba2cd":"decker","0x4f31c2d3":"character","0x51029d88":"pawnweapon","0x51871bc9":"totaltime","0x51af2b7e":"beginner","0x53a1ec2c":"makeup","0x53a48be2":"rampagelaw","0x540d4f03":"tattooshop","0x543652ce":"drink","0x55176180":"pfister","0x555cbc21":"bf","0x5633f9d5":"ammo_molotov","0x57779727":"combat","0x578d6513":"canoe","0x5864237f":"hungry","0x59489036":"ascot","0x5b5d91fd":"parachute","0x5da2a411":"swimming","0x5dd25bac":"weaponsshop","0x5e278718":"buckingham","0x5f1c67fb":"challengecompleted","0x5fc15014":"threatenlaw","0x5fef989b":"clothessports","0x602915c5":"hands","0x602f31ab":"basketball","0x608654e8":"threaten","0x60bc6183":"sirius","0x612920b7":"fish","0x61cf93d6":"clean","0x630aa491":"flashlight","0x64356159":"ammo_revolver","0x64a6746f":"maibatsu","0x650f93d8":"stamina","0x654a929e":"lockbox","0x6571c282":"rhinotank","0x65d2641d":"theft","0x66593d26":"found","0x669d4278":"unaware","0x66a074ff":"murderanimal","0x67d26872":"flags","0x686daa86":"sunglasses","0x68ab84b5":"running","0x68c27e33":"version","0x6910f770":"boat","0x69697274":"car","0x69e6cd7e":"cash","0x69f61675":"clarion","0x6a2a4a2a":"minigun","0x6a8967fd":"wallet","0x6aa1343f":"ammo_mg","0x6bad79f2":"feed","0x6c7d23b8":"ammo_smg","0x6cd8740f":"hairshop","0x6d155a1b":"female","0x6ddc7642":"souvenir","0x6e9dba64":"doe","0x6f0783f5":"player","0x6f6a1339":"portgellhorn","0x6ffa9dd3":"enemy","0x7031448e":"dunk","0x705b85bd":"coil","0x705f9089":"western","0x715d2c95":"donnie","0x725ce4e1":"numfound","0x7267abb1":"griffin","0x72e6ef74":"armor","0x737daec2":"willard","0x743d4f54":"ammo_pistol","0x74a0bcb7":"stealth","0x74b31be3":"vehicles","0x77619651":"kenton","0x77dd4010":"rotation","0x798a1e3b":"drown","0x7a2bba25":"weapon_container","0x7afe7032":"studied","0x7b90b7d3":"trainrobbery","0x7bcb8955":"ammo_marksman","0x7d6ba517":"alcohol","0x7d7625d3":"cliffhangerjason","0x7f35e4f5":"score","0x7f85cc27":"weaponsdiscovered","0x7fdaf325":"vehiclesdiscovered","0x7fe3deb8":"basketballscore","0x803e392c":"weapons","0x80409109":"bar","0x8059c6ef":"civilian","0x80644999":"crate","0x812c088e":"armed","0x840a9c18":"rifle","0x844f38f7":"schyster","0x84533f51":"head","0x845acae3":"numcollected","0x847b0052":"crest","0x856288d6":"stealthmelee","0x8576521b":"raul","0x864b03ae":"hair","0x8650f673":"legs","0x869fa957":"displacement","0x87d9d8eb":"tired","0x87e51030":"dancing","0x8870468e":"healthstate","0x88a6fd89":"jacksheepe","0x89f230a2":"front","0x89f3b0f2":"chester","0x8a04ad88":"besttime","0x8a4450cc":"stanley","0x8a5573ea":"blue","0x8c060170":"owner","0x8ce68c05":"assaultanimal","0x8dd3e414":"orange","0x8e3131d9":"declasse","0x8e6ea1b9":"streak","0x8f8b4b2d":"streakbest","0x90083d3b":"ammo_shotgun","0x908033a2":"barbermakeup","0x909572cc":"tyrone","0x91f9a755":"busted","0x92449268":"payday","0x9257f5d5":"annis","0x92858a5c":"theftvehicle","0x929ff5d0":"tuff","0x92ec799f":"legs_patriot","0x93f7c790":"cap","0x949ced0e":"buck","0x9681ded9":"generic","0x973f529a":"barber","0x9752184e":"kills","0x982c418f":"yellow","0x9872324c":"red","0x98787966":"swat","0x9925c067":"hats","0x995ca3c1":"copcar","0x99be14c5":"rampage","0x9b943939":"bicycle","0x9c0e774c":"weight","0x9c5ee034":"super","0x9c8cb2dc":"moses","0x9dcaff51":"healthmax","0x9e20c73c":"collectibles","0x9eee75df":"accuracy","0x9f3b8205":"venus_gym","0x9fc5c882":"ammo_minigun","0xa0133787":"bird","0xa0be9a09":"mammoth","0xa1a4b648":"challengescompleted","0xa20abac2":"pocket","0xa2663418":"underwater","0xa34b1939":"food","0xa406ae12":"groin","0xa449dad3":"imponte","0xa48a9672":"heart","0xa49d0765":"money","0xa49e591c":"cop","0xa543bd1c":"shitzu","0xa645efd0":"mario","0xa661aee3":"shooting","0xa7bccf23":"hvy","0xa8f8ebf4":"vandalismvehicle","0xa9473ab4":"style","0xaa4896aa":"fall","0xaa762282":"specs","0xaaac6cc5":"exploded","0xab1347a3":"relationship","0xab878209":"cottoncaddy","0xaca35019":"weaponaccuracy","0xacd7918c":"nagasaki","0xace947d1":"mtl","0xad7b0d61":"progen","0xad7b8c13":"military","0xae295a5d":"squat","0xae6e9c22":"story","0xae8a0040":"pawn","0xb07acd63":"burglary","0xb0acd115":"interest","0xb2f35c25":"true","0xb344e359":"card","0xb383ef50":"safe","0xb3d8d3f0":"temperament","0xb4868845":"shotgun","0xb68e74bd":"shoe","0xb6a08329":"knife","0xb75b9928":"independent","0xb8650d01":"loan","0xb8d2287f":"osprey","0xb94fc338":"criminal","0xb95219d4":"storymissions","0xb9df516f":"trunks","0xba2d509b":"ammo_turret","0xba36579a":"muscle","0xbbd57bed":"empty","0xbc06a36a":"pegassi","0xbce54899":"staminamax","0xbcf03fc1":"standard","0xbfd1f25b":"nonenemy","0xc17af4b3":"deaths","0xc1f2e09d":"obey","0xc2286f01":"clothing","0xc277344c":"unhealthy","0xc287a3e0":"murderlaw","0xc2974024":"seashark","0xc33ec64c":"bravado","0xc3af76d6":"electronicspawn","0xc44a908a":"robbery","0xc52b5a8b":"meleeweapon","0xc70bcaab":"flyingbird","0xc71dbe0e":"randy","0xc98031bf":"treadmill","0xc9ea0b3b":"hair_concealed","0xcbaaacff":"tattoos","0xcee93e37":"longesttime","0xcf2a30f6":"rugger","0xcff2a212":"bleed","0xd058819f":"player_lucia","0xd0bc4475":"investment","0xd244e9cb":"clothes","0xd30a036b":"fire","0xd3f50e77":"heli","0xd412c697":"trophy","0xd425fe2c":"vapid","0xd634a96c":"venus","0xd6731636":"character_rank","0xd85c6e4d":"jewelry","0xd93d54af":"weed","0xd94afe36":"health","0xd96bffe7":"appearance","0xda956bab":"pool","0xdac1fba7":"vaultrobbery","0xdb188b8a":"vicebeach","0xdb18c40e":"unarmedassault","0xdbe4bf79":"shop","0xdbe8d256":"total","0xdc517de9":"adrenaline","0xdc60d2e9":"item_duvet","0xdc6cb343":"valuestolen","0xdd245b9c":"vehicle","0xdd4d4560":"assaultlaw","0xdd91088f":"explosion","0xdeb3e8b0":"capri","0xdf3407b5":"any","0xdf6c82e6":"age","0xdf84f48b":"inner","0xe0555cdd":"timedriving","0xe07b4d37":"outfit_quaquaversal","0xe118b47e":"rank","0xe16a1e0e":"secretly","0xe179d184":"lapwing","0xe1a072e3":"execution","0xe2640af2":"canis","0xe391e9e5":"focus","0xe3d3278c":"acquired","0xe6657b17":"properties","0xe68a4a98":"weapon","0xe70fdae9":"ocelot","0xe71c90bb":"vicki","0xe72af09f":"boobie","0xe77840dc":"bike","0xe8f61e78":"armour","0xea5d9ff6":"fastestspeed","0xebfd59b5":"raised","0xf21da8b2":"master","0xf24db8b1":"till","0xf2be5437":"intermediate","0xf2d189b2":"liquor","0xf6cc87d3":"dinka","0xf7550e55":"cal","0xf78692bf":"gut","0xf797cfa7":"fastesttime","0xf7df3bd4":"grill","0xf868a755":"interstate","0xf917e217":"dismembered","0xfa9776a4":"stolenvehicle","0xfbcea1b7":"principe","0xfcc7049b":"kiosk","0xfe9efef6":"jobuilt","0xff8e60ab":"bankrobbery","0x2144350e":"ammo_thrown_grenade","0x9aaa64ac":"ammo_thrown_flashbang","0xf84b15c2":"ammo_thrown_bomb","0xb0117842":"slotid_ammo","0x8b1fc4ec":"inv_item_sniper_std"}</script>
+<script type="application/json" id="cars">{"0x00abb0c0":["carbonrs","Nagasaki Carbon RS","Nagasaki","Bikes","c"],"0x00e83c17":["hermes","Albany '50 Hermes","Albany","Muscle Cars","c"],"0x015e402d":["eboost","Shift-E FAN-E","Shift-E","Bikes","c"],"0x0273c534":["flatdeck","Hulls Flatdeck","Hulls","Watercraft","c"],"0x02e19879":["tiptruck","Declasse D7700","Declasse","Trucks","c"],"0x0443b4f4":["declasse500","Declasse '55 Bobcat 500","Declasse","Muscle Cars","c"],"0x04ce68ac":["dominator","Vapid Dominator","Vapid","Muscle Cars","c"],"0x05071b2d":["duster2","Lapwing 300-H","Lapwing","Aircraft","c"],"0x0535315e":["Pulsebike","Pulsebike","","Bikes","c"],"0x067bc037":["coquette","Invetero Coquette","Invetero","Sports","c"],"0x070da056":["wymankitcar","Reynolds Kit Car","Reynolds","Sports","c"],"0x07f1287f":["muckspreader","muckspreader","","Trailers","c"],"0x08852855":["baller2","Gallivanter Baller","Gallivanter","SUVs","c"],"0x08a1e122":["traileruld1","Trailer","","Trailers","c"],"0x0a90ed5c":["phantom3","JoBuilt '81 Phantom Custom","JoBuilt","Trucks","c"],"0x0aaa8b43":["sovereign107","Western Sovereign 107","Western","Bikes","c"],"0x0b6cd7a4":["bandito","BF '77 Bandito","BF","Off-Road Vehicles","c"],"0x0bba2261":["elegy","Annis '90 Elegy","Annis","Coupes","c"],"0x0bee388d":["digger","B3000 Excavator","","Industrial","c"],"0x0d4e5f4d":["cheetah2","Grotti '95 Cheetah","Grotti","Supercars","c"],"0x1004eda4":["tulip2","Declasse '78 Tulip M-100","Declasse","Muscle Cars","c"],"0x1044926f":["tempesta","Pegassi Tempesta","Pegassi","Supercars","c"],"0x11598105":["trotter","Willard '95 Trotter","Willard","Vans","c"],"0x11cbc051":["verus","Dinka Verus","Dinka","Bikes","c"],"0x12516aec":["swamp","Bravado Swamp Blaster","Bravado","Off-Road Vehicles","c"],"0x14d69010":["chino","Dundreary chino","Dundreary","Muscle Cars","c"],"0x1517d4d9":["polmav","Police Maverick","","Aircraft","c"],"0x16186345":["chavosxs","Dinka Chavos XS","Dinka","Sedans","c"],"0x1635c007":["vigero3","Declasse Vigero ZX Convertible","Declasse","Muscle Cars","c"],"0x1677cbb9":["granger3600lx","Declasse Granger 3600LX","Declasse","SUVs","c"],"0x16c43d15":["montagnexl","Vapid Montagne XL","Vapid","SUVs","c"],"0x17420102":["cliffhanger","Western '72 Cliffhanger","Western","Bikes","c"],"0x1779bdf3":["yougaxl","Bravado '79 Youga XL","Bravado","Vans","c"],"0x17b17bf8":["bison1800","Bravado Bison 1800","Bravado","Pickups","c"],"0x17df5ec2":["squalo","Shitzu Squalo","Shitzu","Watercraft","c"],"0x185e2ff3":["outlaw","Mer-Can Outlaw","Mer-Can","Off-Road Vehicles","c"],"0x194c4397":["blast","Mer-Can Blast","Mer-Can","Off-Road Vehicles","c"],"0x194ee929":["TRAINCAR2","AML C2","","Trains","c"],"0x196f9418":["dominator7","Vapid Dominator '65","Vapid","Muscle Cars","g"],"0x1aba13b5":["cruiser","Walter Cruiser","Walter","Bikes","c"],"0x1b8165d3":["jubilee","Buckingham Jubilee","Buckingham","SUVs","c"],"0x20898aff":["crusher","Walter Crusher","Walter","Bikes","c"],"0x20fe4623":["pmp700","Schyster PMP 700","Schyster","Sedans","c"],"0x2189d250":["APC","Hauners APC","Hauners","Military","c"],"0x21eee87d":["packer","MTL Packer","MTL","Trucks","c"],"0x220b7718":["pontoon","Hulls Pontoon","Hulls","Watercraft","c"],"0x23ca25f2":["hustler","Vapid '32 Hustler","Vapid","Coupes","c"],"0x255fc509":["fortune","Rugger Fortune","Rugger","Watercraft","c"],"0x25676eaf":["fcr","Übermacht FCR 1000","Übermacht","Bikes","c"],"0x258c9364":["astron","Pfister Astron","Pfister","SUVs","c"],"0x26321e67":["lectro","Principe Lectro","Principe","Bikes","c"],"0x270b486f":["bombora","Bombora S23 CCS","Bombora","Watercraft","c"],"0x28b67aca":["contender","Karin Contender","Karin","Pickups","c"],"0x28eab80f":["drafter","Obey 8F Drafter","Obey","Coupes","c"],"0x2954a08a":["iota","Maibatsu Iota","Maibatsu","Trucks","c"],"0x2a083060":["lasso","Willard '90 Lasso","Willard","Coupes","c"],"0x2a54c47d":["supervolito","Buckingham SuperVolito","Buckingham","Aircraft","c"],"0x2a72beab":["trailersmall","trailersmall","","Trailers","c"],"0x2b7f9de3":["slamvan","Vapid slamvan","Vapid","Muscle Cars","c"],"0x2bd3b846":["stanier55","Vapid '55 Stanier","Vapid","Muscle Cars","c"],"0x2d6d913b":["alvinov1","Principe Alvino V1","Principe","Bikes","c"],"0x2ea68690":["RHINO","Hauners Rhino Tank","Hauners","Military","c"],"0x2ef89e46":["sanchez","Maibatsu Sanchez","Maibatsu","Bikes","c"],"0x2f03547b":["buzzard","Bottcher Buzzard","Bottcher","Military","c"],"0x32b91ae8":["biff","Cartright Biff","Cartright","Trucks","c"],"0x32e37f93":["Airgator","Airgator Airboat 09","Airgator","Watercraft","c"],"0x32f45821":["arcturus","Dundreary arcturus","Dundreary","Coupes","c"],"0x33f2dea5":["stanierg2","Vapid Stanier G2","Vapid","Sedans","c"],"0x34cfa6fa":["schutzen","Benefactor Schutzen","Benefactor","Coupes","c"],"0x34dd8aa1":["intruder","Karin Intruder","Karin","Sedans","c"],"0x35ed670b":["mule","Maibatsu Mule","Maibatsu","Trucks","c"],"0x36848602":["mesa","Canis Mesa","Canis","SUVs","c"],"0x36e13b7a":["trailerwyman","trailerwyman","","Trailers","c"],"0x36f2d2cf":["buffalo6","Bravado '19 Buffalo","Bravado","Sedans","c"],"0x375e35b9":["furrowTC2350","Stanley Furrow TC 2350","Stanley","Industrial","c"],"0x3944d5a0":["furia","Piccia Furia","Piccia","Supercars","c"],"0x39d6779e":["duster","Bottcher Duster","Bottcher","Aircraft","c"],"0x39da2754":["sultan","Emperor Sultan","Emperor","Sports","c"],"0x39dd8bb8":["reclaimer","Vapid Reclaimer","Vapid","Pickups","c"],"0x3a196cea":["feroci","Karin feroci","Karin","Sedans","c"],"0x3a23b2a1":["sprayer","Sprayer","","Trailers","c"],"0x3adb9758":["sugoi","Dinka Sugoi","Dinka","Sedans","c"],"0x3c4e2113":["coquette2","Invetero '64 Coquette","Invetero","Muscle Cars","c"],"0x3c7261b2":["blade500","Blade 500","Blade","Watercraft","c"],"0x3cc7f596":["graintrailer","graintrailer","","Trailers","c"],"0x3d29cd2b":["youga2","Bravado '74 Youga","Bravado","Vans","c"],"0x3d8bfbdc":["Trailerbox","Trailer","","Trailers","c"],"0x3d961290":["dinghy","Dingus dinghy","Dingus","Watercraft","c"],"0x3dee5eda":["blista2","Dinka '85 Blista","Dinka","Coupes","c"],"0x3e3d1f59":["thrax","Truffade Thrax","Truffade","Supercars","c"],"0x3e5dc117":["moocher","Willard '83 Moocher","Willard","Vans","c"],"0x3f119114":["jet","Bottcher jet","Bottcher","Aircraft","c"],"0x3fc5d440":["bobcatxl","Declasse '84 Bobcat XL","Declasse","Pickups","c"],"0x4339cd69":["tribike","Endurex Aerobike","Endurex","Bikes","c"],"0x43779c54":["bmx","Tuff BMX","Tuff","Bikes","c"],"0x440851d8":["comet7","Pfister Comet S2","Pfister","Sports","c"],"0x44546439":["bfinjection4","BF '73 Injection","BF","Off-Road Vehicles","c"],"0x44623884":["caddy","Maibatsu Caddy","Maibatsu","Utility","c"],"0x4543b74d":["rumpo","Vapid Rumpo","Vapid","Vans","c"],"0x457926d1":["riataclassic","Vapid '70 Riata","Vapid","SUVs","c"],"0x45990315":["ridgway","Hauners Ridgway","Hauners","Military","c"],"0x45d56ada":["ambulance","Declasse Ambulance","Declasse","Emergency","c"],"0x462fe277":["dubsta","Benefactor Dubsta","Benefactor","SUVs","c"],"0x47bbcf2e":["xls","Benefactor XLS","Benefactor","SUVs","c"],"0x4912da6a":["hemming","Rugger Hemming","Rugger","Watercraft","c"],"0x49863e9c":["marshall","Vapid Marshall","Vapid","Off-Road Vehicles","c"],"0x4b70d427":["nightblade2","Western Nightblade","Western","Bikes","c"],"0x4c3fff49":["deviant","Schyster '72 Deviant","Schyster","Muscle Cars","c"],"0x4c80eb0e":["airbus","Whiffler Airport Bus","Whiffler","Transport Vehicles","c"],"0x4dc079d7":["growler","Pfister Growler","Pfister","Sports","c"],"0x4e393796":["montagnepu","Vapid Montagne Pickup","Vapid","Pickups","c"],"0x4e4efe36":["sfb1000","Nagasaki SFB 1000","Nagasaki","Bikes","c"],"0x4ec25b53":["lombike","Walter lombike","Walter","Bikes","c"],"0x4ee74355":["emerus","Progen Emerus","Progen","Supercars","c"],"0x50a8bee2":["bison3800","Bravado Bison 3800","Bravado","Pickups","c"],"0x50f2d941":["dibnah","Calder Dibnah","Calder","Watercraft","c"],"0x5255a737":["sandkingxt","Vapid Sandking XT","Vapid","Pickups","c"],"0x52db01e0":["rancher","Declasse rancher","Declasse","Pickups","c"],"0x56cdee7d":["vstr","Albany V-STR","Albany","Sedans","c"],"0x56d42971":["tulip","Declasse tulip","Declasse","Muscle Cars","c"],"0x57a536c6":["lowline","Vapid Lowline","Vapid","Sedans","c"],"0x58e49664":["Forklift","Lifta","","Utility","c"],"0x59b35f0c":["transgressor","Sirius '67 Transgressor","Sirius","Muscle Cars","c"],"0x59e0fbf3":["picador","Declasse '72 Picador","Declasse","Muscle Cars","c"],"0x5a82f9ae":["hauler","Cartright Hauler","Cartright","Trucks","c"],"0x5a9ec131":["brigade","Hauners Brigade","Hauners","Emergency","c"],"0x5d0aac8f":["airtug","HVY Airtug","HVY","Utility","c"],"0x5dbbf4ba":["telehandler","TH42 Telehandler","","Utility","c"],"0x5e2e6cb6":["crane","MTL CR5013","MTL","Industrial","c"],"0x5f1cde43":["spritz","Benefactor Spritz","Benefactor","Vans","c"],"0x5f677ec0":["shasa","Calder Shasa","Calder","Watercraft","c"],"0x615872f5":["parkland","Declasse '71 Parkland","Declasse","Sedans","c"],"0x62d848c4":["walton","Declasse '81 Walton","Declasse","Pickups","c"],"0x63171d46":["mambagt","Declasse '64 Mamba GT","Declasse","Sports","c"],"0x635d0e90":["DZY80","DZY 80","","Aircraft","c"],"0x65770e12":["trailerjetfuel","trailerjetfuel","","Trailers","c"],"0x65bca221":["firetruk2","MTL Pumper","MTL","Emergency","c"],"0x65ec9656":["seaenchantress","Hulls Sea Enchantress","Hulls","Watercraft","c"],"0x6827cf72":["stockade","Interstate '99 Stockade","Interstate","Emergency","c"],"0x6882fa73":["enduro","Dinka enduro","Dinka","Bikes","c"],"0x68874308":["cretacean","Rugger Cretacean","Rugger","Watercraft","c"],"0x68a5d1ef":["cypher","Übermacht Cypher","Übermacht","Coupes","c"],"0x69f61675":["clarion","Clarion","","Watercraft","c"],"0x6c2bb75f":["calder","Calder CB69","Calder","Watercraft","c"],"0x6f946279":["yosemite","Declasse '67 Yosemite","Declasse","Muscle Cars","c"],"0x7074f39d":["BULLDOZER","HVY Bulldozer","HVY","Industrial","c"],"0x7324e3d9":["erode","Del Erode","Del","Bikes","c"],"0x734c5e50":["gauntlet4","Bravado Gauntlet Hellfire","Bravado","Muscle Cars","c"],"0x737daec2":["willard","Willard Transient","Willard","Sedans","c"],"0x744ca80d":["taco","Brute Taco Van","Brute","Utility","c"],"0x77f52591":["golfcarthotrod","Vapid '32 Golfer","Vapid","Utility","c"],"0x7836ce2f":["futo","Karin futo","Karin","Coupes","c"],"0x78529595":["vitello","Pegassi Vitello","Pegassi","Supercars","c"],"0x794cb30c":["esskey","Principe Esskey","Principe","Bikes","c"],"0x7a61b330":["benson","Interstate benson","Interstate","Trucks","c"],"0x7b8ab45f":["carbonizzare","Grotti Carbonizzare","Grotti","Sports","c"],"0x7c0d5fbd":["speeder700gt","Speeder 700 GT","Speeder","Watercraft","c"],"0x7e84a23f":["trailerboats5","trailerboats5","","Trailers","c"],"0x7eaac5f4":["grouse","Willard '92 Grouse","Willard","Sedans","c"],"0x809683a6":["trailerfood","Trailer","","Trailers","c"],"0x812a4f6f":["traileradvert","traileradvert","","Trailers","c"],"0x81634188":["manana","Albany manana","Albany","Muscle Cars","c"],"0x817afaad":["gauntlet5","Bravado '69 Gauntlet Custom","Bravado","Muscle Cars","c"],"0x81e38f7f":["avarus","LCC Avarus","LCC","Bikes","c"],"0x8316534f":["216cstreamer","Lapwing Streamer 216-C","Lapwing","Aircraft","c"],"0x831a21d5":["phoenix","Imponte phoenix","Imponte","Muscle Cars","c"],"0x8332a49a":["lurepredator","Lure L35P","Lure","Watercraft","c"],"0x843b73de":["tractor2","Jack '99 Fieldmaster","Jack","Industrial","c"],"0x84718d34":["coach","Whiffler Dashound","Whiffler","Transport Vehicles","c"],"0x875550ce":["shuttle","Vapid Shuttle","Vapid","Vans","c"],"0x8777ee43":["akane","Declasse Akane","Declasse","Coupes","c"],"0x898eccea":["boxville","Brute Boxville","Brute","Vans","c"],"0x8a6354b8":["meritlx","Declasse '20 Impaler","Declasse","Sedans","c"],"0x8a7c7ac3":["ragno","Taci Ragno","Taci","Bikes","c"],"0x8ba251f2":["quadtrailer","Quad Trailer","","Trailers","c"],"0x8c0b8052":["mallard","Lapwing Mallard","Lapwing","Aircraft","c"],"0x8c308d16":["nepa","Dingus Nepa","Dingus","Watercraft","c"],"0x8cf5cae1":["windsor2","Buckingham Windsor Drop","Buckingham","Coupes","c"],"0x8e08ec82":["wastelander","HVY Wastelander","HVY","Off-Road Vehicles","c"],"0x8e6971d3":["jet2","Bottcher 015A","Bottcher","Aircraft","c"],"0x8ef5e388":["yosemite1500","Declasse Yosemite 1500","Declasse","Pickups","c"],"0x91ca96ee":["neon","Pfister Neon","Pfister","Sports","c"],"0x920016f1":["volatus","Buckingham Volatus","Buckingham","Aircraft","c"],"0x928c8bbc":["skivvy","Lure L20S","Lure","Watercraft","c"],"0x9628879c":["granger","Declasse Granger","Declasse","SUVs","c"],"0x97e55d11":["mammatus","Lapwing Mammatus","Lapwing","Aircraft","c"],"0x98f65a5e":["coquette4","Invetero Coquette D10","Invetero","Sports","c"],"0x9a0dc77f":["seacab","Hulls Seacab","Hulls","Transport Vehicles","c"],"0x9a5b1dcc":["rubble","JoBuilt Rubble","JoBuilt","Trucks","c"],"0x9c46d824":["mb210","JoBuilt MB2-10","JoBuilt","Trucks","c"],"0x9c669788":["double","Dinka Double-T","Dinka","Bikes","c"],"0x9d0450ca":["maverick","Buckingham Maverick","Buckingham","Aircraft","c"],"0xa09e15fd":["valkyrie","Buckingham Valkyrie","Buckingham","Military","c"],"0xa42fc3a5":["vectre","Emperor Vectre","Emperor","Coupes","c"],"0xa4a4e453":["riata","Vapid Riata","Vapid","Pickups","c"],"0xa4d99b7d":["raiden","Coil Raiden","Coil","Sedans","c"],"0xa5325278":["manchez","Maibatsu Manchez","Maibatsu","Bikes","c"],"0xa5be6c3c":["bison4","other '95 Bison","other","Other land vehicles","c"],"0xa6a7128a":["stallion","Classique '68 Stallion","Classique","Muscle Cars","c"],"0xa774b5a6":["schafter3","Benefactor Schafter V12","Benefactor","Sports","c"],"0xa7ede74d":["stanier","Vapid stanier","Vapid","Sedans","c"],"0xa85f3a53":["trailergenerator","trailergenerator","","Trailers","c"],"0xa91f52d1":["nimbe","Nagasaki Nimbe","Nagasaki","Bikes","c"],"0xa9cd7aa5":["mobilityscooter","Maibatsu Boomazoom","Maibatsu","Bikes","c"],"0xaa8e730d":["torlan","Calder Torlan","Calder","Watercraft","c"],"0xaae49679":["crake","Decker Crake","Decker","Aircraft","c"],"0xab092c04":["bison900","Bravado '95 Bison 900","Bravado","Pickups","c"],"0xac33179c":["infernus2","Pegassi '96 Infernus","Pegassi","Supercars","c"],"0xae2cc02a":["vivanite","Karin Vivanite","Karin","Vans","c"],"0xae679517":["shifter","Vapid Shifter","Vapid","Vans","c"],"0xafbb2ca4":["burrito","Declasse burrito","Declasse","Vans","c"],"0xafca1a4f":["aphid","Bravado Aphid","Bravado","Bikes","c"],"0xb12314e0":["towtruck","Interstate '80 Yankee","Interstate","Utility","c"],"0xb2cf7250":["nimbus","Lapwing Nimbus","Lapwing","Aircraft","c"],"0xb39b0ae6":["lazer","Hauners lazer","Hauners","Military","c"],"0xb5d306a4":["tailgater2","Obey Tailgater S","Obey","Sedans","c"],"0xb66ead61":["Azure","Seashark Azure","Seashark","Watercraft","c"],"0xb79c1bf5":["shamal","Buckingham Shamal","Buckingham","Aircraft","c"],"0xb802dd46":["rebel","Karin rebel","Karin","Pickups","c"],"0xb822a1aa":["riot","Brute Police Riot","Brute","Emergency","c"],"0xb8e2ae18":["zion2","Übermacht APOC","Übermacht","Coupes","c"],"0xb91f76b2":["inflatableflamingo","Inflatable Flamingo","","Watercraft","c"],"0xb98738f8":["animus","Obey Animus","Obey","Sedans","c"],"0xb9ab1496":["reclaimerclassic","Vapid '70 Reclaimer","Vapid","Pickups","c"],"0xb9c8d333":["wheelchair","Wheelchair","","Unclassified","c"],"0xba5334ac":["toros","Pegassi Toros","Pegassi","SUVs","c"],"0xbb6b404f":["primo","Albany Primo","Albany","Sedans","c"],"0xbb78956a":["italirsx","Grotti Itali RSX","Grotti","Supercars","c"],"0xbdfea41a":["tao","Nagasaki Tao","Nagasaki","Watercraft","c"],"0xbe819c63":["rentalbus","Brute Rental Bus","Brute","Transport Vehicles","c"],"0xc05db7e1":["trailertip","Trailer","","Trailers","c"],"0xc189e231":["cometretro","Pfister '88 Comet","Pfister","Sports","c"],"0xc1ce1183":["marquis","Calder Marquis","Calder","Watercraft","c"],"0xc1e908d2":["banshee","Bravado Banshee","Bravado","Sports","c"],"0xc2974024":["seashark","seashark","Seashark","Watercraft","c"],"0xc29f8f4e":["cavalcade3","Albany Cavalcade XL","Albany","SUVs","c"],"0xc2cfe624":["inflatabletowring","inflatabletowring","","Watercraft","c"],"0xc4a0e84a":["Trailersmoker","Trailersmoker","","Trailers","c"],"0xc50e1fdc":["yakuruna","Calder Yakuruna","Calder","Watercraft","c"],"0xc69dd688":["trailercar","Trailer","","Trailers","c"],"0xc9c60901":["dzy200","DZY 200","","Aircraft","c"],"0xca495705":["dodo","Mammoth Dodo","Mammoth","Aircraft","c"],"0xcaeaccef":["TrailerFuel","Trailer","","Trailers","c"],"0xcb84df29":["ganado","Vapid Ganado '70","Vapid","Muscle Cars","g"],"0xcc891feb":["sungrazer","Sirius '61 Sungrazer","Sirius","Sedans","c"],"0xcc8a305c":["baller8","Gallivanter Baller ST-D","Gallivanter","SUVs","c"],"0xcd935ef9":["ripley","Brute Ripley","Brute","Utility","c"],"0xce0b9f22":["landstalker2","Dundreary Landstalker XL Police","Dundreary","SUVs","g"],"0xcf37bcc3":["crawler","Canis '82 Crawler","Canis","SUVs","c"],"0xcfb3870c":["speedo","Vapid Speedo","Vapid","Vans","c"],"0xcff986eb":["schafters","Benefactor Schafter S","Benefactor","Sedans","c"],"0xd09e6bcd":["AMBULANCE2","Interstate Ambulance","Interstate","Emergency","c"],"0xd0cac6ca":["trailerboats4","trailerboats4","","Trailers","c"],"0xd1abb666":["freighttrailer","freighttrailer","","Trailers","c"],"0xd2389392":["dorado","Bravado Dorado","Bravado","SUVs","c"],"0xd3be5f0c":["penumbraff","Maibatsu '97 Penumbra FF","Maibatsu","Coupes","c"],"0xd3d366b1":["asterope2","Karin Asterope GZ","Karin","Sedans","c"],"0xd4ae63d9":["seasparrow","Nagasaki Sea Sparrow","Nagasaki","Aircraft","c"],"0xd7278283":["emperor","Albany emperor","Albany","Sedans","c"],"0xd756460c":["buccaneer","Albany buccaneer","Albany","Muscle Cars","c"],"0xd757d97d":["zorrusso","Granforma Zorrusso","Granforma","Supercars","c"],"0xd77e5276":["reblagts","Übermacht Rebla GTS","Übermacht","SUVs","c"],"0xd7c7b446":["gresleyxt","Bravado Gresley XT","Bravado","SUVs","c"],"0xd80f4a44":["patriot3","Mammoth '92 Patriot","Mammoth","Military","c"],"0xd9484c05":["Trailermotorbike","Trailermotorbike","","Trailers","c"],"0xdcbe2e3f":["woodland","Schyster '85 Woodland","Schyster","Sedans","c"],"0xddc0337e":["sandking_4dr","Vapid Sandking XL","Vapid","Pickups","c"],"0xde05fb87":["zombieb","Western Zombie Bobber","Western","Bikes","c"],"0xdff0594c":["caddy2","Maibatsu '82 Caddy","Maibatsu","Utility","c"],"0xe1b7c320":["montagne","Vapid Montagne","Vapid","SUVs","c"],"0xe1ffe934":["trailerboats3","Trailer","","Trailers","c"],"0xe2234987":["dominatorclassic","Vapid '65 Dominator","Vapid","Muscle Cars","c"],"0xe36b87a2":["Sedna","Seashark Sedna","Seashark","Watercraft","c"],"0xe3788bb1":["impaler5","Declasse '95 Impaler SZ","Declasse","Sedans","c"],"0xe43c11e5":["fr36","Fathom FR36","Fathom","Coupes","c"],"0xe550775b":["paragon","Ascot Paragon","Ascot","Coupes","c"],"0xe593f7e3":["kayak","Crest Kayak","Crest","Watercraft","c"],"0xe5b3aca1":["dominator9","Vapid Dominator GT","Vapid","Muscle Cars","c"],"0xe5ba6858":["blazer4","Nagasaki Street Blazer","Nagasaki","Bikes","c"],"0xe82ae656":["baletrailer","Bale Trailer","","Trailers","c"],"0xe8ee6ce3":["allander","Karin Allander","Karin","SUVs","c"],"0xe9805550":["penumbra","Maibatsu Penumbra","Maibatsu","Coupes","c"],"0xea6a047f":["hellion","Annis hellion","Annis","SUVs","c"],"0xea794ba2":["TRAILERLIVESTOCK","TRAILERLIVESTOCK","","Trailers","c"],"0xebc24df2":["swift","Buckingham Swift","Buckingham","Aircraft","c"],"0xed7eada4":["minivan","Bravado minivan","Bravado","Vans","c"],"0xedb3aebd":["greta","BF Greta","BF","Sedans","c"],"0xedd516c6":["buffalo","Bravado buffalo","Bravado","Sedans","c"],"0xf0e46aee":["coastguard","Dingus Garda","Dingus","Emergency","c"],"0xf219af13":["rhode","Rugger Rhode","Rugger","Watercraft","c"],"0xf26ceff9":["ruiner","Imponte ruiner","Imponte","Coupes","c"],"0xf38c4245":["jugular","Ocelot Jugular","Ocelot","Sedans","c"],"0xf3a5f200":["caracara4x4","Vapid Caracara 4x4","Vapid","Pickups","c"],"0xf4ad296a":["trailergooseneck","trailergooseneck","","Trailers","c"],"0xf4e1aa15":["scorcher","Del Scorcher","Del","Bikes","c"],"0xf55d2f7a":["impaler6","Declasse '80 Impaler","Declasse","Sedans","c"],"0xf57463bb":["bus2","Whiffler Bus","Whiffler","Transport Vehicles","c"],"0xf589baf2":["traileruld2","Trailer","","Trailers","c"],"0xf8c2e0e7":["kamacho","Canis Kamacho","Canis","SUVs","c"],"0xfa9d4065":["devanity","Albany DeVanity '59","Albany","Muscle Cars","g"],"0xfc878c91":["sentinelclassic2","Übermacht Sentinel '85","Übermacht","Sports","g"],"0xfcfcb68b":["cargobob","Hauners Cargobob","Hauners","Military","c"],"0xfd128dfd":["vamos","Declasse vamos","Declasse","Muscle Cars","c"],"0xfdaebf27":["aleutian","Vapid Aleutian","Vapid","SUVs","c"],"0xfe6d9e0b":["dominatorbuggy","Vapid '67 Dominator Buggy","Vapid","Off-Road Vehicles","c"],"0xfefd644f":["bison","Bravado Bison","Bravado","Pickups","c"],"0xff2cd77b":["bogan","Bravado Bogan","Bravado","Sedans","c"]}</script>
+<script>/* GTA 6 PS5 save engine: zip I/O, JSAV/ASAV parsing, surgical edits. No DOM. */
+const G6 = (() => {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const K = {
+    WRAP: "$0x7a47cb05", PED_BLOCK: 0xd3f59a5e, PEDS: "$0x789bdd41", INV: "$0xfc8f2620",
+    ID: "$0xb4bfeab1", CAT: "$0xc5730137", ITEM: "$0xbe8e255c", OWNER: "$0x12ae4287",
+    QTY: "$0xe3fead7a", FLAGS: "$0x63b44f39", STATS_BLOCK: 0x0635cbd9, VEH_BLOCK: 0x7e56d644,
+    LOOK_BLOCK: 0x9653b39d,
+  };
+  const INV_ARRAYS = [K.ID, K.CAT, K.ITEM, K.OWNER, K.QTY, K.FLAGS];
+  const AMMO_CAT = 3;
+  const STAT_TYPES = { "$0x085ee24c": "int", "$0x0d49085d": "float", "$0x77096582": "bool",
+    "$0x456ae73c": "u8", "$0xa17a2c2b": "u16", "$0x40ee3695": "u32", "$0x97232209": "int64" };
+  const RANGES = { int_array: [-(2n ** 31n), 2n ** 32n - 1n], int64_array: [-(2n ** 63n), 2n ** 64n - 1n],
+    short_array: [-(2n ** 15n), 2n ** 16n - 1n], char_array: [-128n, 255n] };
+  let NAMES = {};
+
+  function joaat(s) {
+    s = s.toLowerCase();
+    let h = 0;
+    for (let i = 0; i < s.length; i++) {
+      h = (h + s.charCodeAt(i)) >>> 0;
+      h = (h + (h << 10)) >>> 0;
+      h = (h ^ (h >>> 6)) >>> 0;
+    }
+    h = (h + (h << 3)) >>> 0;
+    h = (h ^ (h >>> 11)) >>> 0;
+    return (h + (h << 15)) >>> 0;
+  }
+  const hex8 = (h) => "0x" + (h >>> 0).toString(16).padStart(8, "0");
+  const name = (h) => NAMES[hex8(h)] || null;
+  const label = (h) => name(h) || hex8(h);
+  const arr = (x) => (Array.isArray(x) ? x : (x && x.$data) || []);
+
+  /* ---------------- zip ---------------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  async function xform(u8, Ctor, fmt) {
+    const s = new Blob([u8]).stream().pipeThrough(new Ctor(fmt));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  const inflateRaw = (u8) => xform(u8, DecompressionStream, "deflate-raw");
+  const deflateRaw = (u8) => xform(u8, CompressionStream, "deflate-raw");
+
+  async function readZip(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let e = u8.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("Not a zip file");
+    const count = dv.getUint16(e + 10, true);
+    let p = dv.getUint32(e + 16, true);
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("Bad zip directory");
+      const method = dv.getUint16(p + 10, true), time = dv.getUint16(p + 12, true), date = dv.getUint16(p + 14, true);
+      const csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true);
+      const xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loc = dv.getUint32(p + 42, true);
+      const nm = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const start = loc + 30 + dv.getUint16(loc + 26, true) + dv.getUint16(loc + 28, true);
+      const raw = u8.subarray(start, start + csize);
+      let data;
+      if (method === 0) data = raw.slice();
+      else if (method === 8) data = await inflateRaw(raw);
+      else throw new Error(`Unsupported zip method ${method} for ${nm}`);
+      out.push({ name: nm, data, time, date });
+      p += 46 + nlen + xlen + clen;
+    }
+    return out;
+  }
+
+  async function writeZip(entries, compress = true) {
+    const parts = [], cdir = [];
+    let off = 0;
+    for (const en of entries) {
+      const nm = enc.encode(en.name), crc = crc32(en.data);
+      let method = 0, body = en.data;
+      if (compress && en.data.length > 64) { const c = await deflateRaw(en.data); if (c.length < en.data.length) { method = 8; body = c; } }
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+      h.setUint16(8, method, true); h.setUint16(10, en.time || 0, true); h.setUint16(12, en.date || 0x21, true);
+      h.setUint32(14, crc, true); h.setUint32(18, body.length, true); h.setUint32(22, en.data.length, true);
+      h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, method, true); c.setUint16(12, en.time || 0, true); c.setUint16(14, en.date || 0x21, true);
+      c.setUint32(16, crc, true); c.setUint32(20, body.length, true); c.setUint32(24, en.data.length, true);
+      c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), nm, body);
+      cdir.push(new Uint8Array(c.buffer), nm);
+      off += 30 + nm.length + body.length;
+    }
+    const cdSize = cdir.reduce((s, x) => s + x.length, 0);
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, entries.length, true); eocd.setUint16(10, entries.length, true);
+    eocd.setUint32(12, cdSize, true); eocd.setUint32(16, off, true);
+    const all = [...parts, ...cdir, new Uint8Array(eocd.buffer)];
+    const out = new Uint8Array(all.reduce((s, x) => s + x.length, 0));
+    let q = 0; for (const x of all) { out.set(x, q); q += x.length; }
+    return out;
+  }
+
+  /* --------------- positional JSON scanner --------------- */
+  const isWs = (c) => c === 32 || c === 9 || c === 13 || c === 10;
+  function ws(b, i) { while (isWs(b[i])) i++; return i; }
+  function strEnd(b, i) { i++; for (;;) { const c = b[i]; if (c === 92) { i += 2; continue; } if (c === 34) return i + 1; i++; } }
+  function skip(b, i) {
+    i = ws(b, i);
+    const c = b[i];
+    if (c === 34) return strEnd(b, i);
+    if (c === 123 || c === 91) {
+      let depth = 0;
+      for (;;) {
+        const d = b[i];
+        if (d === 34) { i = strEnd(b, i); continue; }
+        if (d === 123 || d === 91) depth++;
+        else if (d === 125 || d === 93) { depth--; if (depth === 0) return i + 1; }
+        i++;
+      }
+    }
+    while (b[i] !== 44 && b[i] !== 93 && b[i] !== 125 && !isWs(b[i])) i++;
+    return i;
+  }
+  function locate(b, i, path) {
+    i = ws(b, i);
+    if (!path.length) return [i, skip(b, i)];
+    const key = path[0], c = b[i];
+    if (c === 123) {
+      i++;
+      for (;;) {
+        i = ws(b, i);
+        if (b[i] === 125) throw new Error(`key ${key} not found`);
+        if (b[i] === 44) i = ws(b, i + 1);
+        const ke = strEnd(b, i), k = JSON.parse(dec.decode(b.subarray(i, ke)));
+        i = ws(b, ke) + 1;
+        if (k === key) return locate(b, i, path.slice(1));
+        i = skip(b, i);
+      }
+    }
+    if (c === 91) {
+      if (typeof key !== "number") throw new Error(`expected index, got ${key}`);
+      i++;
+      for (let idx = 0; ; idx++) {
+        i = ws(b, i);
+        if (b[i] === 93) throw new Error(`index ${key} out of range`);
+        if (b[i] === 44) i = ws(b, i + 1);
+        if (idx === key) return locate(b, i, path.slice(1));
+        i = skip(b, i);
+      }
+    }
+    throw new Error(`cannot descend into scalar at ${key}`);
+  }
+  function find(u8, pat, from = 0) {
+    const p = enc.encode(pat);
+    outer: for (let i = from; i <= u8.length - p.length; i++) {
+      for (let j = 0; j < p.length; j++) if (u8[i + j] !== p[j]) continue outer;
+      return i;
+    }
+    return -1;
+  }
+  const magic = (u8) => dec.decode(u8.subarray(0, 4));
+
+  /* ---------------- JSAV ---------------- */
+  class Jsav {
+    constructor(u8) {
+      if (magic(u8) !== "JSAV") throw new Error("not a JSAV file");
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      this.version = dv.getUint32(4, true); this.ncode = dv.getUint32(8, true); this.nscript = dv.getUint32(12, true);
+      this.entries = [];
+      for (let i = 0; i < this.ncode + this.nscript; i++) {
+        const o = 16 + 20 * i;
+        this.entries.push([0, 4, 8, 12, 16].map((x) => dv.getUint32(o + x, true)));
+      }
+      let end = u8.length; while (end > 0 && u8[end - 1] === 0) end--;
+      this.buf = u8.slice(0, end);
+      this.jsonStart = find(this.buf, '{"CodeSaveBlocks"');
+      if (this.jsonStart < 0) throw new Error("JSAV has no JSON body");
+      this._doc = null;
+    }
+    badEntries() {
+      const bad = [];
+      this.entries.forEach(([h, , , off, ln], k) => {
+        const b = this.buf, tag = `"$${hex8(h)}"`;
+        const head = dec.decode(b.subarray(off, off + 40));
+        if (!(head.startsWith('{"$0x') && head.includes(tag) && b[off + ln - 1] === 125)) bad.push(k);
+      });
+      return bad;
+    }
+    doc() { if (!this._doc) this._doc = JSON.parse(dec.decode(this.buf.subarray(this.jsonStart))); return this._doc; }
+    codeIndex(h) { for (let k = 0; k < this.ncode; k++) if (this.entries[k][0] === h) return k; return -1; }
+    block(h) { const k = this.codeIndex(h); return k < 0 ? null : this.doc().CodeSaveBlocks[k][K.WRAP][`$${hex8(h)}`]; }
+    entryOf(path) {
+      if (path[0] === "CodeSaveBlocks") return path[1];
+      if (path[0] === "ScriptSaveBlocks") return this.ncode + path[1];
+      throw new Error("path must start with CodeSaveBlocks or ScriptSaveBlocks");
+    }
+    span(path) {
+      const k = this.entryOf(path), [, , , off, ln] = this.entries[k];
+      const [s, e] = locate(this.buf, off, path.slice(2));
+      if (!(off <= s && s < e && e <= off + ln)) throw new Error("value outside its block");
+      return [k, s, e];
+    }
+    replaceSpan(k, s, e, bytes) {
+      const delta = bytes.length - (e - s), nb = new Uint8Array(this.buf.length + delta);
+      nb.set(this.buf.subarray(0, s)); nb.set(bytes, s); nb.set(this.buf.subarray(e), s + bytes.length);
+      this.buf = nb; this._doc = null;
+      this.entries[k][4] += delta;
+      for (const en of this.entries) if (en[3] > s) en[3] += delta;
+    }
+    text(path) { const [, s, e] = this.span(path); return dec.decode(this.buf.subarray(s, e)); }
+    tokens(path) {
+      const t = this.text(path).slice(1, -1);
+      if (/[[{"]/.test(t)) throw new Error("not a flat list");
+      return t ? t.split(",") : [];
+    }
+    setTokens(path, toks) { const [k, s, e] = this.span(path); this.replaceSpan(k, s, e, enc.encode(`[${toks.join(",")}]`)); }
+    toBytes() {
+      const pad = (16 - (this.buf.length % 16)) % 16, out = new Uint8Array(this.buf.length + pad);
+      out.set(this.buf);
+      const dv = new DataView(out.buffer);
+      this.entries.forEach((en, i) => en.forEach((v, j) => dv.setUint32(16 + 20 * i + 4 * j, v, true)));
+      return out;
+    }
+  }
+  function verify(u8) {
+    const j = new Jsav(u8);
+    const bad = j.badEntries();
+    if (bad.length) throw new Error(`block index broken (${bad.length} entries)`);
+    j.doc();
+    return j;
+  }
+  const getAt = (doc, path) => path.reduce((x, p) => x[p], doc);
+
+  function setValue(js, path, raw) {
+    const old = js.text(path);
+    let txt;
+    raw = String(raw).trim();
+    if (/^-?\d+$/.test(old)) {
+      const clean = raw.replace(/[$,_\s]/g, "");
+      if (!/^-?\d+$/.test(clean)) throw new Error(`"${raw}" is not a whole number`);
+      const v = BigInt(clean);
+      let [lo, hi] = [-(2n ** 63n), 2n ** 64n - 1n];
+      if (path.length >= 2 && path[path.length - 2] === "$data") {
+        const holder = getAt(js.doc(), path.slice(0, -2));
+        if (holder && RANGES[holder.$content]) [lo, hi] = RANGES[holder.$content];
+      }
+      if (v < lo || v > hi) throw new Error(`${clean} is out of range (${lo}..${hi})`);
+      txt = v.toString();
+    } else if (old === "true" || old === "false") {
+      if (!/^(true|false)$/i.test(raw)) throw new Error("use true or false");
+      txt = raw.toLowerCase();
+    } else if (old.startsWith('"')) {
+      throw new Error("text values are not editable");
+    } else {
+      const f = Number(raw);
+      if (!Number.isFinite(f)) throw new Error(`"${raw}" is not a number`);
+      txt = String(f); if (!/[.eE]/.test(txt)) txt += ".0";
+    }
+    const [k, s, e] = js.span(path);
+    js.replaceSpan(k, s, e, enc.encode(txt));
+    return { old, new: txt };
+  }
+
+  /* ---------------- inventory: money & ammo ---------------- */
+  function pedPath(js, rec, key) {
+    const p = ["CodeSaveBlocks", js.codeIndex(K.PED_BLOCK), K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, K.INV, key];
+    return key === K.FLAGS ? p : [...p, "$data"];
+  }
+  function playerRecords(js) { const b = js.block(K.PED_BLOCK); return b ? Math.min(2, b[K.PEDS].length) : 0; }
+  /* Money. Layout per the open-source gta6-save-editor's notes (checked on a PS5 by its author), implemented here independently:
+     account item (bank_checking / bank_savings) -> money boxes (slot slotid_currency_cash_container) -> one currency_cash row each.
+     A box's capacity caps the cash in it when the save loads. Wallet cash sits in slot slotid_currency_cash_20000.
+     Every main-list row is also listed in the record's Items array as (row << 4) | 1; the game ignores rows that are not. */
+  const MONEY = { CASH: joaat("currency_cash"), BOX_SLOT: joaat("slotid_currency_cash_container"),
+    WALLET_SLOT: joaat("slotid_currency_cash_20000"), WALLET_CAP: 20000,
+    PARENTS: "$0xd558e4da", ITEMS: "$0xabb1e011", SUBLISTS: ["$0x6ebbccb1", "$0xc500ddf4", "$0x9098d12e", "$0x1085013f"] };
+  const BIG_BOXES = [[0xa61b8949, joaat("slotid_currency_cash_400000"), 400000], [0x6ab81283, joaat("slotid_currency_cash_500000"), 500000],
+    [0x88e64edf, joaat("slotid_currency_cash_1000000"), 1000000]];
+  const ACCOUNTS = {
+    checking: { item: joaat("bank_checking"), label: "BuckMe", boxes: [[0x33894998, 0x81cc2559, 85000], ...BIG_BOXES], stat: 262, both: 274, ledger: "$0x1e1e8a08", perChar: true, bigBox: true },
+    savings: { item: joaat("bank_savings"), label: "Family Savings", boxes: [[0xcfefdcf1, joaat("slotid_currency_cash_5000"), 5000],
+      [0xb84a2da6, joaat("slotid_currency_cash_95000"), 95000], ...BIG_BOXES], stat: 275, ledger: "$0xf4a14422", perChar: false },
+  };
+  // Garlic's "$999M" layout, confirmed in game: one box holding many $1.5M cash rows, all of which count.
+  const STACK = { item: 0xdb44180c, slot: 0x33aff5cf, row: 1500000, max: 999000000 };
+  const WALLET_BOX = 0xed7f9a66, WALLET_HOLDER = 0x7b78a969;
+  const STAT_CASH = 265, LEDGER_BLOCK = 0x6296c122, LEDGER_BOOK = "$0x45a134ec", LEDGER_OWNER0 = 0xc0000002;
+  const num = (t) => { const n = Number(t); if (!Number.isSafeInteger(n)) throw new Error(`value ${t} is too large to handle safely`); return n; };
+
+  // Exact view of one inventory record: guids stay as text because they are 64-bit.
+  function invRaw(js, rec) {
+    const k = js.codeIndex(K.PED_BLOCK);
+    if (k < 0) throw new Error("no inventory block in this file");
+    const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r];
+    const keys = [K.ID, K.CAT, K.ITEM, K.OWNER, K.QTY], c = {};
+    for (const key of keys) c[key] = js.tokens(P(K.INV, key, "$data"));
+    c[K.FLAGS] = js.tokens(P(K.INV, K.FLAGS));
+    if (new Set(Object.values(c).map((a) => a.length)).size !== 1) throw new Error(`record ${rec}: inventory columns disagree in length`);
+    const parents = js.tokens(P(MONEY.PARENTS, "$data")), items = js.tokens(P(MONEY.ITEMS, "$data"));
+    const ped = js.block(K.PED_BLOCK)[K.PEDS][rec], used = new Set([...c[K.ID], ...parents]);
+    for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens(P(s, K.ID, "$data")).forEach((g) => used.add(g));
+    const rowOf = new Map(c[K.ID].map((g, i) => [g, i])), dirty = {};
+    const v = {
+      n: () => c[K.ID].length,
+      guid: (r) => c[K.ID][r], item: (r) => Number(c[K.ITEM][r]) >>> 0, slot: (r) => Number(c[K.OWNER][r]) >>> 0, qty: (r) => num(c[K.QTY][r]),
+      find: (item) => c[K.ITEM].findIndex((x) => (Number(x) >>> 0) === item >>> 0),
+      parentRow: (r) => { const g = parents[Number(c[K.CAT][r])]; return g !== undefined && rowOf.has(g) ? rowOf.get(g) : -1; },
+      kids: (r) => { const pi = parents.indexOf(c[K.ID][r]); if (pi < 0) return []; const out = [];
+        for (let i = 0; i < c[K.ID].length; i++) if (i !== r && Number(c[K.CAT][i]) === pi) out.push(i); return out; },
+      registered: (r) => items.includes(String(r * 16 + 1)),
+      setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
+      parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
+      addRow: (pidx, item, slot, q) => {
+        let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
+        while (used.has(g.toString())) g++;
+        const row = c[K.ID].length, gs = g.toString();
+        used.add(gs); rowOf.set(gs, row);
+        c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
+        c[K.QTY].push(String(q)); c[K.FLAGS].push("false"); items.push(String(row * 16 + 1));
+        dirty.main = dirty.items = true;
+        return row;
+      },
+      save: () => {
+        if (dirty.main) { for (const key of keys) js.setTokens(P(K.INV, key, "$data"), c[key]); js.setTokens(P(K.INV, K.FLAGS), c[K.FLAGS]); }
+        if (dirty.items) js.setTokens(P(MONEY.ITEMS, "$data"), items);
+        if (dirty.parents) js.setTokens(P(MONEY.PARENTS, "$data"), parents);
+      },
+    };
+    return v;
+  }
+
+  function money(js, rec) {
+    const v = invRaw(js, rec), out = { rec, wallet: null, accounts: {}, other: [], total: 0 };
+    const cashRows = [];
+    for (let r = 0; r < v.n(); r++) if (v.item(r) === MONEY.CASH) cashRows.push(r);
+    const inAcct = new Set();
+    for (const [kind, A] of Object.entries(ACCOUNTS)) {
+      const ar = v.find(A.item);
+      if (ar < 0) { out.accounts[kind] = null; continue; }
+      const caps = new Map(A.boxes.map(([b, , cap]) => [b >>> 0, cap]));
+      // Every cash row in a box counts (checked in game: Garlic's 666-row box shows as $999M in BuckMe).
+      const boxes = v.kids(ar).filter((r) => v.slot(r) === MONEY.BOX_SLOT).map((r) => {
+        const rows = v.kids(r).filter((x) => v.item(x) === MONEY.CASH);
+        rows.forEach((x) => inAcct.add(x));
+        const cap = caps.has(v.item(r)) ? caps.get(v.item(r)) : null, extra = rows.slice(1);
+        return { row: r, item: v.item(r), cap, rows, amount: rows.reduce((s, x) => s + v.qty(x), 0), stack: v.item(r) === STACK.item,
+          extra: extra.length, extraSum: extra.reduce((s, x) => s + v.qty(x), 0), unregistered: rows.filter((x) => !v.registered(x)).length };
+      });
+      const stack = boxes.find((b) => b.stack) || null;
+      const fixed = boxes.filter((b) => b.cap === null && b !== stack).reduce((s, b) => s + b.amount, 0);
+      const total = boxes.reduce((s, b) => s + b.amount, 0);
+      const missing = stack ? [] : A.boxes.filter(([b]) => !boxes.some((x) => x.item === b >>> 0)).map(([b, , cap]) => ({ item: b >>> 0, cap }));
+      const known = stack ? boxes.filter((b) => b.cap !== null).reduce((s, b) => s + b.cap, 0) : A.boxes.reduce((s, b) => s + b[2], 0);
+      out.accounts[kind] = { kind, label: A.label, row: ar, boxes, missing, total, stack, min: fixed, max: A.bigBox ? Math.max(STACK.max, total, fixed + known) : Math.max(total, fixed + known) };
+    }
+    const wallet = cashRows.filter((r) => !inAcct.has(r) && v.slot(r) === MONEY.WALLET_SLOT);
+    if (wallet.length) out.wallet = { rows: wallet, amount: wallet.reduce((s, r) => s + v.qty(r), 0), cap: MONEY.WALLET_CAP * wallet.length };
+    else {
+      // $0 in hand: the wallet container (0xed7f9a66 under 0x7b78a969) is there but holds no cash row
+      for (let r = 0; r < v.n(); r++) if (v.item(r) === WALLET_BOX && v.parentRow(r) >= 0 && v.item(v.parentRow(r)) === WALLET_HOLDER && !v.kids(r).some((x) => v.item(x) === MONEY.CASH)) {
+        out.wallet = { rows: [], amount: 0, cap: MONEY.WALLET_CAP, box: r }; break;
+      }
+    }
+    out.other = cashRows.filter((r) => !inAcct.has(r) && !wallet.includes(r)).map((r) => ({ row: r, qty: v.qty(r), slot: v.slot(r) }));
+    out.total = (out.wallet ? out.wallet.amount : 0) + Object.values(out.accounts).reduce((s, a) => s + (a ? a.total : 0), 0);
+    return out;
+  }
+
+  // Plan an account total: box by box in the game's order, keeping boxes of unknown capacity as they are.
+  function planAccount(acct, A, target) {
+    if (!Number.isSafeInteger(target) || target < 0) throw new Error("enter a whole dollar amount");
+    if (target < acct.min) throw new Error(`lowest possible is $${acct.min.toLocaleString("en-US")}: boxes the editor doesn't recognise hold that much`);
+    if (target > acct.max) throw new Error(`highest possible is $${acct.max.toLocaleString("en-US")}`);
+    let left = target - acct.min;
+    const plan = [];
+    for (const [box, slot, cap] of A.boxes) {
+      const cur = acct.boxes.find((b) => b.item === box >>> 0);
+      if (acct.stack && !cur) continue; // with the big box present, extra money goes there instead of new boxes
+      const amount = Math.min(cap, left); left -= amount;
+      plan.push({ box: box >>> 0, slot: slot >>> 0, cap, amount, cur, adds: !cur && amount > 0 });
+    }
+    if (acct.stack || (A.bigBox && left > 0)) { plan.push({ box: STACK.item, slot: STACK.slot, cap: null, amount: left, cur: acct.stack, adds: !acct.stack && left > 0, stack: true }); left = 0; }
+    return plan;
+  }
+
+  // Stats keep copies of the balances. Which stat belongs to which character isn't certain, so a copy is only
+  // updated when exactly one entry holds the old amount and no other character has that same amount.
+  function statsArrays(js) {
+    const k = js.codeIndex(K.STATS_BLOCK), st = k < 0 ? null : js.block(K.STATS_BLOCK).$0x97232209;
+    if (!st || !st.$0x450ce2f0) return null;
+    const base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.STATS_BLOCK)}`, "$0x97232209", "$0x450ce2f0"];
+    const path = Array.isArray(st.$0x450ce2f0) ? base : [...base, "$data"];
+    return { A: arr(st.$0x92f37a48), C: arr(st.$0x46be9d78), path, toks: js.tokens(path) };
+  }
+  function statMirror(js, cat, old, nv, alsoBoth) {
+    const S = statsArrays(js);
+    if (!S) return [];
+    const hits = S.A.map((a, i) => i).filter((i) => S.A[i] === cat && Number(S.toks[i]) === old);
+    if (hits.length !== 1) return [];
+    const i = hits[0], done = ["stat"];
+    S.toks[i] = String(nv);
+    if (alsoBoth) {
+      const j = S.A.findIndex((a, x) => a === alsoBoth && S.C[x] === S.C[i] && Number(S.toks[x]) >= old);
+      if (j >= 0) { S.toks[j] = String(Number(S.toks[j]) - old + nv); done.push("stat"); }
+    }
+    js.setTokens(S.path, S.toks);
+    return done;
+  }
+  function ledgerMirror(js, list, owner, nv) {
+    const ki = js.entries.findIndex((e) => e[0] === LEDGER_BLOCK);
+    if (ki < js.ncode) return [];
+    const si = ki - js.ncode, blk = (js.doc().ScriptSaveBlocks[si] || {}).$0x24d043f2 || {};
+    const L = ((blk[`$${hex8(LEDGER_BLOCK)}`] || {})[LEDGER_BOOK] || {})[list];
+    if (!Array.isArray(L) || !L.length) return [];
+    let i = L.length - 1;
+    if (owner !== null) { while (i >= 0 && (L[i].$0x6d0bd92f >>> 0) !== owner) i--; if (i < 0) return []; }
+    const base = ["ScriptSaveBlocks", si, "$0x24d043f2", `$${hex8(LEDGER_BLOCK)}`, LEDGER_BOOK, list, i];
+    const bal = num(js.text([...base, "$0x818f6f6d"])), delta = num(js.text([...base, "$0xa662d8be"]));
+    setValue(js, [...base, "$0xa662d8be"], String(delta + nv - bal));
+    setValue(js, [...base, "$0x818f6f6d"], String(nv));
+    return ["ledger"];
+  }
+
+  function setCash(js, rec, value) {
+    const m = money(js, rec), w = m.wallet;
+    if (!w) throw new Error("this character has no wallet cash in the save");
+    if (w.rows.length > 1) throw new Error("more than one wallet row; use Find & set");
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error("enter a whole dollar amount");
+    if (value > w.cap) throw new Error(`the wallet holds at most $${w.cap.toLocaleString("en-US")} at this point in the story; the game cuts anything above it`);
+    const old = w.amount;
+    if (value === old) return { before: old, after: old, mirrors: [] };
+    const v = invRaw(js, rec);
+    if (w.rows.length) v.setQty(w.rows[0], value);
+    else v.addRow(v.parentIndex(v.guid(w.box)), MONEY.CASH, MONEY.WALLET_SLOT, value);
+    v.save();
+    let shared = false;
+    for (let r = 0; r < playerRecords(js); r++) if (r !== rec) { const o = money(js, r).wallet; if (o && o.amount === old) shared = true; }
+    return { before: old, after: value, mirrors: shared ? [] : statMirror(js, STAT_CASH, old, value) };
+  }
+
+  function setAccount(js, rec, kind, target) {
+    const A = ACCOUNTS[kind];
+    if (!A) throw new Error(`unknown account ${kind}`);
+    const acct = money(js, rec).accounts[kind];
+    if (!acct) throw new Error(`this character has no ${A.label} account in the save yet`);
+    const plan = planAccount(acct, A, target), old = acct.total;
+    if (target === old) return { before: old, after: old, added: 0, mirrors: [] };
+    const v = invRaw(js, rec);
+    let added = 0;
+    for (const p of plan) {
+      if (p.stack && !p.cur) {
+        if (!p.amount) continue;
+        const bg = v.guid(v.addRow(v.parentIndex(v.guid(acct.row)), STACK.item, MONEY.BOX_SLOT, 1)), pidx = v.parentIndex(bg);
+        added++;
+        for (let left = p.amount; left > 0;) { const q = Math.min(STACK.row, left); v.addRow(pidx, MONEY.CASH, STACK.slot, q); left -= q; }
+        continue;
+      }
+      if (p.stack) {
+        let left = p.amount;
+        const slot = p.cur.rows.length ? v.slot(p.cur.rows[0]) : STACK.slot;
+        for (const r of p.cur.rows) { const want = Math.min(STACK.row, left); left -= want; if (v.qty(r) !== want) v.setQty(r, want); }
+        if (left > 0) { const pidx = v.parentIndex(v.guid(p.cur.row)); while (left > 0) { const q = Math.min(STACK.row, left); v.addRow(pidx, MONEY.CASH, slot, q); left -= q; } }
+        continue;
+      }
+      if (p.cur && p.cur.rows.length) { p.cur.rows.forEach((r, i) => { const want = i === 0 ? p.amount : 0; if (v.qty(r) !== want) v.setQty(r, want); }); continue; }
+      if (!p.amount) continue;
+      const boxGuid = p.cur ? v.guid(p.cur.row) : v.guid(v.addRow(v.parentIndex(v.guid(acct.row)), p.box, MONEY.BOX_SLOT, 1));
+      if (!p.cur) added++;
+      v.addRow(v.parentIndex(boxGuid), MONEY.CASH, p.slot, p.amount);
+    }
+    v.save();
+    const after = money(js, rec).accounts[kind].total;
+    if (after !== target) throw new Error("internal check failed: account total wrong");
+    let shared = false;
+    for (let r = 0; r < playerRecords(js); r++) if (r !== rec) { const o = money(js, r).accounts[kind]; if (o && o.total === old) shared = true; }
+    const mirrors = shared ? [] : statMirror(js, A.stat, old, target, A.both);
+    mirrors.push(...ledgerMirror(js, A.ledger, A.perChar ? LEDGER_OWNER0 + rec : null, target));
+    return { before: old, after, added, mirrors };
+  }
+  function ammo(js, rec, all = false) {
+    const inv = js.block(K.PED_BLOCK)[K.PEDS][rec][K.INV];
+    const items = arr(inv[K.ITEM]), cats = arr(inv[K.CAT]), qty = arr(inv[K.QTY]);
+    const rows = [];
+    items.forEach((h, i) => {
+      const nm = name(h), isAmmo = (nm && nm.startsWith("ammo_")) || AMMO_TYPES.some((a) => a.hash === h >>> 0);
+      if (isAmmo || (cats[i] === AMMO_CAT && (qty[i] > 1 || all))) rows.push({ i, name: nm || hex8(h), label: (AMMO_TYPES.find((a) => a.hash === h >>> 0) || {}).label || (nm || hex8(h)).replace("ammo_", ""), named: !!isAmmo, qty: qty[i] });
+    });
+    return rows;
+  }
+  function setAmmo(js, rec, i, qty) { return setValue(js, pedPath(js, rec, K.QTY).concat(i), qty); }
+  // Ammo types seen in real saves (item in slot slotid_ammo under the character's ammo container).
+  const SLOT_AMMO = joaat("slotid_ammo");
+  const AMMO_TYPES = [["ammo_pistol", "Pistol"], ["ammo_revolver", "Revolver"], ["ammo_smg", "SMG"], ["ammo_shotgun", "Shotgun"], ["ammo_rifle", "Rifle"],
+    ["ammo_sniper", "Sniper"], ["ammo_marksman", "Marksman"], ["ammo_sporting", "Sporting"], ["ammo_molotov", "Molotov"], ["ammo_thrown_grenade", "Grenade"],
+    ["ammo_thrown_flashbang", "Flashbang"], ["ammo_thrown_bomb", "Bomb"], [0x171f0cf9, "Throwable 0x171f0cf9"], [0x785b097b, "Throwable 0x785b097b"],
+    [0x7ee6caa1, "Throwable 0x7ee6caa1"]].map(([k, l]) => ({ hash: typeof k === "number" ? k >>> 0 : joaat(k), label: l, thrown: typeof k === "number" || /molotov|thrown/.test(k) }));
+  function ammoTypes() { return AMMO_TYPES; }
+  function missingAmmo(js, rec) {
+    const v = invRaw(js, rec), have = new Set();
+    for (let i = 0; i < v.n(); i++) if (v.slot(i) === SLOT_AMMO) have.add(v.item(i));
+    return AMMO_TYPES.filter((a) => !have.has(a.hash));
+  }
+  function addAmmo(js, rec, hash, qty) {
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 9999) throw new Error("enter an amount from 1 to 9,999");
+    const v = invRaw(js, rec);
+    let tpl = -1;
+    for (let i = 0; i < v.n(); i++) if (v.slot(i) === SLOT_AMMO) { tpl = i; if (v.item(i) === hash >>> 0) throw new Error("that ammo is already there; change its amount instead"); }
+    if (tpl < 0) throw new Error("this character has no ammo yet to copy the layout from");
+    const pidx = Number(js.tokens(pedPath(js, rec, K.CAT))[tpl]);
+    v.addRow(pidx, hash, SLOT_AMMO, qty); v.save();
+    const t = AMMO_TYPES.find((a) => a.hash === hash >>> 0);
+    return { label: t ? t.label : hex8(hash), qty };
+  }
+
+  /* ---------------- stats, look, vehicles, search ---------------- */
+  function stats(js) {
+    const k = js.codeIndex(K.STATS_BLOCK);
+    if (k < 0) return [];
+    const st = js.block(K.STATS_BLOCK);
+    const fields = arr(st.$0x592f1d24), cats = arr(st.$0x50983a95), subs = arr(st.$0xe93457ea);
+    const rows = [];
+    for (const [ck, type] of Object.entries(STAT_TYPES)) {
+      const c = st[ck];
+      if (!c) continue;
+      const A = arr(c.$0x92f37a48), B = arr(c.$0x4d20ff5b), C = arr(c.$0x46be9d78), V = arr(c.$0x450ce2f0);
+      const bare = Array.isArray(c.$0x450ce2f0);
+      V.forEach((v, i) => {
+        const base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.STATS_BLOCK)}`, ck, "$0x450ce2f0"];
+        rows.push({ type, cat: label(cats[A[i]]), field: label(fields[B[i]]), sub: subs[C[i]] ? label(subs[C[i]]) : "",
+          named: !!(name(cats[A[i]]) && name(fields[B[i]])), value: v, path: bare ? [...base, i] : [...base, "$data", i] });
+      });
+    }
+    return rows;
+  }
+  function looks(js) {
+    const b = js.block(K.LOOK_BLOCK);
+    if (!b || !b.$0x32fe6867) return [];
+    return b.$0x32fe6867.map((ch) => {
+      const who = typeof ch.$key === "string" ? label(parseInt(ch.$key, 16)) : String(ch.$key);
+      const slots = (ch.$0xcabbe057 || []).map((s, n) => {
+        const g = s.$0x65121749 && s.$0x65121749.$data ? parseInt(s.$0x65121749.$data, 16) : 0;
+        const layers = (s.$0xebacf18c || []).map((l) => label(parseInt((l.$0x3eaddcd7 || {}).$data || "0", 16)));
+        const tags = [];
+        (s.$0xebacf18c || []).forEach((l) => (l.$0x12f85293 || []).forEach((t) => {
+          const v = name(parseInt((t.$0x063fa3f2 || {}).$data || "0", 16)), key = name(parseInt(t.$key, 16));
+          if (v) tags.push(v); else if (key) tags.push(key);
+        }));
+        (s.$0x12f85293 || []).forEach((t) => { const v = name(parseInt((t.$0x063fa3f2 || {}).$data || "0", 16)); if (v) tags.push(v); });
+        return { slot: n, garment: g ? hex8(g) : null, layers, tags: [...new Set(tags)] };
+      });
+      return { who, slots };
+    });
+  }
+  /* Vehicle record (char_array): 0x00 u32 size, u32 0, u32 version(10), u32 1,
+     0x10 8-byte type key, 0x18 u16 seed, then fields [u32 id][u32 size][u32 flags][payload]
+     until id 0xffffffff. Field 1 = u32 word array (appearance), 2 = deformation,
+     7 = plate (8 ASCII chars). Owned-vehicle inventory items link to records by id. */
+  function vehRecord(raw) {
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), fields = [];
+    let p = 0x1a;
+    while (p + 12 <= raw.length) {
+      const id = dv.getUint32(p, true), size = dv.getUint32(p + 4, true);
+      if (id === 0xffffffff) break;
+      if (p + 12 + size > raw.length) throw new Error("malformed vehicle record");
+      fields.push({ id, size, off: p + 12 });
+      p += 12 + size;
+    }
+    const key = [...raw.subarray(16, 24)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    return { fields, key, seed: dv.getUint16(0x18, true), model: raw.length >= 24 ? dv.getUint32(20, true) : 0 };
+  }
+  function vehPath(js, n) {
+    return ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n, "$0x08ccb621", "$data"];
+  }
+  /* Vehicles. The model is the joaat hash of the game's model name, stored at byte 20 of each vehicle record.
+     Names come from the SaveRift GTA VI catalog (Apache-2.0) and from Garlic Saves' car list. Garages are owned
+     properties (slot slotid_property); Garlic numbers them by ascending ID and names only 7th Avenue. */
+  let CARS = {};
+  const ITEM_MODEL = { [0xd5f56270]: "ganado", [0x89d63c9b]: "dominator7", [0x99ba31c6]: "rumpo", [0xbcacc6fb]: "landstalker2",
+    [0xe7812671]: "sentinelclassic2", [0xfa83b7da]: "devanity" };
+  const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_NAMES = { [0xd11302f8]: "7th Avenue Garage" };
+  function car(modelHash) {
+    const c = modelHash ? CARS[hex8(modelHash)] : null;
+    return c ? { id: c[0], name: c[1], maker: c[2], cls: c[3], sure: c[4] === "g" } : null;
+  }
+  function ownedLinks(js) {
+    const out = [];
+    ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).forEach((ped, r) => {
+      const c = ped.$0x6ebbccb1;
+      if (!c) return;
+      const ids = arr(c.$0xd65b1f97);
+      arr(c[K.ITEM]).forEach((item, i) => out.push({ rec: r, i, item: item >>> 0, id: (ids[i] || 0) >>> 0, who: arr(c.$0xfb1eff6a)[i],
+        spot: (arr(c.$0xb4ca9f4d)[i] || 0) >>> 0, cls: arr(c.$0x28ce0fff)[i] }));
+    });
+    return out;
+  }
+  function garages(js) {
+    const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], spots = new Set(ownedLinks(js).map((o) => o.spot).filter(Boolean)), found = new Set();
+    peds.forEach((ped) => {
+      const inv = ped[K.INV];
+      if (!inv) return;
+      const items = arr(inv[K.ITEM]), slots = arr(inv[K.OWNER]), par = arr(inv[K.CAT]), groups = new Map();
+      items.forEach((h, i) => { if ((slots[i] >>> 0) === PROPERTY_SLOT) groups.set(par[i], (groups.get(par[i]) || []).concat(h >>> 0)); });
+      for (const g of groups.values()) if (g.some((h) => spots.has(h))) g.forEach((h) => found.add(h));
+    });
+    return [...found].sort((a, b) => a - b).map((h, i) => ({ hash: h, slot: i + 1, name: GARAGE_NAMES[h] || `Garage slot ${i + 1}` }));
+  }
+  function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
+  function vehicles(js) {
+    const b = js.block(K.VEH_BLOCK);
+    if (!b || !b.$0x74b31be3) return [];
+    const links = {}, G = new Map(garages(js).map((g) => [g.hash, g]));
+    ownedLinks(js).forEach((o) => { if (o.id) links[o.id] = o; });
+    return b.$0x74b31be3.map((v, n) => {
+      const raw = Uint8Array.from(arr(v.$0x08ccb621), (x) => x & 255), rec = vehRecord(raw);
+      const pf = rec.fields.find((f) => f.id === 7), dmg = rec.fields.find((f) => f.id === 2);
+      const id = v.$0x1b60404d >>> 0, l = links[id];
+      const wh = l && typeof l.who === "number" ? l.who >>> 0 : 0, who = wh && wh !== 0xffffffff ? name(wh) || hex8(wh) : "";
+      return { n, id, bytes: raw.length, kind: rec.key, plate: pf ? dec.decode(raw.subarray(pf.off, pf.off + pf.size)).replace(/\0/g, " ") : "",
+        damage: !!(dmg && dmg.size > 64), fields: rec.fields.map((f) => f.id), model: l ? l.item : 0, item: l ? l.item : 0,
+        modelHash: rec.model, car: car(rec.model), owned: !!l, who, whoHash: wh, spot: l ? l.spot : 0, cls: l ? l.cls : undefined,
+        where: l ? place(l.spot, G) : "Not registered", garage: l && G.get(l.spot) ? G.get(l.spot) : null };
+    });
+  }
+  function ownedWithoutRecord(js) {
+    const b = js.block(K.VEH_BLOCK), ids = new Set(((b && b.$0x74b31be3) || []).map((v) => v.$0x1b60404d >>> 0)), G = new Map(garages(js).map((g) => [g.hash, g]));
+    return ownedLinks(js).filter((o) => !ids.has(o.id)).map((o) => ({ ...o, car: ITEM_MODEL[o.item] ? car(joaat(ITEM_MODEL[o.item])) : null, where: place(o.spot, G) }));
+  }
+  /* Registering a vehicle (experimental): adds an owned-list row laid out like the rows Garlic Saves writes for a
+     car parked outside for Jason. Item IDs and config values per model come from cars seen in real saves. */
+  const OWNED = "$0x6ebbccb1", JASON = joaat("player_jason");
+  const ITEM_OF_MODEL = Object.fromEntries(Object.entries(ITEM_MODEL).map(([i, m]) => [m, Number(i) >>> 0]));
+  const CONFIG_OF_MODEL = { devanity: -500396774, sentinelclassic2: 942392278, landstalker2: -1114240384, ganado: 1132238284, dominator7: 905431019 };
+  function canRegister(v) { const id = v && v.car && v.car.id; return !!(v && !v.owned && ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined); }
+  function appendToList(js, path, text) {
+    const [k, s, e] = js.span(path), cur = dec.decode(js.buf.subarray(s, e)), inner = cur.slice(1, -1);
+    js.replaceSpan(k, s, e, enc.encode(inner.trim() ? `[${inner},${text}]` : `[${text}]`));
+  }
+  function importVehicle(js, src, n) {
+    const sb = src.block(K.VEH_BLOCK), db = js.block(K.VEH_BLOCK);
+    if (!sb || !db || !sb.$0x74b31be3 || !db.$0x74b31be3) throw new Error("no vehicle list in one of the saves");
+    const e = sb.$0x74b31be3[n];
+    if (!e) throw new Error("no such vehicle in the source save");
+    if (db.$0x74b31be3.some((v) => v.$0x1b60404d >>> 0 === e.$0x1b60404d >>> 0)) throw new Error("that vehicle is already in this save");
+    const P = (x, k) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", ...x];
+    appendToList(js, P([], js.codeIndex(K.VEH_BLOCK)), src.text(P([n], src.codeIndex(K.VEH_BLOCK))));
+    return js.block(K.VEH_BLOCK).$0x74b31be3.length - 1;
+  }
+  function registerVehicle(js, n, seed = Date.now()) {
+    const v = vehicles(js)[n];
+    if (!v) throw new Error("no such vehicle");
+    if (v.owned) throw new Error("this vehicle is already registered");
+    if (!canRegister(v)) throw new Error("registering this model isn't supported yet");
+    const mid = v.car.id, k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
+    const ped = js.block(K.PED_BLOCK)[K.PEDS][0], O = ped[OWNED];
+    if (!O || !O[K.ITEM] || !O[K.ITEM].$data) throw new Error("this save has no owned-vehicle list to add to");
+    const who = arr(O.$0xfb1eff6a), spot = arr(O.$0xb4ca9f4d), t = who.findIndex((w, i) => w >>> 0 === JASON && !spot[i]);
+    if (t < 0) throw new Error("no car of Jason's parked outside to copy the layout from");
+    const used = new Set(), main = js.tokens([...base, K.INV, K.ID, "$data"]);
+    main.forEach((g) => used.add(g)); js.tokens([...base, MONEY.PARENTS, "$data"]).forEach((g) => used.add(g));
+    for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens([...base, s, K.ID, "$data"]).forEach((g) => used.add(g));
+    let g = [...used].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
+    while (used.has(g.toString())) g++;
+    const row = arr(O[K.ITEM]).length;
+    const vals = { [K.ID]: g.toString(), [K.CAT]: String(arr(O[K.CAT])[t]), [K.ITEM]: String(ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
+      [K.FLAGS]: "true", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(CONFIG_OF_MODEL[mid]), $0xb3d46c50: "0", $0xa5a2cfed: "0",
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: "2080", $0xfb1eff6a: String(JASON | 0), $0xb4ca9f4d: "0", $0xa0481ea1: "0", $0xcba9e511: "0",
+      $0x953769aa: "true", $0x6a775761: String((joaat(`reg:${v.id}:${seed}`) | 0)) };
+    for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
+    for (const key of Object.keys(O)) {
+      const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
+      const toks = js.tokens(path);
+      if (toks.length !== row) throw new Error("owned-list columns disagree in length");
+      js.setTokens(path, toks.concat(vals[key]));
+    }
+    const ip = [...base, MONEY.ITEMS, "$data"];
+    js.setTokens(ip, js.tokens(ip).concat(String(row * 16 + 2)));
+    return { n, row, model: v.car.name, who: "Jason" };
+  }
+  /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
+  function wearing(js) {
+    const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
+    if (!Array.isArray(L)) return [];
+    return L.map((p) => ({ who: name(Number(p.$key)) || (typeof p.$key === "string" ? (name(parseInt(p.$key, 16) >>> 0) || p.$key) : ""),
+      items: (((p.$0x05d6ce7c || [])[18] || {}).$0xfb5bb20d || []).map((x) => ({ garment: parseInt((x.$0x65121749 || {}).$data, 16) >>> 0, variant: parseInt((x.$0x3eaddcd7 || {}).$data, 16) >>> 0 })) }));
+  }
+  function setPlate(js, n, text) {
+    const t = String(text).toUpperCase();
+    if (!/^[A-Z0-9 ]{1,8}$/.test(t)) throw new Error("a plate is up to 8 letters, digits or spaces");
+    const path = vehPath(js, n), toks = js.tokens(path);
+    const raw = Uint8Array.from(toks, (x) => Number(x) & 255);
+    const pf = vehRecord(raw).fields.find((f) => f.id === 7);
+    if (!pf || pf.size !== 8) throw new Error("this vehicle has no 8-character plate field");
+    const plate = t.padEnd(8, " "), old = dec.decode(raw.subarray(pf.off, pf.off + 8));
+    for (let i = 0; i < 8; i++) toks[pf.off + i] = String(plate.charCodeAt(i));
+    js.setTokens(path, toks);
+    return { old: old.trimEnd(), new: plate.trimEnd() };
+  }
+  function findValue(js, target) {
+    const doc = js.doc(), hits = [];
+    const walk = (x, p) => {
+      if (hits.length >= 200) return;
+      if (Array.isArray(x)) x.forEach((v, i) => walk(v, p.concat(i)));
+      else if (x && typeof x === "object") for (const k of Object.keys(x)) walk(x[k], p.concat(k));
+      else if (typeof x === "number" && x === target) hits.push(p);
+    };
+    ["CodeSaveBlocks", "ScriptSaveBlocks"].forEach((part) => doc[part].forEach((b, i) => walk(b, [part, i])));
+    return hits;
+  }
+  const pathStr = (p) => p.map(String).join("/").replace(/^CodeSaveBlocks/, "Code").replace(/^ScriptSaveBlocks/, "Script");
+  function parsePath(s) {
+    const parts = s.trim().replace(/^\/+|\/+$/g, "").split("/").filter(Boolean)
+      .map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+    if (parts[0] === "Code" || parts[0] === "Script") parts[0] += "SaveBlocks";
+    return parts;
+  }
+
+  /* ---------------- ASAV & SFO ---------------- */
+  function asav(u8) {
+    if (magic(u8) !== "ASAV") return null;
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const poff = dv.getUint32(16, true), hbase = dv.getUint32(20, true), stored = dv.getUint32(24, true);
+    const off = poff || hbase;
+    let nm = "";
+    for (let i = 0x28; i + 1 < off; i += 2) { const c = dv.getUint16(i, true); if (!c) break; nm += String.fromCharCode(c); }
+    return { name: nm, off, encrypted: stored !== 0, json: !stored && u8[off] === 123 };
+  }
+  class Settings {
+    constructor(u8) { const a = asav(u8); if (!a || !a.json) throw new Error("not a plaintext settings file"); this.off = a.off; this.buf = u8.slice(); this._doc = null; }
+    doc() { if (!this._doc) this._doc = JSON.parse(dec.decode(this.buf.subarray(this.off))); return this._doc; }
+    set(path, raw) {
+      const [s, e] = locate(this.buf, this.off, path), old = dec.decode(this.buf.subarray(s, e));
+      let txt;
+      if (old === "true" || old === "false") { if (!/^(true|false)$/i.test(raw)) throw new Error("use true or false"); txt = raw.toLowerCase(); }
+      else if (/^-?\d+$/.test(old)) { if (!/^-?\d+$/.test(raw.trim())) throw new Error("whole number needed"); txt = BigInt(raw.trim()).toString(); }
+      else { const f = Number(raw); if (!Number.isFinite(f)) throw new Error("number needed"); txt = String(f); if (!/[.eE]/.test(txt)) txt += ".0"; }
+      const b = enc.encode(txt), nb = new Uint8Array(this.buf.length - (e - s) + b.length);
+      nb.set(this.buf.subarray(0, s)); nb.set(b, s); nb.set(this.buf.subarray(e), s + b.length);
+      new DataView(nb.buffer).setUint32(0x1c, nb.length, true);
+      this.buf = nb; this._doc = null;
+      JSON.parse(dec.decode(nb.subarray(this.off)));
+      return { old, new: txt };
+    }
+  }
+  function sfo(u8) {
+    try {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      if (dv.getUint32(0, true) !== 0x46535000) return null;
+      const ks = dv.getUint32(8, true), ds = dv.getUint32(12, true), n = dv.getUint32(16, true), out = {};
+      for (let i = 0; i < n; i++) {
+        const o = 20 + 16 * i, ko = dv.getUint16(o, true), fmt = dv.getUint16(o + 2, true), len = dv.getUint32(o + 4, true), doff = dv.getUint32(o + 12, true);
+        let ke = ks + ko; while (u8[ke]) ke++;
+        const key = dec.decode(u8.subarray(ks + ko, ke)), raw = u8.subarray(ds + doff, ds + doff + len);
+        out[key] = fmt === 0x0404 ? dv.getUint32(ds + doff, true)
+          : fmt === 0x0204 ? dec.decode(raw).replace(/\0+$/, "")
+          : [...raw].map((x) => x.toString(16).padStart(2, "0")).join("");
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+  function kind(u8) {
+    const m = magic(u8);
+    if (m === "JSAV") return "jsav";
+    if (m === "ASAV") { const a = asav(u8); return a.encrypted ? "locked" : a.json ? "settings" : "plain"; }
+    return "other";
+  }
+
+  return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+})();
+if (typeof module !== "undefined") module.exports = G6;
+</script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const short = (n) => n.split("/").pop();
+const folder = (n) => n.split("/")[0];
+G6.setNames(JSON.parse($("#names").textContent));
+G6.setCars(JSON.parse($("#cars").textContent));
+const BRANDS = new Set("albany annis benefactor bf bollokan bravado brute buckingham canis declasse dewbauchee dinka dundreary emperor enus fathom grotti hijak hvy imponte invetero jacksheepe jobuilt karin lampadati maibatsu mammoth mtl nagasaki obey ocelot pegassi pfister principe progen schyster shitzu stanley truffade ubermacht vapid vulcar weeny western willard zirconium coil".split(" "));
+const ACCT = [["cash", "Cash"], ["checking", "BuckMe"], ["savings", "Family Savings"]];
+const CAR_BADGE = "data:image/png;base64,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";
+const ICON = {
+  cash: '<img class="badge" src="data:image/png;base64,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" alt="">',
+  checking: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2.5"/><path d="M6 15h5" stroke="currentColor" stroke-width="2"/></svg>',
+  savings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 19v-4.5h3V19" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+};
+const box = (row, amount, cap) => ({ row, item: row, amount, cap, extra: 0 });
+const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 }, other: [], accounts: {
+  checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
+  savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
+const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
+const TABS = [["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "ammo", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
+const inClaude = !!(window.claude && window.claude.use);
+let dl = null, dlState = inClaude ? "pending" : "local";
+if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
+
+function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.className = kind || ""; }
+
+async function load(files) {
+  try {
+    note("Reading…");
+    const list = [...files];
+    let entries = [], zip = "";
+    for (const f of list) {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      if (u8[0] === 0x50 && u8[1] === 0x4b) { entries = entries.concat(await G6.readZip(u8)); zip = zip || f.name; }
+      else entries.push({ name: f.name, data: u8 });
+    }
+    if (!entries.length) throw new Error("Nothing to read in that file.");
+    entries.forEach((e) => { e.kind = G6.kind(e.data); });
+    S.info = {};
+    entries.forEach((e) => { if (/param\.sfo$/i.test(e.name)) { const s = G6.sfo(e.data); if (s) S.info[folder(e.name)] = s; } });
+    if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
+    S.icons = {};
+    if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
+    Object.assign(S, { entries, zip: zip || list[0].name, work: {}, log: [], rec: 0, preview: null, hits: [] });
+    const js = entries.filter((e) => e.kind === "jsav");
+    S.file = (js.find((e) => /SARC\d+$/.test(e.name)) || js[0] || {}).name || "";
+    const locked = entries.some((e) => e.kind === "locked");
+    if (js.length > 1) S.tab = "files";
+    if (js.length) note(js.length > 1 ? `${js.length} saves in ${S.zip}. Pick one under Files.` : `Loaded ${entries.length} files from ${S.zip}.`, "good");
+    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : "No GTA 6 game save found in that file.", "bad");
+    $("#amount").value = "";
+    render();
+  } catch (e) { note(e.message, "bad"); }
+}
+
+function work(name) {
+  if (!S.work[name]) {
+    const en = S.entries.find((e) => e.name === name), isJ = en.kind === "jsav";
+    S.work[name] = { type: isJ ? "jsav" : "settings", obj: isJ ? new G6.Jsav(en.data) : new G6.Settings(en.data), dirty: false };
+  }
+  return S.work[name];
+}
+const cur = () => (S.file ? work(S.file).obj : null);
+
+function edit(name, fn) {
+  const w = work(name), o = w.obj;
+  const snap = { buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null };
+  try {
+    const text = fn(o);
+    if (w.type === "jsav") G6.verify(o.toBytes());
+    w.dirty = true;
+    S.log.push({ file: name, text });
+    note(text, "good");
+  } catch (e) {
+    o.buf = snap.buf; if (snap.entries) o.entries = snap.entries; o._doc = null;
+    note(e.message, "bad");
+  }
+  render();
+}
+
+function header() {
+  const js = S.entries.filter((e) => e.kind === "jsav"), sel = $("#target");
+  sel.hidden = js.length < 2;
+  sel.innerHTML = js.map((e) => `<option value="${esc(e.name)}"${e.name === S.file ? " selected" : ""}>${esc(short(e.name))} · ${esc((S.info[folder(e.name)] || {}).SUBTITLE || "")}</option>`).join("");
+  if (S.file) {
+    const i = S.info[folder(S.file)] || {};
+    $("#status").textContent = `${S.zip} · editing ${short(S.file)}${i.SUBTITLE ? ` (“${i.SUBTITLE}”)` : ""}${i.ACCOUNT_ID ? ` · account ${i.ACCOUNT_ID}` : ""}`;
+  }
+  $("#openbtn").textContent = S.entries.length ? "Open another" : "Open save zip";
+}
+
+function band() {
+  const js = cur();
+  S.money = [];
+  if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
+  else S.money = [EXAMPLE];
+  if (S.rec >= S.money.length) S.rec = 0;
+  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? "Record " + r : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
+  const m = S.money[S.rec], parts = [];
+  $("#total").textContent = m ? usd(m.total) : "$0";
+  if (m) { if (m.wallet) parts.push(`Cash ${usd(m.wallet.amount)}`); for (const [k, a] of Object.entries(m.accounts)) if (a) parts.push(`${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(a.total)}`); }
+  $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? (S.money.length > 1 ? ". Match totals to in-game to tell Jason from Lucia." : "") : ". Example: open your save to see yours.");
+  const has = (k) => !!m && (k === "cash" ? !!m.wallet : !!m.accounts[k]);
+  if (!has(S.acct)) S.acct = (ACCT.find(([k]) => has(k)) || ["cash"])[0];
+  $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${ICON[k]}${l}</button>`).join("");
+  const r = range();
+  $("#amountlabel").textContent = r ? `New ${S.acct === "cash" ? "cash" : ACCT.find(([k]) => k === S.acct)[1]} amount, ${usd(r.min)} to ${usd(r.max)}` : "No money of this kind on this record";
+  const pre = js && r ? [["Max", r.max], r.min ? ["Min", r.min] : ["Empty", 0]].filter(([, v]) => v !== r.now) : [];
+  $("#presets").innerHTML = pre.map(([l, v]) => `<button type="button" data-v="${v}">${l} ${usd(v)}</button>`).join("");
+  $("#amount").disabled = $("#applymoney").disabled = !js || !r;
+  preview();
+}
+function range() {
+  const m = S.money[S.rec];
+  if (!m) return null;
+  if (S.acct === "cash") return m.wallet ? { min: 0, max: m.wallet.cap, now: m.wallet.amount } : null;
+  const a = m.accounts[S.acct];
+  return a ? { min: a.min, max: a.max, now: a.total } : null;
+}
+
+function target() { const v = $("#amount").value.replace(/[$,_\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : null; }
+function extraNote(m) {
+  const b = m && Object.values(m.accounts).flatMap((a) => (a ? a.boxes : [])).find((x) => x.stack);
+  return b && b.stack ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts, up to $999,000,000.` : "";
+}
+function preview() {
+  const msg = $("#moneymsg"), v = target(), m = S.money[S.rec];
+  S.preview = null; msg.className = "msg";
+  if (!cur()) { msg.textContent = "Your characters' money appears here once a save is open."; return draw(); }
+  if (v === null) { msg.textContent = $("#amount").value ? "Enter a whole dollar amount." : extraNote(m); return draw(); }
+  try {
+    if (S.acct === "cash") {
+      if (!m || !m.wallet) throw new Error("No wallet cash on this record.");
+      if (v > m.wallet.cap) throw new Error(`The wallet holds at most ${usd(m.wallet.cap)} at this point in the story; the game cuts anything above it.`);
+      S.preview = { kind: "cash", amount: v };
+      msg.textContent = `Preview: cash ${usd(m.wallet.amount)} → ${usd(v)}. Apply to write it.`;
+    } else {
+      const a = m.accounts[S.acct], plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
+      S.preview = { kind: S.acct, amount: v, plan };
+      msg.textContent = `Preview: ${a.label} ${usd(a.total)} → ${usd(v)}${adds ? `, adding ${adds} money box${adds > 1 ? "es" : ""} (pink)` : ""}. Apply to write it.`;
+    }
+  } catch (e) { msg.textContent = e.message.replace(/^./, (c) => c.toUpperCase()); msg.className = "msg bad"; }
+  draw();
+}
+
+function groups() {
+  const m = S.money[S.rec], P = S.preview, out = [];
+  if (!m) return out;
+  if (m.wallet) {
+    const amt = P && P.kind === "cash" ? P.amount : m.wallet.amount;
+    out.push({ key: "cash", label: "Cash", total: amt, boxes: [{ amount: amt, cap: m.wallet.cap, state: amt !== m.wallet.amount ? "chg" : "" }] });
+  }
+  for (const [k, a] of Object.entries(m.accounts)) {
+    if (!a) continue;
+    const plan = P && P.kind === k ? P.plan : null;
+    const byRow = new Map((plan || []).filter((p) => p.cur).map((p) => [p.cur.row, p])), adds = new Map((plan || []).filter((p) => !p.cur).map((p) => [p.box, p]));
+    const boxes = a.boxes.map((b) => { const p = byRow.get(b.row), amt = p ? p.amount : b.amount; return { amount: amt, cap: b.cap, extra: b.extra, state: amt !== b.amount ? "chg" : "" }; });
+    (a.missing || []).forEach((x) => { const p = adds.get(x.item); boxes.push(p && p.amount ? { amount: p.amount, cap: x.cap, state: "new" } : { amount: 0, cap: x.cap, ghost: true }); });
+    out.push({ key: k, label: k === "savings" ? "Savings" : "BuckMe", total: plan ? P.amount : a.total, boxes });
+  }
+  return out;
+}
+function draw() {
+  const el = $("#pic"), W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const G = groups(), n = G.reduce((s, g) => s + g.boxes.length, 0);
+  if (!n) { el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="none">No money on this record</text></svg>`; return; }
+  const gap = Math.max(10, Math.min(28, W * 0.04)), slot = (W - gap * (G.length - 1)) / n, bw = Math.min(70, slot * 0.74);
+  const top = 18, bh = Math.max(30, H - top - 52), y0 = top + bh;
+  let x = 0, s = "";
+  for (const g of G) {
+    const gx = x, gw = slot * g.boxes.length, on = g.key === S.acct;
+    for (const b of g.boxes) {
+      const cx = (x + (slot - bw) / 2).toFixed(1), fill = b.cap ? Math.min(1, b.amount / b.cap) : b.amount ? 1 : 0, h = b.amount ? bh * Math.max(0.03, fill) : 0;
+      s += `<rect x="${cx}" y="${top}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="slot${b.cap ? "" : " unk"}${b.ghost ? " ghost" : ""}"/>`;
+      if (h) s += `<rect x="${cx}" y="${(y0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="bill${b.state ? " " + b.state : ""}"/>`;
+      if (h > 16 && bw > 12) s += `<rect x="${cx}" y="${(y0 - h * 0.58).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h * 0.12).toFixed(1)}" class="strap"/>`;
+      if (slot >= 30) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${y0 + 15}" text-anchor="middle" class="cap">${b.cap ? kfmt(b.cap).slice(1) : "?"}</text>`;
+      if (b.extra) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${top - 5}" text-anchor="middle" class="xtra">+${b.extra}</text>`;
+      x += slot;
+    }
+    const lab = `${g.label} ${kfmt(g.total)}`, short = gw >= lab.length * 7.2 ? lab : gw >= g.label.length * 7.2 ? g.label : g.label[0];
+    s += `<line x1="${(gx + 2).toFixed(1)}" x2="${(gx + gw - 2).toFixed(1)}" y1="${y0 + 24}" y2="${y0 + 24}" class="gline${on ? " on" : ""}"/>`;
+    s += `<text x="${(gx + 2).toFixed(1)}" y="${y0 + 42}" class="glab${on ? " on" : ""}">${esc(short)}</text>`;
+    x += gap;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+
+function tabs() {
+  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
+}
+
+function intro() {
+  return `<ol class="steps">
+<li>Get your save from Garlic Saves with the second layer decrypted. Inside the zip, <span class="mono">SARC0000</span> and <span class="mono">memory.dat</span> start with JSAV.</li>
+<li>Open that zip here. Set cash, checking and savings in the teal band; ammo, stats, cars and settings are in the tabs.</li>
+<li>Download the edited zip and run it through Garlic's Encrypt, then Resign if the save came from another account. Back up first and try a small change before a big one.</li>
+</ol>`;
+}
+
+function pAmmo(js) {
+  let h = '<div class="cols">';
+  for (let r = 0; r < G6.playerRecords(js); r++) {
+    const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
+    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Set bullet ammo to 999</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
+  }
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. Bullets go to 999; throwables are safest around 5 to 25.</p>`;
+}
+
+function pStats() {
+  return `<div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
+}
+function fillStats() {
+  const all = G6.stats(cur()), q = S.statQ.toLowerCase();
+  const list = all.filter((s) => (!S.statNamed || s.named) && (!q || `${s.cat} ${s.field} ${s.sub}`.toLowerCase().includes(q)));
+  S.statRows = list.slice(0, 300);
+  const brands = all.filter((s) => BRANDS.has(s.field) && s.value).length;
+  $("#statwrap").innerHTML = `<p class="hint">${list.length.toLocaleString()} of ${all.length.toLocaleString()} stats${list.length > 300 ? ", first 300 shown" : ""}. Names come from cracked hashes; ${brands} non-zero stats are tracked per vehicle brand.</p><div class="scroll"><table><thead><tr><th>Category</th><th>Stat</th><th>For</th><th>Type</th><th class="num">Value</th></tr></thead><tbody>${S.statRows.map((s, n) => `<tr><td>${esc(s.cat)}</td><td>${esc(s.field)}</td><td${s.sub.startsWith("0x") ? ' class="mono dim"' : ""}>${esc(s.sub)}</td><td class="dim">${s.type}</td><td class="num"><input class="q" aria-label="${esc(s.cat + " " + s.field)}" data-act="stat" data-n="${n}" value="${esc(String(s.value))}"></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+const CLOTHES = { 0x711ebc42: "Shorts", 0x6a658c14: "Flip-flops", 0x0211d64c: "Swim shorts", 0x14d06dca: "Sunglasses", 0xc338e233: "Black headwear" };
+const cname = (h) => CLOTHES[h] || "";
+const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
+function pLook(js) {
+  const L = G6.looks(js), W = G6.wearing(js);
+  if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
+  const wear = `<h3>Wearing now</h3><p class="hint">Exactly what each character has on. A piece that comes off is simply removed from the list, so bare-chested means no top here. Names fill in as items are identified.</p><div class="cols">${W.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>ID</th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${cname(i.garment) ? esc(cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td class="mono">${G6.hex8(i.garment)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`).join("")}</div>`;
+  const slots = `<details style="margin-top:18px"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
+    const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
+    return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
+  }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
+  return wear + slots;
+}
+
+function pVehicles(js) {
+  const V = G6.vehicles(js), G = G6.garages(js), O = G6.ownedWithoutRecord(js), plates = {};
+  V.forEach((v) => { plates[v.plate] = (plates[v.plate] || 0) + 1; });
+  const dup = V.some((v) => v.plate && plates[v.plate] > 1), guess = V.some((v) => v.car && !v.car.sure);
+  const slots = G6.stats(js).filter((s) => BRANDS.has(s.field)), act = {};
+  slots.forEach((s) => { if (s.value) act[s.field] = Math.max(act[s.field] || 0, Number(s.value)); });
+  const who = (v) => (!v.owned ? '<span class="dim">—</span>' : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : '<span class="dim">anyone</span>');
+  const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
+  const inGarage = (g) => V.filter((v) => v.garage && v.garage.hash === g.hash).map((v) => `${carName(v.car, v.modelHash)} <span class="mono dim">${esc(v.plate.trim())}</span>`)
+    .concat(O.filter((o) => o.spot === g.hash).map((o) => `${carName(o.car, o.item)} <span class="dim">(no saved record)</span>`));
+  return `<p class="hint">${V.length} saved vehicles. The model comes from each vehicle record, so names show even for cars added by other tools. The plate text stored here doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game), so plate edits may not stick. Treat them as experimental.</p>
+<div class="scroll"><table><thead><tr><th class="num">#</th><th>Plate</th><th>Vehicle</th><th>Class</th><th>Registered</th><th>Where</th><th>Owner</th><th>Damage saved</th></tr></thead><tbody>${V.map((v) => `<tr><td class="num">${v.n + 1}</td><td><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.trimEnd())}">${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}</td><td>${carName(v.car, v.modelHash)}<br><span class="mono dim">${esc(v.car ? v.car.id : G6.hex8(v.modelHash))}</span></td><td>${esc(v.car ? v.car.cls : "")}</td><td>${v.owned ? '<span class="chip t">yes</span>' : `<span class="chip">no, won't stay</span>${G6.canRegister(v) ? `<br><button type="button" class="btn small" data-act="register" data-n="${v.n}">Register to Jason</button>` : ""}`}</td><td>${esc(v.where)}</td><td>${who(v)}</td><td>${v.damage ? "yes" : '<span class="dim">no</span>'}</td></tr>`).join("")}</tbody></table></div>
+${V.some((v) => G6.canRegister(v)) ? '<p class="hint" style="margin-top:8px">Register to Jason is experimental: it adds the car to his owned list the way Garlic does for a car parked outside. Keep your original zip and test in game.</p>' : ""}
+${dup ? '<p class="hint" style="margin-top:8px">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
+${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}
+<div class="cols" style="margin-top:18px">
+<section class="card"><h3>Garages</h3>${G.length ? `<p class="hint">Numbered the way Garlic Saves numbers them (by internal ID). Only 7th Avenue has a known name.</p><div class="scroll"><table><thead><tr><th>Garage</th><th>Parked there</th></tr></thead><tbody>${G.map((g) => { const c = inGarage(g); return `<tr><td>${esc(g.name)}<br><span class="mono dim">${G6.hex8(g.hash)}</span></td><td>${c.length ? c.join("<br>") : '<span class="dim">empty</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="hint">No garages found in this save.</p>'}</section>
+<section class="card"><h3>Owned, without a saved record</h3>${O.length ? `<div class="scroll"><table><thead><tr><th>Vehicle</th><th>Where</th></tr></thead><tbody>${O.map((o) => `<tr><td>${o.car ? carName(o.car) : "Unknown model"}<br><span class="mono dim">item ${G6.hex8(o.item)}</span></td><td>${esc(o.where)}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin-top:8px">These are in the owned list but have no vehicle record, so the model can't be read from the save.</p>` : '<p class="hint">None.</p>'}</section>
+</div>
+<h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}`;
+}
+
+function pFind() {
+  return `<form id="findform" class="tools"><input id="findq" inputmode="numeric" aria-label="Number to find" placeholder="A number you see in-game, e.g. 20000" value="${esc(S.findQ)}"><button class="btn primary">Find</button></form><div id="findout">${hits()}</div>
+<details><summary>Set a value by path</summary><form id="pathform" class="tools" style="margin-top:10px"><input id="pathq" class="mono" aria-label="Path" placeholder="Code/3/$0x7a47cb05/…"><input id="pathv" aria-label="New value" placeholder="New value" style="flex:0 1 160px"><button class="btn">Set</button></form></details>`;
+}
+function hits() {
+  if (!S.findQ) return '<p class="hint">Search for any number to see every place the save stores it, then change it in place.</p>';
+  if (!S.hits.length) return `<p class="hint">${esc(S.findQ)} doesn't appear in ${esc(short(S.file))}.</p>`;
+  const js = cur();
+  return `<p class="hint">${S.hits.length}${S.hits.length >= 200 ? "+" : ""} place(s) hold ${esc(S.findQ)}.</p><div class="scroll"><table><thead><tr><th>Path</th><th class="num">Value</th></tr></thead><tbody>${S.hits.map((p, n) => {
+    let v = ""; try { v = js.text(p); } catch (e) { v = "?"; }
+    return `<tr><td class="mono">${esc(G6.pathStr(p))}</td><td class="num"><input class="q" aria-label="Value" data-act="hit" data-n="${n}" value="${esc(v)}"></td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+
+function pSettings() {
+  const en = S.entries.find((e) => e.kind === "settings");
+  if (!en) return '<p class="hint">No SettingsProfileSettings file in what you opened.</p>';
+  const o = work(en.name).obj, d = o.doc();
+  const lab = (k) => (k.startsWith("$0x") ? G6.name(parseInt(k.slice(1), 16)) || k : k);
+  const node = (x, p) => Object.entries(x).map(([k, v]) => {
+    const path = p.concat(k);
+    if (v && typeof v === "object" && !Array.isArray(v)) return `<details${p.length < 1 ? " open" : ""}><summary class="mono">${esc(lab(k))}</summary>${node(v, path)}</details>`;
+    if (typeof v === "boolean" || typeof v === "number") return `<div class="kv"><span class="mono">${esc(lab(k))}</span><input class="q" aria-label="${esc(lab(k))}" data-act="set" data-path="${esc(JSON.stringify(path))}" value="${esc(String(v))}"></div>`;
+    return "";
+  }).join("");
+  return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
+}
+
+function pFiles() {
+  const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Second layer still on", plain: "Profile stub", other: "" };
+  const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
+  const card = (e) => {
+    const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav";
+    let facts = "";
+    if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
+      facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
+    return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span></div>${ok ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
+  };
+  return `${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details>${credits()}`;
+}
+function credits() {
+  return `<details><summary>Credits and licences</summary><div class="hint" style="margin-top:8px">
+<p>Car names, makers and classes: the SaveRift GTA VI catalog (github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (apache.org/licenses/LICENSE-2.0). Its notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0. Grand Theft Auto and related marks are the property of their respective owners. This community project is not affiliated with Rockstar Games, Take-Two Interactive, Microsoft or Sony Interactive Entertainment.” Names for five cars come from Garlic Saves' car list.</p>
+<p>Money boxes and the Items registration: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This page's code is a separate implementation of that save layout.</p>
+<p>Wallet and car badges: designs by @achagamestudio, used with permission.</p>
+<p>Unofficial. Not affiliated with Rockstar Games, Take-Two or Sony.</p></div></details>`;
+}
+
+function panel() {
+  const p = $("#panel"), js = cur();
+  if (!S.entries.length) { p.innerHTML = intro(); return; }
+  if (!js && S.tab !== "files" && S.tab !== "settings") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
+  const f = { ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
+  catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
+}
+
+function bar() {
+  const n = S.log.length;
+  $("#count").textContent = n ? `${n} change${n === 1 ? "" : "s"}` : S.entries.length ? "No changes yet" : "No save open";
+  $("#reset").disabled = !n;
+  $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
+  $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
+  $("#logwrap").hidden = !n;
+  $("#loglist").innerHTML = S.log.map((l) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)}</li>`).join("");
+}
+
+function render() { header(); band(); tabs(); panel(); bar(); }
+
+async function download() {
+  try {
+    const out = [];
+    for (const en of S.entries) {
+      const w = S.work[en.name];
+      let data = en.data;
+      if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
+      out.push({ name: en.name, data, time: en.time, date: en.date });
+    }
+    note("Building zip…");
+    const zip = await G6.writeZip(out, true);
+    const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
+    const blob = new Blob([zip], { type: "application/zip" });
+    if (dl) { await dl.save({ filename: fname, data: blob }); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+  } catch (e) {
+    const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
+    note(m || (e && e.message) || "Couldn't save the file.", "bad");
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button,[data-rec]");
+  if (!t) return;
+  if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
+  else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
+  else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
+  else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
+    else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
+  else if (t.dataset.act === "ammomax") {
+    const r = Number(t.dataset.rec);
+    edit(S.file, (js) => { const thrown = new Set(G6.ammoTypes().filter((a) => a.thrown).map((a) => a.label)); const rows = G6.ammo(js, r).filter((a) => a.named && !thrown.has(a.label)); rows.forEach((a) => G6.setAmmo(js, r, a.i, 999)); return `Record ${r}: ${rows.length} bullet types set to 999`; });
+  } else if (t.id === "reset") { S.work = {}; S.log = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  else if (t.id === "dl") download();
+});
+document.addEventListener("change", (ev) => {
+  const t = ev.target, a = t.dataset.act;
+  if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
+  else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
+  else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
+  else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
+  else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
+  else if (a === "plate") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.setPlate(js, n, t.value); return `Vehicle ${n + 1} plate: ${x.old} → ${x.new}`; }); }
+  else if (a === "hit") { const p = S.hits[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, p, t.value); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; }); }
+  else if (a === "set") { const en = S.entries.find((e) => e.kind === "settings"), path = JSON.parse(t.dataset.path); edit(en.name, (o) => { const x = o.set(path, t.value); return `Setting ${path[path.length - 1]}: ${x.old} → ${x.new}`; }); }
+});
+document.addEventListener("input", (ev) => {
+  if (ev.target.id === "amount") preview();
+  else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
+});
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const id = ev.target.id;
+  if (id === "moneyform") {
+    const v = target();
+    if (v === null || !cur()) return preview();
+    const r = S.rec, k = S.acct;
+    const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
+    edit(S.file, (js) => {
+      if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
+      const x = G6.setAccount(js, r, k, v);
+      return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
+    });
+    $("#amount").value = ""; preview();
+  } else if (id === "findform") {
+    S.findQ = $("#findq").value.replace(/[$,\s]/g, "");
+    S.hits = /^-?\d+(\.\d+)?$/.test(S.findQ) ? G6.findValue(cur(), Number(S.findQ)) : [];
+    $("#findout").innerHTML = hits();
+  } else if (id === "pathform") {
+    let p;
+    try { p = G6.parsePath($("#pathq").value); } catch (e) { return note("That path doesn't parse.", "bad"); }
+    const v = $("#pathv").value;
+    edit(S.file, (js) => { const x = G6.setValue(js, p, v); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; });
+  }
+});
+$("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } });
+document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
+const ro = new ResizeObserver(() => draw());
+ro.observe($("#pic"));
+window.__g6 = { load, S };
+render();
+}
+</script>
+</body>
+</html>

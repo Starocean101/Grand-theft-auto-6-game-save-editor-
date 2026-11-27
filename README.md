@@ -1,0 +1,53 @@
+# GTA VI Save Editor (PS5)
+
+A single-page, offline save editor for **Grand Theft Auto VI** on PS5 (title ID `PPSA01547`).
+Open `index.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
+
+## How to use
+
+1. Export your saves from the PS5 (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**.
+2. Open `index.html` and load the decrypted zip (`…_dec.zip`).
+3. If the zip holds several saves, pick one on the **Files** tab (each shows its save picture, money and vehicles).
+4. Make your changes, then **Download edited zip**.
+5. Run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it.
+
+Always keep your original zip as a backup.
+
+## What it can edit
+
+| Area | What you can do |
+|---|---|
+| **Money** | Cash in hand (up to $20,000, including from $0), **BuckMe** shared checking (up to $999,000,000), **Family Savings** (up to $2,000,000). Shown as the money boxes the game stores, with a live preview. |
+| **Ammo** | Change any ammo amount; **add** ammo types a character doesn't have yet (pistol, revolver, SMG, shotgun, rifle, sniper, marksman, sporting, molotov, grenade, flashbang, bomb, and three unnamed throwables). |
+| **Vehicles** | Car names and classes, plate, registered or not, owner (Jason / anyone / garage), where it's parked (garage slots numbered like Garlic, 7th Avenue Garage). Experimental **Register to Jason** for an unregistered car. |
+| **Look** | **Wearing now** for Jason and Lucia, plus the remembered accessory slots. |
+| **Stats** | Browse and edit the stats tables (names decoded where known). |
+| **Find & set** | Search any value in the save and change it, with type and range checks. |
+| **Settings** | The game's settings file. |
+
+## How the save works (short version)
+
+- Each story save (`SARC0000`, `SARC0001`, autosave `memory.dat`) is a **JSAV** file: a block index plus JSON. Keys are joaat hashes written as `$0x%08x`.
+- Inventory rows are parallel arrays (guid, parent index, item, slot, quantity, flag). **Every row must also be listed in the record's Items array as `(row << 4) | 1`**, or the game ignores it.
+- **Money** lives in "boxes" under the `bank_checking` (BuckMe) and `bank_savings` (Family Savings) items. The game counts every cash row in a box; BuckMe's big box holds rows of up to $1.5M each.
+- **Wallet cash** is one `currency_cash` row in the wallet container; with $0 the row is simply absent.
+- **Ammo** is one item per type in slot `slotid_ammo`; a type you have none of has no row.
+- **Vehicle records** store the model hash at byte 20; the owned-vehicle list decides whether a car is registered and who owns it.
+- **Health** is a single value in the player-state block (`0xe528fe31`).
+
+## Build
+
+`index.html` is generated. Edit `src/engine.js` or `src/template.html`, then run:
+
+```
+python3 build.py
+```
+
+## Credits
+
+- Car names, makers and classes: the [SaveRift GTA VI catalog](https://github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (see `NOTICE`). Names for five cars come from Garlic Saves' car list.
+- Money box layout and the Items registration rule: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This project is a separate implementation.
+- Wallet and car badges: designs by @achagamestudio, used with permission.
+- Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
+
+Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or Sony Interactive Entertainment.
