@@ -19,7 +19,7 @@ Always keep your original zip as a backup.
 |---|---|
 | **Money** | Cash in hand (up to $20,000, including from $0), **BuckMe** shared checking (up to $999,000,000), **Family Savings** (up to $2,000,000). Shown as the money boxes the game stores, with a live preview. |
 | **Ammo** | Change any ammo amount; **add** ammo types a character doesn't have yet (pistol, revolver, SMG, shotgun, rifle, sniper, marksman, sporting, molotov, grenade, flashbang, bomb, and three unnamed throwables). |
-| **Vehicles** | Car names and classes, plate, registered or not, owner (Jason / anyone / garage), where it's parked (garage slots numbered like Garlic, 7th Avenue Garage). Experimental **Register to Jason** for an unregistered car. |
+| **Vehicles** | Car names and classes, plate, registered or not, owner (Jason / anyone / garage), where it's parked (garage slots numbered like Garlic, 7th Avenue Garage). Experimental **Add a car** (Ganado '70, Dominator '65, Rumpo, Landstalker XL Police, Sentinel '85, DeVanity '59) outside for Jason or into any empty garage you own, and **Register to Jason** for an unregistered car. |
 | **Look** | **Wearing now** for Jason and Lucia, plus the remembered accessory slots. |
 | **Stats** | Browse and edit the stats tables (names decoded where known). |
 | **Find & set** | Search any value in the save and change it, with type and range checks. |
@@ -33,6 +33,7 @@ Always keep your original zip as a backup.
 - **Wallet cash** is one `currency_cash` row in the wallet container; with $0 the row is simply absent.
 - **Ammo** is one item per type in slot `slotid_ammo`; a type you have none of has no row.
 - **Vehicle records** store the model hash at byte 20; the owned-vehicle list decides whether a car is registered and who owns it.
+- **Garages** are owned properties under the property list (`0xbad2e902`); each has an interior item holding a parking container (slot `0x48c26615`). A garage car's owned row hangs under that container and stores the garage's ID.
 - **Health** is a single value in the player-state block (`0xe528fe31`).
 
 ## Build

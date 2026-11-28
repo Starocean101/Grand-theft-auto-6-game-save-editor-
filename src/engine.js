@@ -594,16 +594,22 @@ const G6 = (() => {
     });
     return out;
   }
+  const PROPERTY_LIST = 0xbad2e902, PARKING_SLOT = 0x48c26615;
+  // Garages are owned properties under the property list; each has an interior item holding a parking container.
   function garages(js) {
-    const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], spots = new Set(ownedLinks(js).map((o) => o.spot).filter(Boolean)), found = new Set();
-    peds.forEach((ped) => {
-      const inv = ped[K.INV];
-      if (!inv) return;
-      const items = arr(inv[K.ITEM]), slots = arr(inv[K.OWNER]), par = arr(inv[K.CAT]), groups = new Map();
-      items.forEach((h, i) => { if ((slots[i] >>> 0) === PROPERTY_SLOT) groups.set(par[i], (groups.get(par[i]) || []).concat(h >>> 0)); });
-      for (const g of groups.values()) if (g.some((h) => spots.has(h))) g.forEach((h) => found.add(h));
+    const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], out = [];
+    peds.forEach((ped, rec) => {
+      if (!ped[K.INV] || !ped[K.INV][K.ID] || !ped[K.INV][K.ID].$data || !ped[MONEY.PARENTS] || !ped[MONEY.PARENTS].$data) return;
+      const v = invRaw(js, rec);
+      for (let r = 0; r < v.n(); r++) {
+        if (v.slot(r) !== PROPERTY_SLOT || v.parentRow(r) < 0 || v.item(v.parentRow(r)) !== PROPERTY_LIST) continue;
+        let box = -1;
+        for (const k of v.kids(r)) for (const c of v.kids(k)) if (v.slot(c) === PARKING_SLOT) box = c;
+        out.push({ hash: v.item(r), rec, row: r, box });
+      }
     });
-    return [...found].sort((a, b) => a - b).map((h, i) => ({ hash: h, slot: i + 1, name: GARAGE_NAMES[h] || `Garage slot ${i + 1}` }));
+    out.sort((a, b) => a.hash - b.hash);
+    return out.map((g, i) => ({ ...g, slot: i + 1, name: GARAGE_NAMES[g.hash] || `Garage slot ${i + 1}` }));
   }
   function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
   function vehicles(js) {
@@ -630,7 +636,7 @@ const G6 = (() => {
      car parked outside for Jason. Item IDs and config values per model come from cars seen in real saves. */
   const OWNED = "$0x6ebbccb1", JASON = joaat("player_jason");
   const ITEM_OF_MODEL = Object.fromEntries(Object.entries(ITEM_MODEL).map(([i, m]) => [m, Number(i) >>> 0]));
-  const CONFIG_OF_MODEL = { devanity: -500396774, sentinelclassic2: 942392278, landstalker2: -1114240384, ganado: 1132238284, dominator7: 905431019 };
+  const CONFIG_OF_MODEL = { devanity: -500396774, sentinelclassic2: 942392278, landstalker2: -1114240384, ganado: 1132238284, dominator7: 905431019, rumpo: 372818526 };
   function canRegister(v) { const id = v && v.car && v.car.id; return !!(v && !v.owned && ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined); }
   function appendToList(js, path, text) {
     const [k, s, e] = js.span(path), cur = dec.decode(js.buf.subarray(s, e)), inner = cur.slice(1, -1);
@@ -646,26 +652,34 @@ const G6 = (() => {
     appendToList(js, P([], js.codeIndex(K.VEH_BLOCK)), src.text(P([n], src.codeIndex(K.VEH_BLOCK))));
     return js.block(K.VEH_BLOCK).$0x74b31be3.length - 1;
   }
-  function registerVehicle(js, n, seed = Date.now()) {
-    const v = vehicles(js)[n];
-    if (!v) throw new Error("no such vehicle");
-    if (v.owned) throw new Error("this vehicle is already registered");
-    if (!canRegister(v)) throw new Error("registering this model isn't supported yet");
-    const mid = v.car.id, k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
+  let TEMPLATES = {};
+  const JASON_CARS = 0x9d966c16;
+  function addOwnedRow(js, v, mid, place, seed) {
+    const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
     const ped = js.block(K.PED_BLOCK)[K.PEDS][0], O = ped[OWNED];
     if (!O || !O[K.ITEM] || !O[K.ITEM].$data) throw new Error("this save has no owned-vehicle list to add to");
-    const who = arr(O.$0xfb1eff6a), spot = arr(O.$0xb4ca9f4d), t = who.findIndex((w, i) => w >>> 0 === JASON && !spot[i]);
-    if (t < 0) throw new Error("no car of Jason's parked outside to copy the layout from");
-    const used = new Set(), main = js.tokens([...base, K.INV, K.ID, "$data"]);
-    main.forEach((g) => used.add(g)); js.tokens([...base, MONEY.PARENTS, "$data"]).forEach((g) => used.add(g));
-    for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens([...base, s, K.ID, "$data"]).forEach((g) => used.add(g));
+    const inv = invRaw(js, 0);
+    let holder = -1;
+    if (place === "outside") { holder = inv.find(JASON_CARS); if (holder < 0) throw new Error("no place for Jason's cars in this save"); }
+    else {
+      const g = garages(js).find((x) => x.hash === place >>> 0);
+      if (!g || g.box < 0) throw new Error("that garage isn't in this save");
+      if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`);
+      holder = g.box;
+    }
+    const pidx = inv.parentIndex(inv.guid(holder));
+    inv.save();
+    const used = new Set();
+    js.tokens([...base, K.INV, K.ID, "$data"]).forEach((x) => used.add(x)); js.tokens([...base, MONEY.PARENTS, "$data"]).forEach((x) => used.add(x));
+    for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens([...base, s, K.ID, "$data"]).forEach((x) => used.add(x));
     let g = [...used].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
     while (used.has(g.toString())) g++;
+    const out = place === "outside";
     const row = arr(O[K.ITEM]).length;
-    const vals = { [K.ID]: g.toString(), [K.CAT]: String(arr(O[K.CAT])[t]), [K.ITEM]: String(ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
-      [K.FLAGS]: "true", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(CONFIG_OF_MODEL[mid]), $0xb3d46c50: "0", $0xa5a2cfed: "0",
-      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: "2080", $0xfb1eff6a: String(JASON | 0), $0xb4ca9f4d: "0", $0xa0481ea1: "0", $0xcba9e511: "0",
-      $0x953769aa: "true", $0x6a775761: String((joaat(`reg:${v.id}:${seed}`) | 0)) };
+    const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
+      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(CONFIG_OF_MODEL[mid]), $0xb3d46c50: "0", $0xa5a2cfed: "0",
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
+      $0xa0481ea1: "0", $0xcba9e511: "0", $0x953769aa: "true", $0x6a775761: String(joaat(`reg:${v.id}:${seed}`) | 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
       const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
@@ -675,7 +689,32 @@ const G6 = (() => {
     }
     const ip = [...base, MONEY.ITEMS, "$data"];
     js.setTokens(ip, js.tokens(ip).concat(String(row * 16 + 2)));
-    return { n, row, model: v.car.name, who: "Jason" };
+  }
+  function registerVehicle(js, n, seed = Date.now(), place = "outside") {
+    const v = vehicles(js)[n];
+    if (!v) throw new Error("no such vehicle");
+    if (v.owned) throw new Error("this vehicle is already registered");
+    if (!canRegister(v)) throw new Error("registering this model isn't supported yet");
+    addOwnedRow(js, v, v.car.id, place, seed);
+    return { n, model: v.car.name, who: place === "outside" ? "Jason" : "", where: vehicles(js)[n].where };
+  }
+  function addableCars() { return Object.keys(TEMPLATES).filter((m) => ITEM_OF_MODEL[m] && CONFIG_OF_MODEL[m] !== undefined).map((m) => ({ id: m, name: (car(joaat(m)) || { name: m }).name })); }
+  function addVehicle(js, mid, place, seed = Date.now()) {
+    const T = TEMPLATES[mid];
+    if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
+    const b = js.block(K.VEH_BLOCK);
+    if (!b || !Array.isArray(b.$0x74b31be3)) throw new Error("no vehicle list in this save");
+    const ids = new Set(b.$0x74b31be3.map((x) => x.$0x1b60404d >>> 0));
+    let id = joaat(`car:${mid}:${seed}`) >>> 0;
+    while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
+    if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
+      if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
+    const bytes = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0));
+    const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${T.u},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
+    appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
+    const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
+    addOwnedRow(js, v, mid, place, seed);
+    return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
   }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
   function wearing(js) {
@@ -767,6 +806,6 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, setTemplates: (m) => { TEMPLATES = m; }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
