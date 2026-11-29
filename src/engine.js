@@ -278,12 +278,15 @@ const G6 = (() => {
   const BIG_BOXES = [[0xa61b8949, joaat("slotid_currency_cash_400000"), 400000], [0x6ab81283, joaat("slotid_currency_cash_500000"), 500000],
     [0x88e64edf, joaat("slotid_currency_cash_1000000"), 1000000]];
   const ACCOUNTS = {
-    checking: { item: joaat("bank_checking"), label: "BuckMe", boxes: [[0x33894998, 0x81cc2559, 85000], ...BIG_BOXES], stat: 262, both: 274, ledger: "$0x1e1e8a08", perChar: true, bigBox: true },
+    // BuckMe's own boxes in the game's fill order (per Save Garage's PS5-tested notes): 400K/500K/1M boxes are Family
+    // Savings' and the game won't spend from them under BuckMe, so they are never added there.
+    checking: { item: joaat("bank_checking"), label: "BuckMe", boxes: [[0x26457c8e, 0x006854cf, 15000], [0x33894998, 0x81cc2559, 85000], [0x00fc0216, 0x9e5f7b71, 123844]], stat: 262, both: 274, ledger: "$0x1e1e8a08", perChar: true, bigBox: true },
     savings: { item: joaat("bank_savings"), label: "Family Savings", boxes: [[0xcfefdcf1, joaat("slotid_currency_cash_5000"), 5000],
       [0xb84a2da6, joaat("slotid_currency_cash_95000"), 95000], ...BIG_BOXES], stat: 275, ledger: "$0xf4a14422", perChar: false },
   };
   // Garlic's "$999M" layout, confirmed in game: one box holding many $1.5M cash rows, all of which count.
-  const STACK = { item: 0xdb44180c, slot: 0x33aff5cf, row: 1500000, max: 999000000 };
+  // At most 100 rows are added to it: thousands of rows made the game nearly freeze when paying (Save Garage issue #21).
+  const STACK = { item: 0xdb44180c, slot: 0x33aff5cf, row: 1500000, maxRows: 100 };
   const WALLET_BOX = 0xed7f9a66, WALLET_HOLDER = 0x7b78a969;
   const STAT_CASH = 265, LEDGER_BLOCK = 0x6296c122, LEDGER_BOOK = "$0x45a134ec", LEDGER_OWNER0 = 0xc0000002;
   const num = (t) => { const n = Number(t); if (!Number.isSafeInteger(n)) throw new Error(`value ${t} is too large to handle safely`); return n; };
@@ -312,6 +315,7 @@ const G6 = (() => {
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
       addRow: (pidx, item, slot, q) => {
+        if (items.length >= 4095 - 300) throw new Error("this character's inventory is nearly full (the game allows 4,095 items)");
         let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
         while (used.has(g.toString())) g++;
         const row = c[K.ID].length, gs = g.toString();
@@ -351,8 +355,8 @@ const G6 = (() => {
       const fixed = boxes.filter((b) => b.cap === null && b !== stack).reduce((s, b) => s + b.amount, 0);
       const total = boxes.reduce((s, b) => s + b.amount, 0);
       const missing = stack ? [] : A.boxes.filter(([b]) => !boxes.some((x) => x.item === b >>> 0)).map(([b, , cap]) => ({ item: b >>> 0, cap }));
-      const known = stack ? boxes.filter((b) => b.cap !== null).reduce((s, b) => s + b.cap, 0) : A.boxes.reduce((s, b) => s + b[2], 0);
-      out.accounts[kind] = { kind, label: A.label, row: ar, boxes, missing, total, stack, min: fixed, max: A.bigBox ? Math.max(STACK.max, total, fixed + known) : Math.max(total, fixed + known) };
+      const known = A.boxes.reduce((s, b) => s + b[2], 0);
+      out.accounts[kind] = { kind, label: A.label, row: ar, boxes, missing, total, stack, min: fixed, max: A.bigBox ? Math.max(total, Math.min(999999999, fixed + known + STACK.row * Math.max(STACK.maxRows, stack ? stack.rows.length : 0))) : Math.max(total, fixed + known) };
     }
     const wallet = cashRows.filter((r) => !inAcct.has(r) && v.slot(r) === MONEY.WALLET_SLOT);
     if (wallet.length) out.wallet = { rows: wallet, amount: wallet.reduce((s, r) => s + v.qty(r), 0), cap: MONEY.WALLET_CAP * wallet.length };
@@ -371,12 +375,11 @@ const G6 = (() => {
   function planAccount(acct, A, target) {
     if (!Number.isSafeInteger(target) || target < 0) throw new Error("enter a whole dollar amount");
     if (target < acct.min) throw new Error(`lowest possible is $${acct.min.toLocaleString("en-US")}: boxes the editor doesn't recognise hold that much`);
-    if (target > acct.max) throw new Error(`highest possible is $${acct.max.toLocaleString("en-US")}`);
+    if (target > acct.max) throw new Error(`highest possible is $${acct.max.toLocaleString("en-US")}${A.bigBox ? " (BuckMe's own boxes plus at most 100 rows of $1.5M)" : ""}`);
     let left = target - acct.min;
     const plan = [];
     for (const [box, slot, cap] of A.boxes) {
       const cur = acct.boxes.find((b) => b.item === box >>> 0);
-      if (acct.stack && !cur) continue; // with the big box present, extra money goes there instead of new boxes
       const amount = Math.min(cap, left); left -= amount;
       plan.push({ box: box >>> 0, slot: slot >>> 0, cap, amount, cur, adds: !cur && amount > 0 });
     }

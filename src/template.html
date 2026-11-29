@@ -312,7 +312,7 @@ function range() {
 function target() { const v = $("#amount").value.replace(/[$,_\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : null; }
 function extraNote(m) {
   const b = m && Object.values(m.accounts).flatMap((a) => (a ? a.boxes : [])).find((x) => x.stack);
-  return b && b.stack ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts, up to $999,000,000.` : "";
+  return b && b.stack ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts. Hundreds of rows can make paying slow in game; the editor adds at most 100.` : "";
 }
 function preview() {
   const msg = $("#moneymsg"), v = target(), m = S.money[S.rec];

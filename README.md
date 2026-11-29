@@ -52,3 +52,8 @@ python3 build.py
 - Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
 
 Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or Sony Interactive Entertainment.
+
+## BuckMe money rules (from Save Garage's PS5 tests)
+- BuckMe only fills its own boxes ($15,000, $85,000, about $123,844), then a box of $1,500,000 rows.
+- The $400K/$500K/$1M boxes belong to Family Savings. The game won't spend them from BuckMe, so the editor never adds them there.
+- The editor adds at most 100 rows of $1.5M. Thousands of rows made paying in game nearly freeze.
