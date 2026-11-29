@@ -701,7 +701,7 @@ const G6 = (() => {
     addOwnedRow(js, v, v.car.id, place, seed);
     return { n, model: v.car.name, who: place === "outside" ? "Jason" : "", where: vehicles(js)[n].where };
   }
-  function addableCars() { return Object.keys(TEMPLATES).filter((m) => ITEM_OF_MODEL[m] && CONFIG_OF_MODEL[m] !== undefined).map((m) => ({ id: m, name: (car(joaat(m)) || { name: m }).name })); }
+  function addableCars() { return Object.keys(TEMPLATES).filter((m) => ITEM_OF_MODEL[m] && CONFIG_OF_MODEL[m] !== undefined).map((m) => ({ id: m, name: TEMPLATES[m].name || (car(joaat(m)) || { name: m }).name })); }
   function addVehicle(js, mid, place, seed = Date.now()) {
     const T = TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
