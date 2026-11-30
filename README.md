@@ -57,3 +57,11 @@ Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or
 - BuckMe only fills its own boxes ($15,000, $85,000, about $123,844), then a box of $1,500,000 rows.
 - The $400K/$500K/$1M boxes belong to Family Savings. The game won't spend them from BuckMe, so the editor never adds them there.
 - The editor adds at most 100 rows of $1.5M. Thousands of rows made paying in game nearly freeze.
+
+## Cheats
+The Cheats tab unlocks 61 of GTA VI's 62 story cheats the way the game does (Super Jump isn't known yet). Cheat list
+from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (GPL-3.0). Using a cheat turns off trophies and saving until you
+restart the game.
+
+## License
+GPL-3.0 (see LICENSE and NOTICE).

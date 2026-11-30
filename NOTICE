@@ -12,3 +12,10 @@ That data is licensed under the Apache License, Version 2.0
 
 The wallet and car badge images embedded in index.html are designs by @achagamestudio,
 used with permission.
+
+The story-cheat list in data/cheats.json and index.html (each cheat's name, unlock id, tracker id and buttons) is
+from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker),
+licensed under the GNU General Public License v3.0, as used by NotHGM's Save Garage 1.36. Thanks to EizoVoid
+for finding and testing it.
+
+This project is licensed under the GNU General Public License v3.0; see LICENSE.

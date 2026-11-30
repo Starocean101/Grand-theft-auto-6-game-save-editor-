@@ -719,6 +719,63 @@ const G6 = (() => {
     addOwnedRow(js, v, mid, place, seed);
     return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
   }
+  /* Story cheats. The cheat list (name, unlock id, tracker id, buttons) is EizoVoid's GTA-VI-61-CheatCodes-Unlocker
+     mapping (GPL-3.0), as Save Garage 1.36 uses it. A cheat is unlocked the way the game does it: bit 2 of its state in
+     the unlock lists (UnlockItemHashArray / UnlockItemPackedDataArray) and its tracker in challenge set d6d53427
+     marked complete with an empty parameter. */
+  let CHEATS = [];
+  const CHEAT_SEC = 0x3000010d, CHEAT_SET = 0xd6d53427, UNLOCK_BLOCKS = [0x6df5d2cf, 0x7f587594, 0x038b7dfc, 0x84ca8078];
+  const STORY_MARKER = 0xca39875f, CH_SETID = "$0xe3232852", CH_LIST = "$0x272d68ad", CH_ID = "$0xb96168ee", CH_DONE = "$0x5b6d61b8", CH_PARAM = "$0xb7440b46";
+  const EMPTY_PARAM = '{"$type":"0x209f39e2"}';
+  function cheatSets(js) {
+    const b = js.block(CHEAT_SEC); if (!b) return null;
+    const key = Object.keys(b).find((k) => Array.isArray(b[k])); if (!key) return null;
+    const si = b[key].findIndex((s) => parseInt((s[CH_SETID] || {}).$data, 16) >>> 0 === CHEAT_SET);
+    if (si < 0) return null;
+    const base = ["CodeSaveBlocks", js.codeIndex(CHEAT_SEC), K.WRAP, `$${hex8(CHEAT_SEC)}`, key, si, CH_LIST];
+    const recs = new Map(b[key][si][CH_LIST].map((r, i) => [parseInt(r[CH_ID].$data, 16) >>> 0, { i, done: r[CH_DONE] === true }]));
+    return { base, recs };
+  }
+  function unlockStates(js) {
+    const out = new Map();
+    for (const h of UNLOCK_BLOCKS) {
+      const k = js.codeIndex(h); if (k < 0) continue;
+      const P = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(h)}`];
+      let ids, st; try { ids = js.tokens(P.concat("$0xc17a88eb", "$data")); st = js.tokens(P.concat("$0xd681b464", "$data")); } catch (e) { continue; }
+      if (ids.length !== st.length) throw new Error("unlock lists don't line up");
+      ids.forEach((tok, i) => out.set(Number(tok) >>> 0, { path: P.concat("$0xd681b464", "$data"), i, state: Number(st[i]) }));
+    }
+    return out;
+  }
+  function cheats(js) {
+    const S = cheatSets(js), U = unlockStates(js);
+    if (!S || !CHEATS.length) return null;
+    const m = U.get(STORY_MARKER);
+    return { list: CHEATS.map(([name, u, tr, buttons]) => { const s = U.get(parseInt(u, 16) >>> 0), r = S.recs.get(parseInt(tr, 16) >>> 0);
+      return { name, id: u, buttons, known: !!(s && r), unlocked: !!(s && s.state & 2), trackerDone: !!(r && r.done) }; }),
+      storyFlag: m ? !!(m.state & 2) : null };
+  }
+  function unlockCheats(js, which = "all", storyFlag = false) {
+    const S = cheatSets(js), U = unlockStates(js);
+    if (!S) throw new Error("no cheat trackers in this save");
+    const pick = CHEATS.filter((c) => which === "all" || which.includes(c[1]));
+    let n = 0;
+    const setBit = (id) => { const s = U.get(id); if (!s) return false; if (s.state & 2) return true;
+      const toks = js.tokens(s.path); toks[s.i] = String(s.state | 2); js.setTokens(s.path, toks); s.state |= 2; return true; };
+    for (const [name, u, tr] of pick) {
+      const r = S.recs.get(parseInt(tr, 16) >>> 0), id = parseInt(u, 16) >>> 0;
+      if (!r || !U.has(id)) continue;
+      const was = U.get(id).state & 2; setBit(id);
+      if (!r.done) {
+        const [k, s, e] = js.span(S.base.concat(r.i, CH_PARAM)); js.replaceSpan(k, s, e, new TextEncoder().encode(EMPTY_PARAM));
+        const [k2, s2, e2] = js.span(S.base.concat(r.i, CH_DONE)); js.replaceSpan(k2, s2, e2, new TextEncoder().encode("true"));
+        r.done = true;
+      }
+      if (!was) n++;
+    }
+    if (storyFlag) setBit(STORY_MARKER);
+    return n;
+  }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
   function wearing(js) {
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
@@ -809,7 +866,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
