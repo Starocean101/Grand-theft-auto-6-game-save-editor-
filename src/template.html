@@ -293,7 +293,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -484,7 +484,7 @@ function pAmmo(js) {
     const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
     h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Set bullet ammo to 999</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
   }
-  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. Bullets go to 999; throwables are safest around 5 to 25.</p>`;
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. Bullets go to 999; throwables are safest around 5 to 25.</p>` + gunsCard(js);
 }
 
 function pStats() {
@@ -522,6 +522,36 @@ function pComplete(js) {
 <div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
 <label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></label></div></section>
 ${SECTIONS.map(([name, a, b]) => `<section class="card" style="margin-top:18px"><h3>${name}</h3><div class="scroll"><table><thead><tr><th>Line</th><th class="num">Progress</th><th></th><th></th></tr></thead><tbody>${c.lines.slice(a, b).map(row).join("")}</tbody></table></div></section>`).join("")}`;
+}
+function gunsCard(js) {
+  let g; try { g = G6.guns(js); } catch (e) { return ""; }
+  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a gun the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Only guns each character has had in exactly this shape in a real save are offered (ported from Save Garage 1.36.2). Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
+<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
+<p>${c.offered.map((x) => `<span class="chip${x.owned ? "" : " t"}">${esc(x.label)}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>
+${can.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}">Add ${can.length} missing</button>` : '<span class="dim">Has them all.</span>'}</div>`; }).join("")}</div></section>`;
+}
+function pMap(js) {
+  const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
+  return `<section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><p class="hint">Reveal adds every map area Save Garage knows (${m.known} of the map's ${m.total}: the 52 named regions and 670 smaller areas seen in real saves), the way the game writes them. The rest stay covered until you explore them. Only adds; nothing you've uncovered changes.</p>
+${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : '<p class="dim">Every known area is already uncovered.</p>'}</section>
+<section class="card" style="margin-top:18px"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><p class="hint">Marks every location of a kind of place as discovered, as the game does when you've found them all (shops, banks, gas stations, gyms...). Stunts and gang locations are left to their own features.</p>
+<div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
+<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+function pPeople(js) {
+  const ch = G6.characters(js), pl = G6.playerInfo(js), w = G6.world(js), opt = (n, v) => Array.from({ length: n + 1 }, (_, i) => `<option${i === Number(v) ? " selected" : ""}>${i}</option>`).join("");
+  const card = (c) => { const p = pl && pl.chars.find((x) => x.key === c.key);
+    return `<section class="card"><h3>${c.label}</h3>
+<table><thead><tr><th>Capacity (bar length)</th><th class="num">Now</th><th></th></tr></thead><tbody>${c.caps.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"}</td><td>${x.ok && x.value < 100 ? `<button class="btn small" type="button" data-act="cap" data-who="${c.key}" data-key="${x.key}">Max (100)</button>` : ""}</td></tr>`).join("")}</tbody></table>
+<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>Set</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"} / ${x.max}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>
+${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
+<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}</section>`; };
+  return `<p class="hint">Capacities, levels, skills and the criminal profile are written to every place the game keeps them (ported from Save Garage 1.36.2). Capacity 100 was kept by a PS5 after saving; the rest is experimental. Keep your original zip.</p><div class="cols">${ch.map(card).join("")}</div>
+<section class="card" style="margin-top:18px"><h3>Together & world</h3>
+${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : ""}
+<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label>
+<label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>
+<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>`;
 }
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
@@ -617,7 +647,7 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -667,6 +697,13 @@ document.addEventListener("click", (ev) => {
     const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
     edit(S.file, (js) => { const r = G6.complete(js, keys, { character }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
   }
+  else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
+  else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
+  else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
+  else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
+  else if (t.dataset.act === "meter") { const who = t.dataset.who; edit(S.file, (js) => { G6.fillMeter(js, who); return `${who}: special meter → 100`; }); }
+  else if (t.dataset.act === "skills") { const who = t.dataset.who; edit(S.file, (js) => { G6.setSkills(js, who, 99); return `${who}: skills → 99`; }); }
+  else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
@@ -684,6 +721,11 @@ document.addEventListener("change", (ev) => {
   else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }
+  else if (a === "profile") { const who = t.dataset.who; edit(S.file, (js) => { G6.setProfile(js, who, t.value); return `${who}: criminal profile → ${t.value}`; }); }
+  else if (a === "relationship") edit(S.file, (js) => { G6.setRelationship(js, t.value); return `Relationship → ${t.value}`; });
+  else if (a === "time") { const m = /^(\d{1,2}):(\d{2})$/.exec(t.value.trim()); edit(S.file, (js) => { if (!m) throw new Error("use hh:mm"); G6.setTime(js, +m[1], +m[2]); return `Time of day → ${t.value}`; }); }
+  else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
   else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
   else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
   else if (a === "plate") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.setPlate(js, n, t.value); return `Vehicle ${n + 1} plate: ${x.old} → ${x.new}`; }); }

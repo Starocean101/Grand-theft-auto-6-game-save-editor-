@@ -64,6 +64,13 @@ records them (robberies, fencing, meditation, hoops, races, ranges, pool, mini g
 challenges, stunts, animals, weapons, vehicles). Ported from Save Garage 1.36.2 (GPL-3.0). Story, optional tasks and
 some collectibles can't be set from the save.
 
+## Map, characters and guns
+- Map: reveal the 722 map areas Save Garage knows (of 889) and mark 28 kinds of places discovered.
+- Jason & Lucia: capacities (health, stamina, melee stamina, focus), strength/cardio/focus levels, special meter,
+  skills, criminal profile, relationship, time of day, health and armour.
+- Ammo tab: add the guns each character is missing, with their standard kit and parts.
+All ported from Save Garage 1.36.2 (GPL-3.0).
+
 ## Cheats
 The Cheats tab unlocks 61 of GTA VI's 62 story cheats the way the game does (Super Jump isn't known yet). Cheat list
 from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (GPL-3.0). Using a cheat turns off trophies and saving until you

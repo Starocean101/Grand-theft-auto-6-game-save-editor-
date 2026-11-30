@@ -314,14 +314,17 @@ const G6 = (() => {
       registered: (r) => items.includes(String(r * 16 + 1)),
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
-      addRow: (pidx, item, slot, q) => {
+      freshGuid: () => { let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n; while (used.has(g.toString())) g++; used.add(g.toString()); return g.toString(); },
+      addItem: (code) => { items.push(String(code)); dirty.items = true; },
+      itemCount: () => items.length,
+      addRow: (pidx, item, slot, q, equipped = false) => {
         if (items.length >= 4095 - 300) throw new Error("this character's inventory is nearly full (the game allows 4,095 items)");
         let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
         while (used.has(g.toString())) g++;
         const row = c[K.ID].length, gs = g.toString();
         used.add(gs); rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
-        c[K.QTY].push(String(q)); c[K.FLAGS].push("false"); items.push(String(row * 16 + 1));
+        c[K.QTY].push(String(q)); c[K.FLAGS].push(equipped ? "true" : "false"); items.push(String(row * 16 + 1));
         dirty.main = dirty.items = true;
         return row;
       },
@@ -1214,6 +1217,208 @@ const G6 = (() => {
     const r = finishEdit(js, se);
     return { done, ...r };
   }
+  /* ---------------- map, characters, world ----------------
+     Ports of Save Garage 1.36.2's fog.py, discovery.py, growth.py, levels.py and world.py (NotHGM, GPL-3.0). */
+  const FOG_NAMED = [3738529753, 2083724893, 1049092630, 3443988157, 958372036, 3984428744, 126750828, 1337796482, 193803481, 1350537870, 2834461571, 397704134, 2659523253, 4254059078, 3930991101, 3661344658, 1587257206, 1498035458, 2565287893, 3497781221, 115366987, 3786009158, 4007463736, 1429380569, 1066802726, 2414677613, 688021933, 2876217758, 2471474532, 3564705490, 4131708804, 111750382, 3978817204, 3939466743, 71290825, 2900665168, 1096693206, 2883000259, 3975738884, 4064386200, 1792256014, 3452409471, 2895812539, 3277698845, 1869596206, 433190263, 1025692232, 1266377754, 760911220, 1459131979, 3262785326, 3819995833], FOG_CELLS = [3191252, 8927397, 9515219, 22408427, 31437840, 35721357, 48025504, 53006413, 53345776, 62480618, 68423306, 83958476, 94296366, 98453523, 107820096, 108139011, 150109149, 167884084, 176054315, 204056183, 205414608, 205937052, 220087134, 222507700, 224167025, 224652946, 227117333, 228170024, 235240424, 243737456, 257564131, 260331986, 267378832, 269463853, 281439091, 284946613, 289482936, 294041067, 328831614, 338015378, 340901200, 341374626, 353956493, 361543245, 367110361, 375068338, 382950743, 390527016, 392963700, 400714575, 404150163, 404806757, 404827777, 408632577, 413015227, 414070723, 419996391, 421625196, 435559382, 458798246, 458847032, 461219069, 462582651, 467617250, 475076997, 475937443, 478321312, 479648350, 480085136, 480236923, 483415693, 485580355, 507725829, 525344381, 526444515, 527648028, 532515031, 544970220, 550094837, 551222399, 562294847, 567428197, 575917734, 576098262, 576607690, 583277011, 587114416, 589509061, 592214027, 604549645, 615643412, 622874463, 629409677, 638967101, 649272355, 663672196, 681108035, 688144394, 697324807, 709193622, 710092924, 713141728, 728693566, 740434495, 746780146, 752993602, 758965368, 761372163, 761408433, 770045959, 771590450, 774254913, 777307211, 777666127, 780365264, 785344000, 794877110, 799790382, 800251942, 803125007, 808773279, 818415853, 819587098, 823422575, 832914256, 834946103, 838182126, 851001181, 866416726, 872559804, 882218318, 890153123, 897628606, 921387919, 927658108, 932567267, 936033673, 942681270, 948717686, 948858951, 950424283, 952642842, 957407267, 959009327, 992759605, 994100542, 994259430, 997296116, 1006291170, 1010698565, 1026341657, 1027897469, 1031106753, 1032790374, 1039612019, 1041441667, 1055052701, 1056609156, 1068263764, 1071062146, 1074408779, 1093879206, 1108803670, 1110460495, 1112546509, 1135303755, 1142281044, 1144703352, 1150581246, 1150829958, 1166150890, 1169909698, 1170172395, 1180612832, 1190053233, 1196678756, 1199619880, 1205498007, 1212099436, 1215417260, 1217417177, 1223593496, 1226475887, 1226580452, 1231695631, 1238295690, 1238787157, 1254026459, 1258752996, 1259183228, 1261126541, 1272928382, 1281498873, 1286312548, 1286795996, 1305383740, 1310698958, 1324794933, 1325174088, 1325586634, 1325785419, 1326847249, 1327688962, 1337483206, 1337922965, 1340421465, 1354030030, 1365970033, 1369019400, 1378486747, 1387140442, 1392040632, 1412871626, 1414370431, 1416091158, 1417018678, 1435073231, 1440234016, 1441394626, 1450798581, 1461983231, 1465565252, 1469597533, 1479263060, 1481551815, 1483637197, 1487308357, 1492361526, 1493557373, 1504406154, 1512094326, 1512337169, 1512545027, 1518817762, 1521332630, 1521884675, 1522888142, 1524400051, 1532227852, 1537344716, 1548810023, 1552868948, 1578782948, 1584461889, 1591889264, 1592003515, 1593072173, 1602397625, 1610256053, 1613572625, 1616911627, 1625045149, 1628590228, 1629456496, 1653982993, 1662818830, 1675406656, 1677446465, 1678939803, 1683674088, 1689312061, 1702050532, 1702966169, 1704347495, 1705176189, 1705189438, 1713682477, 1715505551, 1718567960, 1724430551, 1737662417, 1757616865, 1761558527, 1775397841, 1782898882, 1794840245, 1800839383, 1822025951, 1825063751, 1831839957, 1838902546, 1840523816, 1854466670, 1854585184, 1859623428, 1865342107, 1867949278, 1870577799, 1874938726, 1876248158, 1877408472, 1880069465, 1882162695, 1884406093, 1897768489, 1910467103, 1915796178, 1920667506, 1932226616, 1939979531, 1942389834, 1943856120, 1953103458, 1985985967, 1986190022, 1991801042, 1996639228, 2002283243, 2007569817, 2021555526, 2035761206, 2037539554, 2044788987, 2069697286, 2070564921, 2077034869, 2079470445, 2087775927, 2123187019, 2132404202, 2134910350, 2151082931, 2157745384, 2158127579, 2160876140, 2161351805, 2162134304, 2171626602, 2174414617, 2175662838, 2191746544, 2197771946, 2205286384, 2205669820, 2206638563, 2207724994, 2210175609, 2215057337, 2216950048, 2218522232, 2220876457, 2230328170, 2231524084, 2254232547, 2256667422, 2278240461, 2283477555, 2289100457, 2302955025, 2304360421, 2306811097, 2317492090, 2333081980, 2333214241, 2333403937, 2346610832, 2347570200, 2349170207, 2352246046, 2358422980, 2380532176, 2383921808, 2406422039, 2408365014, 2414426118, 2416544438, 2416573534, 2418404926, 2425460743, 2430572885, 2448889034, 2457272762, 2464089703, 2468253181, 2476139579, 2484915840, 2487194621, 2493191291, 2498383740, 2512993938, 2518204177, 2528196447, 2530973257, 2531629064, 2542922412, 2546854650, 2558797878, 2564340967, 2570604333, 2578392934, 2581499182, 2587707045, 2593901249, 2607138029, 2611359284, 2612473616, 2637407683, 2646911381, 2648058793, 2651207754, 2652859015, 2659748268, 2669499097, 2673829151, 2680507347, 2696366094, 2700374140, 2705231277, 2706968073, 2709132259, 2718523599, 2723371480, 2726464854, 2728910211, 2729807716, 2735090728, 2745220374, 2767115582, 2769622099, 2771484346, 2777217091, 2779952546, 2799670147, 2806036033, 2825795471, 2829979107, 2830708585, 2851482973, 2852768693, 2865686860, 2870419845, 2891224356, 2905094905, 2910364906, 2912089969, 2917602969, 2924600692, 2927236962, 2927672982, 2936192910, 2936547648, 2939963146, 2947600222, 2952637826, 2965535160, 2967139924, 2976059399, 2977877408, 2979648173, 2981114655, 2991568751, 2993103405, 2995072347, 3003283342, 3006573613, 3010886124, 3024794302, 3032506266, 3043559360, 3045888523, 3054160097, 3054690810, 3062216297, 3074525991, 3075599584, 3081936376, 3091450360, 3096459104, 3098795180, 3099876614, 3100889916, 3102790506, 3114982802, 3127860880, 3141927640, 3142118858, 3147701475, 3149498434, 3156838876, 3165897931, 3176445300, 3177673142, 3179277275, 3181901709, 3192124457, 3205817263, 3210829675, 3235163870, 3243075766, 3244620003, 3250613795, 3253918124, 3263066234, 3265084375, 3270242588, 3270643331, 3275203421, 3277359257, 3286593916, 3291516617, 3292587341, 3296003878, 3298477449, 3307572091, 3307790152, 3324944391, 3328321896, 3344785017, 3351040285, 3352193208, 3355300259, 3356653750, 3359725199, 3361425235, 3361766141, 3364775824, 3374281447, 3384529867, 3392724431, 3394401837, 3397887454, 3407299777, 3408420037, 3409769584, 3413844214, 3415562624, 3420388976, 3425075825, 3437079521, 3440739364, 3443008271, 3443869355, 3446055221, 3465359011, 3470396852, 3476374973, 3485664673, 3487027041, 3492535311, 3493223883, 3497155986, 3511236113, 3530322527, 3532677492, 3538629137, 3554340341, 3559754219, 3566086916, 3568538851, 3580264583, 3582916168, 3593663090, 3595256112, 3597459760, 3598182774, 3599944143, 3600472253, 3603692556, 3604216075, 3604316270, 3605212918, 3615157104, 3625372955, 3634870254, 3636362149, 3641341912, 3641991757, 3648393143, 3654316110, 3657914805, 3657921970, 3660346880, 3663132318, 3664054916, 3670361757, 3674898290, 3681649560, 3682533467, 3700749207, 3704880125, 3713254923, 3724831674, 3732616331, 3736410976, 3742067255, 3751081859, 3756358530, 3758986214, 3795011150, 3798876222, 3805366178, 3810533304, 3815313593, 3816804991, 3817560725, 3825107655, 3834358215, 3835303006, 3842247688, 3851186526, 3852101129, 3854329958, 3856936280, 3870251434, 3879674936, 3892676412, 3896487242, 3898607877, 3898953408, 3901300144, 3915029257, 3916948600, 3922431720, 3924294006, 3927580515, 3933506682, 3965225177, 3965583277, 3973654119, 3978529432, 3979242351, 3979729232, 3980727891, 3983373069, 3992914863, 4000040086, 4021698812, 4026092054, 4032684707, 4039292762, 4044717820, 4046400581, 4047249103, 4051425944, 4062582207, 4068626244, 4074025171, 4075564853, 4076198851, 4080910323, 4111525251, 4118201445, 4122113764, 4123276676, 4123534938, 4131999042, 4137486859, 4161506083, 4163500983, 4172425461, 4197781847, 4203852713, 4208738530, 4214387579, 4217001618, 4220722828, 4221990284, 4239019295, 4239115398, 4239877371, 4249380020, 4254921318, 4261725277, 4267346649, 4272782399, 4274272593, 4283626621, 4285172508, 4292088454, 4294035776], FOG_TOTAL = 889;
+  function mapState(js) {
+    const F = js.block(0x6ac593ca), list = F && Array.isArray(F.$0x31bfd061) ? F.$0x31bfd061 : null;
+    const have = new Set((list || []).map((e) => Number(e.$0xbf2c8a79) >>> 0));
+    const missing = FOG_NAMED.concat(FOG_CELLS).filter((i) => !have.has(i >>> 0)).length;
+    const D = js.block(0x940e954d), done = new Set(arr(D && D.$0x78807d00).map((x) => parseInt(x.$data, 16) >>> 0));
+    const recs = new Map(((D && D.$0x713b0597) || []).map((r) => [parseInt(r.$0xacec22be.$data, 16) >>> 0, r]));
+    const pop = (r) => (r ? arr(r.$0x78807d00).reduce((s, w) => { let x = parseInt(w, 16) >>> 0, c = 0; while (x) { c += x & 1; x >>>= 1; } return s + c; }, 0) : 0);
+    const places = PLACES.map(([h, bits, label]) => { const id = parseInt(h, 16) >>> 0; return { id: h, label, bits, done: done.has(id), found: done.has(id) ? bits : pop(recs.get(id)) }; });
+    return { ok: !!list && F.$0x3521b964 === 9, regions: have.size, known: FOG_NAMED.length + FOG_CELLS.length, missing, total: FOG_TOTAL, places };
+  }
+  function revealMap(js) {
+    const k = js.codeIndex(0x6ac593ca), F = k < 0 ? null : js.block(0x6ac593ca);
+    if (!F || F.$0x3521b964 !== 9 || !Array.isArray(F.$0x31bfd061)) throw new Error("this save's map data has an unexpected layout");
+    const have = new Set(F.$0x31bfd061.map((e) => Number(e.$0xbf2c8a79) >>> 0));
+    const add = FOG_NAMED.map((i) => [i >>> 0, 2]).concat(FOG_CELLS.map((i) => [i >>> 0, 1])).filter(([i]) => !have.has(i));
+    if (!add.length) return 0;
+    appendToList(js, ["CodeSaveBlocks", k, K.WRAP, "$0x6ac593ca", "$0x31bfd061"], add.map(([i, t]) => `{"$0xbf2c8a79":${i},"$0x9e96c714":${t}}`).join(","));
+    return add.length;
+  }
+  const PLACES = [["359a0e32",79,"Delis"],["fcc7049b",78,"Kiosks"],["0a1d2e2d",70,"Convenience stores"],["6a0bf12f",57,"Gas stations"],["aa91f7c1",45,"Food trucks"],["19b39fbd",37,"Food counters"],["80409109",37,"Bars"],["3a15db98",22,"Banks"],["d85c6e4d",20,"Jewelry stores"],["3da6786c",19,"Pay 'n' Spray"],["b68e74bd",17,"Shoe stores"],["c2286f01",17,"Clothing stores"],["8c1a765c",16,"Drive-thrus"],["e69efb52",16,"Fast food drive-thrus"],["049177fe",14,"Electronics stores"],["f2d189b2",14,"Liquor stores"],["6ddc7642",13,"Souvenir shops"],["ae8a0040",13,"Pawn shops"],["43d760cb",11,"Tattoo parlors"],["047430ea",9,"Gyms"],["b8650d01",7,"Loan stores"],["51029d88",6,"Pawn shops (weapons)"],["9978380b",6,"Car washes"],["973f529a",5,"Barbers"],["a3855b81",5,"Fast food restaurants"],["8515596a",2,"Nightclubs"],["ce2c423e",2,"Bargain stores"],["ff992f08",2,"Shooting ranges"]];
+  function discoverPlaces(js) {
+    const k = js.codeIndex(0x940e954d), D = k < 0 ? null : js.block(0x940e954d);
+    if (!D || !Array.isArray(D.$0x78807d00)) throw new Error("no Discovery section in this save");
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0x940e954d"];
+    const done = new Set(D.$0x78807d00.map((x) => parseInt(x.$data, 16) >>> 0)), recs = D.$0x713b0597 || [];
+    const ids = PLACES.map(([h]) => parseInt(h, 16) >>> 0).filter((id) => !done.has(id));
+    if (!ids.length) return 0;
+    const drop = new Set(recs.map((r, i) => [parseInt(r.$0xacec22be.$data, 16) >>> 0, i]).filter(([id]) => ids.includes(id)).map(([, i]) => i));
+    if (drop.size) { const keep = recs.map((_, i) => i).filter((i) => !drop.has(i)).map((i) => js.text(P.concat("$0x713b0597", i)));
+      const [kk, s, z] = js.span(P.concat("$0x713b0597")); js.replaceSpan(kk, s, z, enc.encode(`[${keep.join(",")}]`)); }
+    appendToList(js, P.concat("$0x78807d00"), ids.map((id) => `{"$data":"${hex8(id)}"}`).join(","));
+    return ids.length;
+  }
+  // Capacities (growth.py): PlayerCharacter attributeSet slots 0-3 and 30-33, plus stats points/rank, all four alike.
+  const CAPS = [["healthmax", "Health"], ["staminamax", "Stamina"], ["meleestaminamax", "Melee stamina"], ["specialabilitymax", "Focus"]];
+  const CHARS = [["lucia", "Lucia"], ["jason", "Jason"]];
+  // Levels (levels.py): ScriptCharacterPhysique records and currentlevel stats.
+  const LV = { muscle: ["$0x2c4379f2", "$0x6d5fdcac", 4, "Strength"], cardio: ["$0x381bd0ae", "$0xbbacaf36", 3, "Cardio"], focus: ["$0xd3de8c6b", "$0x168792d9", 3, "Focus"] };
+  const LV_REC = { lucia: "$0x149f1b42", jason: "$0x6e3c5198" };
+  function physPath(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0x46f14889); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x46f14889", "$0x45a134ec"]; }
+  function characters(js) {
+    const se = new StatEdit(js), pc = js.block(0x22a87829), ents = (pc && pc.$0xdad204f6) || [], pp = physPath(js);
+    return CHARS.map(([who, label]) => {
+      const e = ents.find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
+      const caps = CAPS.map(([q, l], i) => ({ key: q, label: l, value: a[i] == null ? null : Number(a[i]), ok: a.length >= 34 && se.has("points", q, "char" + who) && se.has("rank", q, "char" + who) }));
+      const rec = pp ? getAt(js.doc(), pp.concat(LV_REC[who])) : null;
+      const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max, ok: !!rec && se.has("currentlevel", k, "char" + who) }));
+      return { key: who, label, caps, levels };
+    });
+  }
+  function setCapacity(js, who, q, v) {
+    v = Math.round(Number(v)); if (!(v >= 0 && v <= 100)) throw new Error("capacity must be 0 to 100");
+    const k = js.codeIndex(0x22a87829), pc = js.block(0x22a87829), i = pc.$0xdad204f6.findIndex((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0);
+    const ci = CAPS.findIndex((c) => c[0] === q); if (i < 0 || ci < 0) throw new Error("character not found");
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xdad204f6", i, "$0x749dbb9e", "$data"], toks = js.tokens(P);
+    if (toks.length < 34) throw new Error("unexpected attribute layout");
+    toks[ci] = String(v); toks[ci + 30] = String(v); js.setTokens(P, toks);
+    const se = new StatEdit(js); se.put("points", q, "char" + who, v); se.put("rank", q, "char" + who, v); se.commit();
+  }
+  function setLevel(js, who, key, v) {
+    const [lk, pk, max] = LV[key]; v = Math.round(Number(v)); if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}`);
+    const pp = physPath(js); if (!pp) throw new Error("no ScriptCharacterPhysique in this save");
+    const base = pp.concat(LV_REC[who]), old = Number(js.text(base.concat(lk)));
+    if (old !== v) {
+      let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
+      [kk, s, z] = js.span(base.concat(pk)); js.replaceSpan(kk, s, z, enc.encode("0"));
+    }
+    const se = new StatEdit(js), o = "char" + who;
+    se.put("currentlevel", key, o, v);
+    if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
+    se.commit();
+  }
+  // World (world.py): time of day in SimpleVariables, Persistence and ScriptInitialSpawn; health; armour.
+  const CLOCK = { hour: "$0xc8893d05", minute: "$0xfb8c5018", second: "$0xae65d6cb", day: "$0xdbcb068b", month: "$0xbb64a995", year: "$0x9ebbbabf" };
+  function world(js) {
+    const sv = js.block(0x765fb4e3) || {}, ped = js.block(0xe528fe31) || {}, L = (js.block(0x9653b39d) || {}).$0x32fe6867;
+    let armour = 0, armourMax = 0;
+    (Array.isArray(L) ? L : []).forEach((c) => (Array.isArray(c.$0x5e8a4ee1) ? c.$0x5e8a4ee1 : []).forEach((p) => { armour += Number(p.$0x45b925e3) || 0; armourMax += Number(p.$0x9f8e2fa0) || 0; }));
+    return { hour: sv[CLOCK.hour], minute: sv[CLOCK.minute], day: sv[CLOCK.day], month: sv[CLOCK.month] + 1, year: sv[CLOCK.year], health: ped.$0x0834e1d0, armour, armourMax };
+  }
+  function setTime(js, h, m) {
+    h = Math.round(h); m = Math.round(m); if (!(h >= 0 && h <= 23 && m >= 0 && m <= 59)) throw new Error("time must be 00:00 to 23:59");
+    const now = world(js);
+    for (const sec of [0x765fb4e3, 0x5399d3f4]) { const k = js.codeIndex(sec); if (k < 0) continue;
+      for (const [f, v] of [["hour", h], ["minute", m], ["second", 0]]) { const [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, `$${hex8(sec)}`, CLOCK[f]]); js.replaceSpan(kk, s, z, enc.encode(String(v))); } }
+    const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0xec2a7ce9);
+    if (i >= 0) { const p = ["ScriptSaveBlocks", i, "$0x24d043f2", "$0xec2a7ce9", "$0x45a134ec", "$0xdee94c27", "$0x98775f68"], [kk, s, z] = js.span(p);
+      js.replaceSpan(kk, s, z, enc.encode(String(Date.UTC(now.year, now.month - 1, now.day, h, m, 0) / 1000))); }
+  }
+  function setHealth(js, v) {
+    v = Number(v); if (!(v >= 1 && v <= 250)) throw new Error("health must be 1 to 250");
+    const k = js.codeIndex(0xe528fe31); const [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0xe528fe31", "$0x0834e1d0"]); js.replaceSpan(kk, s, z, enc.encode(v.toFixed(6)));
+  }
+  function fillArmour(js) {
+    const k = js.codeIndex(0x9653b39d), L = (js.block(0x9653b39d) || {}).$0x32fe6867; let n = 0;
+    if (!Array.isArray(L)) return 0;
+    L.forEach((c, ci) => (Array.isArray(c.$0x5e8a4ee1) ? c.$0x5e8a4ee1 : []).forEach((p, pi) => {
+      const cur = Number(p.$0x45b925e3), mx = Number(p.$0x9f8e2fa0);
+      if (mx > cur) { const [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0x9653b39d", "$0x32fe6867", ci, "$0x5e8a4ee1", pi, "$0x45b925e3"]); js.replaceSpan(kk, s, z, enc.encode(mx.toFixed(6))); n++; }
+    }));
+    return n;
+  }
+  // Player (player.py): special meter (slot 24), skills (slots 9,10,13,14,15,19,20,35; raise only, up to 99),
+  // criminal profile (float -100..0.25) and the pair's relationship (within its script caps, unless locked/disabled).
+  const SKILL_SLOTS = [9, 10, 13, 14, 15, 19, 20, 35];
+  function playerInfo(js) {
+    const pc = js.block(0x22a87829); if (!pc) return null;
+    const ents = pc.$0xdad204f6 || [];
+    const who = CHARS.map(([w, label]) => { const e = ents.find((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(w) >>> 0), a = e ? arr(e.$0x749dbb9e).map(Number) : [];
+      return { key: w, label, ok: a.length === 37, meter: a[24], skills: SKILL_SLOTS.map((i) => a[i]), profile: e ? Number(e.$0x177caa16) : null }; });
+    return { chars: who, relationship: pc.$0xab1347a3, relMin: pc.$0xe32a3fbf, relMax: pc.$0x41319109, relLocked: pc.$0x5a51aa09 === true || pc.$0xa166f47a === true };
+  }
+  function pcAttrPath(js, who) {
+    const k = js.codeIndex(0x22a87829), pc = js.block(0x22a87829), i = (pc.$0xdad204f6 || []).findIndex((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0);
+    if (i < 0) throw new Error("character not found");
+    return ["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xdad204f6", i];
+  }
+  function raiseAttrs(js, who, slots, v) {
+    const P = pcAttrPath(js, who).concat("$0x749dbb9e", "$data"), t = js.tokens(P);
+    if (t.length !== 37) throw new Error("unexpected attribute layout");
+    let n = 0; for (const i of slots) if (Number(t[i]) < v) { t[i] = String(v); n++; }
+    if (n) js.setTokens(P, t); return n;
+  }
+  function fillMeter(js, who) { return raiseAttrs(js, who, [24], 100); }
+  function setSkills(js, who, v) { v = Math.round(Number(v)); if (!(v >= 0 && v <= 99)) throw new Error("skills go up to 99"); return raiseAttrs(js, who, SKILL_SLOTS, v); }
+  function setProfile(js, who, v) {
+    v = Number(v); if (!(v >= -100 && v <= 0.25)) throw new Error("criminal profile must be -100 to 0.25");
+    const [kk, s, z] = js.span(pcAttrPath(js, who).concat("$0x177caa16")); js.replaceSpan(kk, s, z, enc.encode(f32(v).toFixed(6)));
+  }
+  function setRelationship(js, v) {
+    const p = playerInfo(js); v = Math.round(Number(v));
+    if (p.relLocked) throw new Error("the relationship is locked by the story right now");
+    if (!(v >= p.relMin && v <= p.relMax)) throw new Error(`relationship must be ${p.relMin} to ${p.relMax} at this point in the story`);
+    const k = js.codeIndex(0x22a87829), [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]);
+    js.replaceSpan(kk, s, z, enc.encode(js.text(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]).includes(".") ? f32(v).toFixed(6) : String(v)));
+  }
+  // Guns (guns.py, gundata.py): a gun the character doesn't have, written the way the game writes a gun it gives you:
+  // a weapons-list row under the weapon container, its _001 kit and default parts in the main list, OwnedWeaponsHistory,
+  // and the compendium. Only guns each character had in exactly this shape in a game save are offered.
+  const GUN_DATA = {"recipes":{"weaponspec_melee_knife_default":["weaponkit_melee_knife_001","slotid_weaponkit_melee_knife",[]],"weaponspec_melee_knife_diver":["weaponkit_melee_knife_diver_001","slotid_weaponkit_melee_knife_diver",[]],"weaponspec_melee_knife_edc":["weaponkit_melee_knife_edc_001","slotid_weaponkit_melee_knife_edc",[]],"weaponspec_melee_knife_fixed":["weaponkit_melee_knife_fixed_001","slotid_weaponkit_melee_knife_fixed",[]],"weaponspec_pistol_civilian_default":["weaponkit_pistol_civilian_001","slotid_weaponkit_pistol_civilian",[["weaponmod_pistol_civilian_pgrip_regular_01","slotid_weaponmod_pistol_civilian_pgrip"],["weaponmod_pistol_civilian_slide_regular_01","slotid_weaponmod_pistol_civilian_slide"],["weaponmod_pistol_civilian_sight_regular_01","slotid_weaponmod_pistol_civilian_sight"],["weaponmod_pistol_civilian_frame_regular_01","slotid_weaponmod_pistol_civilian_frame"],["weaponmod_pistol_civilian_trigger_regular_01","slotid_weaponmod_pistol_civilian_trigger"],["weaponmod_pistol_civilian_barrel_regular_01","slotid_weaponmod_pistol_civilian_barrel"],["weaponmod_pistol_civilian_magazine_regular_01","slotid_weaponmod_pistol_civilian_magazine"]]],"weaponspec_pistol_service_default":["weaponkit_pistol_service_001","slotid_weaponkit_pistol_service",[["weaponmod_pistol_service_mag_regular_01","slotid_weaponmod_pistol_service_magazine"],["weaponmod_pistol_service_frame_regular_01","slotid_weaponmod_pistol_service_frame"],["weaponmod_pistol_service_barrel_regular_01","slotid_weaponmod_pistol_service_barrel"],["weaponmod_pistol_service_pgrip_regular_01","slotid_weaponmod_pistol_service_pgrip"],["weaponmod_pistol_service_sight_regular_01","slotid_weaponmod_pistol_service_sight"],["weaponmod_pistol_service_slide_regular_01","slotid_weaponmod_pistol_service_slide"],["weaponmod_pistol_service_trigger_regular_01","slotid_weaponmod_pistol_service_trigger"]]],"weaponspec_pistol_tactical_default":["weaponkit_pistol_tactical_001","slotid_weaponkit_pistol_tactical",[["weaponmod_pistol_tactical_trigger_regular_01","slotid_weaponmod_pistol_tactical_trigger"],["weaponmod_pistol_tactical_sight_regular_01","slotid_weaponmod_pistol_tactical_sight"],["weaponmod_pistol_tactical_mag_regular_01","slotid_weaponmod_pistol_tactical_mag"],["weaponmod_pistol_tactical_frame_regular_01","slotid_weaponmod_pistol_tactical_frame"],["weaponmod_pistol_tactical_barrel_regular_01","slotid_weaponmod_pistol_tactical_barrel"],["weaponmod_pistol_tactical_slide_regular_01","slotid_weaponmod_pistol_tactical_slide"]]],"weaponspec_revolver_compact_default":["weaponkit_revolver_compact_001","slotid_weaponkit_revolver_compact",[["weaponmod_revolver_compact_barrel_regular_01","slotid_weaponmod_revolver_compact_barrel"],["weaponmod_revolver_compact_sight_regular_01","slotid_weaponmod_revolver_compact_sight"],["weaponmod_revolver_compact_frame_regular_01","slotid_weaponmod_revolver_compact_frame"],["weaponmod_revolver_compact_pgrip_regular_01","slotid_weaponmod_revolver_compact_pgrip"],["weaponmod_revolver_compact_trigger_regular_01","slotid_weaponmod_revolver_compact_trigger"]]],"weaponspec_shotgun_combat_default":["weaponkit_shotgun_combat_001","slotid_weaponkit_shotgun_combat",[["weaponmod_shotgun_combat_trigger_regular_01","slotid_weaponmod_shotgun_combat_trigger"],["weaponmod_shotgun_combat_barrel_regular_01","slotid_weaponmod_shotgun_combat_barrel"],["weaponmod_shotgun_combat_follower_regular_01","slotid_weaponmod_shotgun_combat_follower"],["weaponmod_shotgun_combat_mag_regular_01","slotid_weaponmod_shotgun_combat_mag"],["weaponmod_shotgun_combat_bolt_regular_01","slotid_weaponmod_shotgun_combat_bolt"],["weaponmod_shotgun_combat_stock_regular_01","slotid_weaponmod_shotgun_combat_stock"],["weaponmod_shotgun_combat_frame_regular_01","slotid_weaponmod_shotgun_combat_frame"],["weaponmod_shotgun_combat_hguard_regular_01","slotid_weaponmod_shotgun_combat_hguard"],["weaponmod_shotgun_combat_sight_regular_01","slotid_weaponmod_shotgun_combat_sight"]]],"weaponspec_shotgun_double_default":["weaponkit_shotgun_double_001","slotid_weaponkit_shotgun_double",[["weaponmod_shotgun_double_forend_regular_01","slotid_weaponmod_shotgun_double_forend"],["weaponmod_shotgun_double_sight_regular_01","slotid_weaponmod_shotgun_double_sight"],["weaponmod_shotgun_double_barrel_regular_01","slotid_weaponmod_shotgun_double_barrel_default"],["weaponmod_shotgun_double_stock_regular_01","slotid_weaponmod_shotgun_double_stock_default"],["weaponmod_shotgun_double_frame_regular_01","slotid_weaponmod_shotgun_double_frame"]]],"weaponspec_shotgun_sbs_default":["weaponkit_shotgun_sbs_001","slotid_weaponkit_shotgun_sbs",[["weaponmod_shotgun_sbs_sight_regular_01","slotid_weaponmod_shotgun_sbs_sight_default"],["weaponmod_shotgun_sbs_frame_regular_01","slotid_weaponmod_shotgun_sbs_frame"],["weaponmod_shotgun_sbs_stock_regular_01","slotid_weaponmod_shotgun_sbs_stock_default"],["weaponmod_shotgun_sbs_barrel_regular_01","slotid_weaponmod_shotgun_sbs_barrel_default"],["weaponmod_shotgun_sbs_hguard_regular_01","slotid_weaponmod_shotgun_sbs_hguard_default"]]],"weaponspec_shotgun_semiauto_default":["weaponkit_shotgun_semiauto_001","slotid_weaponkit_shotgun_semiauto",[["weaponmod_shotgun_semiauto_sight_regular_01","slotid_weaponmod_shotgun_semiauto_sight"],["weaponmod_shotgun_semiauto_bolt_regular_01","slotid_weaponmod_shotgun_semiauto_bolt"],["weaponmod_shotgun_semiauto_trigger_regular_01","slotid_weaponmod_shotgun_semiauto_trigger"],["weaponmod_shotgun_semiauto_barrel_regular_01","slotid_weaponmod_shotgun_semiauto_barrel"],["weaponmod_shotgun_semiauto_follower_regular_01","slotid_weaponmod_shotgun_semiauto_follower"],["weaponmod_shotgun_semiauto_forend_regular_01","slotid_weaponmod_shotgun_semiauto_forend"],["weaponmod_shotgun_semiauto_frame_regular_01","slotid_weaponmod_shotgun_semiauto_frame"],["weaponmod_shotgun_semiauto_mag_regular_01","slotid_weaponmod_shotgun_semiauto_magazine"],["weaponmod_shotgun_semiauto_stock_regular_01","slotid_weaponmod_shotgun_semiauto_stock"]]],"weaponspec_smg_combatpdw_default":["weaponkit_smg_combatpdw_001","slotid_weaponkit_smg_combatpdw",[["weaponmod_smg_combatpdw_stock_regular_01","slotid_weaponmod_smg_combatpdw_stock"],["weaponmod_smg_combatpdw_pgrip_regular_01","slotid_weaponmod_smg_combatpdw_pgrip"],["weaponmod_smg_combatpdw_bolt_regular_01","slotid_weaponmod_smg_combatpdw_bolt"],["weaponmod_smg_combatpdw_barrel_regular_01","slotid_weaponmod_smg_combatpdw_barrel"],["weaponmod_smg_combatpdw_mag_regular_01","slotid_weaponmod_smg_combatpdw_mag"],["weaponmod_smg_combatpdw_trigger_regular_01","slotid_weaponmod_smg_combatpdw_trigger"],["weaponmod_smg_combatpdw_frame_regular_01","slotid_weaponmod_smg_combatpdw_frame"],["weaponmod_smg_combatpdw_sight_regular_01","slotid_weaponmod_smg_combatpdw_sight"]]],"weaponspec_smg_compact_default":["weaponkit_smg_compact_001","slotid_weaponkit_smg_compact",[["weaponmod_smg_compact_hguard_regular_01","slotid_weaponmod_smg_compact_hguard_default"],["weaponmod_smg_compact_barrel_regular_01","slotid_weaponmod_smg_compact_barrel_default"],["weaponmod_smg_compact_pgrip_regular_01","slotid_weaponmod_smg_compact_pgrip"],["weaponmod_smg_compact_trigger_regular_01","slotid_weaponmod_smg_compact_trigger"],["weaponmod_smg_compact_stock_regular_01","slotid_weaponmod_smg_compact_stock_default"],["weaponmod_smg_compact_sight_regular_01","slotid_weaponmod_smg_compact_sight"],["weaponmod_smg_compact_frame_regular_01","slotid_weaponmod_smg_compact_frame"],["weaponmod_smg_compact_bolt_regular_01","slotid_weaponmod_smg_compact_bolt"],["weaponmod_smg_compact_mag_regular_01","slotid_weaponmod_smg_compact_magazine"]]],"weaponspec_smg_heavy_default":["weaponkit_smg_heavy_001","slotid_weaponkit_smg_heavy",[["weaponmod_smg_heavy_mag_regular_01","slotid_weaponmod_smg_heavy_mag"],["weaponmod_smg_heavy_frame_regular_01","slotid_weaponmod_smg_heavy_frame"],["weaponmod_smg_heavy_pgrip_regular_01","slotid_weaponmod_smg_heavy_pgrip"],["weaponmod_smg_heavy_bolt_regular_01","slotid_weaponmod_smg_heavy_bolt"],["weaponmod_smg_heavy_stock_regular_01","slotid_weaponmod_smg_heavy_stock"],["weaponmod_smg_heavy_sight_regular_01","slotid_weaponmod_smg_heavy_sight"],["weaponmod_smg_heavy_trigger_regular_01","slotid_weaponmod_smg_heavy_trigger"],["weaponmod_smg_heavy_hguard_regular_01","slotid_weaponmod_smg_heavy_hguard"],["weaponmod_smg_heavy_barrel_regular_01","slotid_weaponmod_smg_heavy_barrel"]]],"weaponspec_smg_machine_default":["weaponkit_smg_machine_001","slotid_weaponkit_smg_machine",[["weaponmod_smg_machine_frame_regular_01","slotid_weaponmod_smg_machine_frame"],["weaponmod_smg_machine_mag_regular_01","slotid_weaponmod_smg_machine_mag"],["weaponmod_smg_machine_barrel_regular_01","slotid_weaponmod_smg_machine_barrel"],["weaponmod_smg_machine_trigger_regular_01","slotid_weaponmod_smg_machine_trigger"],["weaponmod_smg_machine_sight_regular_01","slotid_weaponmod_smg_machine_sight"],["weaponmod_smg_machine_bolt_regular_01","slotid_weaponmod_smg_machine_bolt"]]],"weaponspec_thrown_bomb_default":[null,null,[]],"weaponspec_thrown_grenade_default":[null,null,[]]},"thrown":{"weaponspec_thrown_bomb_default":["ammo_thrown_bomb",4],"weaponspec_thrown_grenade_default":["ammo_thrown_grenade",5]},"lucia":["weaponspec_melee_knife_default","weaponspec_melee_knife_diver","weaponspec_melee_knife_edc","weaponspec_melee_knife_fixed","weaponspec_pistol_service_default","weaponspec_pistol_tactical_default","weaponspec_revolver_compact_default","weaponspec_shotgun_combat_default","weaponspec_shotgun_double_default","weaponspec_shotgun_sbs_default","weaponspec_shotgun_semiauto_default","weaponspec_smg_combatpdw_default","weaponspec_smg_compact_default","weaponspec_smg_heavy_default","weaponspec_smg_machine_default","weaponspec_thrown_bomb_default","weaponspec_thrown_grenade_default"],"jason":["weaponspec_melee_knife_default","weaponspec_melee_knife_diver","weaponspec_melee_knife_edc","weaponspec_melee_knife_fixed","weaponspec_pistol_civilian_default","weaponspec_pistol_service_default","weaponspec_pistol_tactical_default","weaponspec_revolver_compact_default","weaponspec_shotgun_combat_default","weaponspec_shotgun_double_default","weaponspec_shotgun_sbs_default","weaponspec_shotgun_semiauto_default","weaponspec_smg_combatpdw_default","weaponspec_smg_compact_default","weaponspec_smg_heavy_default","weaponspec_smg_machine_default"],"labels":{"weaponspec_melee_knife_default":"Hunting Knife","weaponspec_melee_knife_diver":"Diving Knife","weaponspec_melee_knife_edc":"EDC Knife","weaponspec_melee_knife_fixed":"Bushcraft Knife","weaponspec_pistol_civilian_default":"Scorpio Nipper .38","weaponspec_pistol_service_default":"Duke 1922","weaponspec_pistol_tactical_default":"Schlamm DRX","weaponspec_revolver_compact_default":"Wortham WCR1","weaponspec_shotgun_combat_default":"Girardi Super400","weaponspec_shotgun_double_default":"Mason & Keen Longshot","weaponspec_shotgun_sbs_default":"Shrewsbury Drifter","weaponspec_shotgun_semiauto_default":"Girardi AZ1200","weaponspec_smg_combatpdw_default":"Schlamm DW-9","weaponspec_smg_compact_default":"Vom Feuer VF5","weaponspec_smg_heavy_default":"BZI Vatra","weaponspec_smg_machine_default":"Zhang Wu Type 9","weaponspec_thrown_bomb_default":"Sticky Bomb","weaponspec_thrown_grenade_default":"Frag Grenade"}};
+  const GUN_INV = { lucia: [0, 0xc0000002], jason: [1, 0xc0000003] };
+  const WCOLS = ["$0xb4bfeab1", "$0xc5730137", "$0xbe8e255c", "$0x12ae4287", "$0xe3fead7a", "$0x63b44f39", "$0x4b22373a", "$0xc0251e62", "$0x73d707b5", "$0xce559722", "$0x37cd3fc1", "$0xc84eb3e9", "$0x0882cd47", "$0x590ad213"];
+  function guns(js) {
+    const invs = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
+    return Object.entries(GUN_INV).map(([who, [nth]]) => {
+      const inv = invs[nth], have = new Set(arr(inv && inv.$0xc500ddf4 && inv.$0xc500ddf4.$0xbe8e255c).map((x) => Number(x) >>> 0));
+      return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(joaat(s) >>> 0) })) };
+    });
+  }
+  function addGuns(js, who, specs = "all") {
+    const [nth, invId] = GUN_INV[who], k = js.codeIndex(K.PED_BLOCK), inv = js.block(K.PED_BLOCK)[K.PEDS][nth];
+    if (!inv || (inv.$0x3e226822 >>> 0) !== invId) throw new Error("unexpected inventory layout");
+    const W = inv.$0xc500ddf4; if (!W || Object.keys(W).join() !== WCOLS.join()) throw new Error("unexpected weapons list layout");
+    const have = new Set(arr(W.$0xbe8e255c).map((x) => Number(x) >>> 0));
+    const list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(joaat(s) >>> 0));
+    if (!list.length) return [];
+    const v = invRaw(js, nth), cl = inv.$0x1085013f;
+    const ri = arr(cl.$0xbe8e255c).findIndex((x, i) => Number(x) >>> 0 === joaat("character") >>> 0 && Number(arr(cl.$0x12ae4287)[i]) >>> 0 === joaat(`slotid_character_${nth}`) >>> 0);
+    if (ri < 0) throw new Error("character root not found");
+    const root = String(arr(cl.$0xb4bfeab1)[ri]) , rootG = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, "$0x1085013f", "$0xb4bfeab1", "$data"])[ri];
+    let cont = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("weapon_container") >>> 0 && v.slot(r) === joaat("slotid_weapon_container") >>> 0) cont = r;
+    if (cont < 0) throw new Error("weapon container not found");
+    const cidx = v.parentIndex(v.guid(cont));
+    const WP = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, "$0xc500ddf4"];
+    const cols = WCOLS.map((c) => (Array.isArray(W[c]) ? js.tokens(WP.concat(c)) : W[c].$data ? js.tokens(WP.concat(c, "$data")) : []));
+    const hist = [], added = [];
+    for (const s of list) {
+      const thrown = GUN_DATA.thrown[s], g = v.freshGuid(), row = cols[0].length;
+      const vals = [g, cidx, joaat(s) >>> 0, joaat(thrown ? "slotid_unowned_weapons_0" : "slotid_owned_weapons_0") >>> 0, 1, "false", 0, 0xffffffff, 0, thrown ? invId : 0, thrown ? 0 : invId, "true", "true", "false"];
+      vals.forEach((x, i) => cols[i].push(String(x)));
+      v.addItem(row * 16 + 3);
+      if (thrown) { v.addRow(v.parentIndex(rootG), joaat(thrown[0]), joaat("slotid_ammo"), thrown[1]); }
+      else {
+        const [kit, kitSlot, mods] = GUN_DATA.recipes[s];
+        const kr = v.addRow(v.parentIndex(g), joaat(kit), joaat(kitSlot), 1, true);
+        if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, joaat(m), joaat(ms), 1, true); }
+        hist.push(joaat(s) >>> 0);
+      }
+      added.push(GUN_DATA.labels[s] || s);
+    }
+    v.save();
+    WCOLS.forEach((c, i) => { if (Array.isArray(W[c])) js.setTokens(WP.concat(c), cols[i]); else if (W[c].$data) js.setTokens(WP.concat(c, "$data"), cols[i]);
+      else { const [kk, s, z] = js.span(WP.concat(c)); js.replaceSpan(kk, s, z, enc.encode(`{"$content":"${W[c].$content}","$data":[${cols[i].join(",")}]}`)); } });
+    const HP = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, "$0x62edb0ef"];
+    const H = new Set((js.block(K.PED_BLOCK)[K.PEDS][nth].$0x62edb0ef || []).map((x) => parseInt(x.$data, 16) >>> 0));
+    hist.forEach((h) => H.add(h));
+    const [kk, s, z] = js.span(HP); js.replaceSpan(kk, s, z, enc.encode(`[${[...H].sort((a, b) => a - b).map((h) => `{"$data":"${hex8(h)}"}`).join(",")}]`));
+    // compendium: every owned weapon is discovered
+    const listed = compListed(js, 5), miss = list.map((s) => joaat(s) >>> 0).filter((h) => !listed.has(h));
+    if (miss.length) {
+      compAppend(js, 5, miss, 1);
+      const se = new StatEdit(js), kind = new Map(COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c]));
+      se.add("studied", "weapons", ST_OWNER, miss.filter((h) => (kind.get(h) ?? 2) >= 1).length);
+      se.add("studied", 0x8dc8c123, ST_OWNER, miss.filter((h) => (kind.get(h) ?? 2) === 2).length);
+      se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50));
+      finishEdit(js, se);
+    }
+    return added;
+  }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
   function wearing(js) {
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
@@ -1304,7 +1509,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
