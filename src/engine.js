@@ -1181,7 +1181,80 @@ const G6 = (() => {
     se.put(TP, "totalstunts", ST_OWNER, Math.round(Math.min(100, (total * 100) / 300) * 1e6) / 1e6);
     return total;
   }
-  const DOABLE = { stunts: "full", animals: "full", weapons: "full", vehicles: "full", bankjobs: "full", paydayloans: "full", smashngrabs: "full", stickups: "full", vaults: "full", challenges: "full", meditation: "full", hoops: "full", videogames: "full", races: "full", racechallenges: "full", shootingranges: "full", pool: "full",
+  // Collectibles (collectibles2.py), the proven parts: magazines (U table: (1, 5)), cards (I table: (save time, 5, 1))
+  // and watches (U table: (save time, 5)). Section e4fcc5fa; card and watch items themselves are not added.
+  const CARDS = ["00f01fa2","02d39699","0343c784","048d7be0","049e23a3","050c218c","06c445b2","077e70f7","08c8f7c2","08fb3d65","092176f0","0a211716","0ae56874","0b5e4e80","0c8425d7","0d803ab7","0da43565","0db76332","0de8779b","0ec8cc84","0f292365","0f489d54","1012f014","10154655","106d0e1a","109d60e4","10f2c7c7","133604f0","137b77d0","13947c0a","1400ef20","1448d99e","14bd4f01","14ce6f2d","1510a096","153b7d71","154ab3df","15b41cd5","15dd4bcb","165485f2","16d5af68","176224ac","189e765a","18c5df20","1901834a","192e1dd8","19d57817","1a078da5","1b8aba5c","1be6ce57","1d4206b7","1d782bea","1db04e77","1ef84be7","1f241309","1f9efe8f","20440a6a","20736295","21224c7f","220e9418","22364108","232a8d5d","23be296f","24d59d1c","24de9824","263f5855","2643e352","2703387e","2a1f8754","2a4de7b5","2a7ad729","2b088cfb","2b282f5d","2bf4af29","2d2fae79","2df1f57b","2e054e23","2e092ba0","2e58cad9","2e5df19d","2e76183b","2ea8a406","2ea8be21","2f888f16","2f98ba8e","2fa55a7c","2fdd616b","2feda9f6","2ff95c91","2ffc0d8f","303b5db5","30545cfb","305ea4a2","30996ab4","30c0b846","31934269","3271ab33","32e13752","32f3cd36","331a3317","33e24a63","340f43ae","341ce88d","34ddead6","351ae1d5","352aec78","36e3667a","36e8d5b3","376eba26","3828bd3a","386388c3","386b274a","398583c2","39e106d7","39fb6a26","3b6d2154","3cb89cae","3dacd128","3df219a7","3f354d82","3ff90023","3ffcccce","4050b116","407d7114","40dcd84c","41af7863","41d0bdf5","42343ab7","42eddfca","431072a0","435704f8","43b480e2","43f750a4","4405a8d8","4459b221","445f338f","44dae8b3","453d6953","455a340e","45c614ed","46288c46","4657c20f","46a57460","46c45c76","470093f0","4850c2f2","48941959","48f7bcd2","4ac7f0df","4af76a4f","4bccff6b","4c36ff68","4cb81f91","4ce552cf","4d01e51d","4d3f38a3","4de89038","4e613e05","4ee46f64","4f1062af","4f602f8c","500f931f","50679dce","508153b4","50cdf5cf","50f1e1ad","5140ad28","514a3436","514c6370","51f0c6dd","5300b78e","5419be28","55600f1e","56932e79","571f0c03","579de0e2","57bfd80f","57d4bf08","58309dfa","587acc34","59c57d17","5b41c467","5bb7ec56","5bc358b9","5be3221a","5bfc8b0a","5c5ff1a6","5c8e41ce","5d52749e","5db33c04","5e5bc632","5eab2610","5ecd5d10","5f09452e","5fa2c633","5fc2e954","603cd250","6107c6d0","61928faa","6203180e","620d0c57","627feb34","62a4557c","62afce89","62c191a7","64ef2d07","6594783f","6659d2bf","66f11953","673ef516","6789b250","67dc8559","6940ca38","69818e68","6a66b4b9","6a80ceaf","6b661eaf","6b6f10f7","6b9ec648","6ba59690","6c608f07","6c6e29d4","6d5f84e8","6e1772d4","6f06a3da","6f1cd701","6fc07d27","7020e158","708daff3","70aea6d9","71eaf1c2","721099cd","72ee9d8f","7324880e","7329b6ad","7341ab52","73d11232","74314490","7578d8bb","75e96e06","763592f8","776dea32","77e5e66a","77f0b5cc","7818f724","78922e61","799ee75e","79a860b4","79c3abc4","7a2ad505","7bff2e99","7c92a41b","7d4b1705","7e7c2259","7f0a9519","7fb140e2","800d7c8a","814bde98","81c6da2c","8233cd45","828862ba","82e1fe79","830f3ee3","83c356b6","841cceb8","855fa773","85ea4553","86b8fb8b","87046b41","87b4e7f1","88b7b6d9","89826a64","8997d8ce","8a0d4170","8a56e7a3","8b433016","8c307541","8c87e1d5","8cffb5bf","8d7539a8","8dfec2d8","8e68a5d2","905b2dc8","90e341ef","912ad862","91de8e2a","9243f182","93b99652","94169672","9780fc9d","97a50bc8","97c73a3b","9878a8d4","995a0d10","9a0d66b5","9a2458bb","9ac312b5","9b7e440b","9bbd9a9c","9c302718","9c327f87","9d541504","9d8a7381","9da2089c","9e5de013","9e8c5f38","9ecc9b92","9f0d8320","9fea54ae","a059e3de","a12d802f","a1397659","a18a53f9","a267245f","a31a4dd7","a36d8c59","a37bf492","a6eea6bc","a7eefdc2","a8870043","a88eb28c","a8f8a6b2","a90e42dc","a9660de6","a9f8ab84","aab63b7d","aaf44d24","abdc90aa","ac419293","ac7088f0","ad78c423","adcf3fc2","af16bad8","af4edfa8","afa41321","afa50449","afc55da3","afd5868d","b02cc92c","b071fa32","b0eaa998","b1a147ee","b20e375c","b3760039","b3d1bde1","b4a5d204","b51c2cef","b5484e80","b59983a5","b60960ed","b6e7969f","b70f8a81","b7e92849","b95194d0","b994ccef","ba057c5c","badd9b00","baf7745a","bb862ca0","bc824dfc","bd3486bd","bdb9f6d0","bf3ea6e9","bfb94f95","bfd206fb","bfdb61e1","c0172b83","c0216890","c12ca6ff","c15610e6","c15aa621","c1b9a927","c2116bb5","c30be253","c3f6e7a3","c4c45597","c4dde9b0","c573f8fd","c6181e1e","c6d35567","c6d47706","c6f36a5e","c7e45d2f","c8d653ae","c8ea9878","c9053093","c9564945","c95e17b4","c9d2ce29","ca34b660","ca690080","cbbb99ae","cca8c342","cce23291","cd135d16","ce29e394","ce5e68e1","cf7537e3","cfdb45fa","d042a161","d0a624a5","d1c83399","d274f429","d2a4f27f","d3a2f817","d41f1c72","d477ad69","d4fbc37a","d54d51bd","d5b89747","d5badc22","d9558bac","d98cf3c8","da4ef492","da632e8f","dacfae14","db26cc1d","dc287a59","dd120c4f","dd3d61eb","dd6228aa","ddb0cb10","ddb90a80","df3c54c5","dfdfbb20","e02065d5","e08f15a2","e1b971f4","e1d7e82f","e1e95d20","e23e1294","e24d3dec","e2e8ad2e","e31bef60","e33a6d7a","e3f4df6e","e49629b7","e5ee1416","e7937d92","e7e860ff","e8031239","ea22b147","ea68dcf2","eabd9406","ebd4f621","ec773775","ed13c814","eea3bcf7","eeb227a7","ef22a845","ef358d87","ef711b98","ef91f4b2","f0531458","f0a0ce00","f0c56036","f10cc09c","f114c845","f1d4484b","f2cc2369","f4b78cdd","f4d87bb4","f50a7b2f","f55317af","f6895f6b","f694607c","f69a5487","f86da63b","f8860e6b","f9675d91","f96fde74","f9facab0","fa9daf56","fabee403","fb848249","fd33c453","fd41e095","ff358ccb","ff938ecf","fff7d795"];
+  const MAGAZINES = ["cars", "conspiracy", "fishing", "fitness", "guns", "prepper", "superrich", "wealth"].map((t) => joaat("collectiblemagazine" + t) >>> 0).concat([0xbddb04f2]);
+  const WATCHES = [["blancgiroux", 12], ["crowex", 13], ["novak", 9]].flatMap(([b, n]) => Array.from({ length: n }, (_, i) => joaat(`watch${b}${String(i + 1).padStart(3, "0")}`) >>> 0));
+  function collTable(js, key, cols) {
+    const k = js.codeIndex(0xe4fcc5fa), T = k < 0 ? null : (js.block(0xe4fcc5fa) || {})[key];
+    if (!T) throw new Error("no collectibles table in this save");
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0xe4fcc5fa", key], c = {};
+    for (const col of cols) c[col] = js.tokens(P.concat(col, "$data"));
+    const pos = new Map(); c.$0x2c99b768.forEach((x, i) => { const h = Number(x) >>> 0; if (!pos.has(h)) pos.set(h, []); pos.get(h).push(i); });
+    return { P, c, pos, save: () => cols.forEach((col) => js.setTokens(P.concat(col, "$data"), c[col])) };
+  }
+  function saveTime(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0xec2a7ce9); return i < 0 ? 1 : Number(js.text(["ScriptSaveBlocks", i, "$0x24d043f2", "$0xec2a7ce9", "$0x45a134ec", "$0xdee94c27", "$0xebeb1c7f"])); }
+  function markFound(T, keys, vals) {
+    let n = 0;
+    for (const h of keys) for (const i of T.pos.get(h >>> 0) || []) {
+      if (Number(T.c.$0xcab27d5f[i]) === 5) continue;
+      if (Object.keys(vals).some((c) => Number(T.c[c][i]) !== 0) || Number(T.c.$0xcab27d5f[i]) !== 0) continue;
+      for (const [c, v] of Object.entries(vals)) T.c[c][i] = String(v); n++;
+    }
+    return n;
+  }
+  function lineValue(se, q, of) { const p = se.get(TP, q, ST_OWNER, 0); return Math.round((p * of) / 100); }
+  function doMagazines(se, js) {
+    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, MAGAZINES, { $0xa7cc5745: 1, $0xcab27d5f: 5 });
+    if (!n) return 0; T.save(); se.put(TP, "booksandmagazines", ST_OWNER, pct32(lineValue(se, "booksandmagazines", 30) + n, 30)); return n;
+  }
+  function doWatches(se, js) {
+    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, WATCHES, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 });
+    if (!n) return 0; T.save(); se.add("numcollected", "collectibles", ST_OWNER, n); se.put(TP, "styles", ST_OWNER, pct32(lineValue(se, "styles", 70) + n, 70)); return n;
+  }
+  function doCards(se, js) {
+    const T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe"]);
+    const n = markFound(T, CARDS.map((h) => parseInt(h, 16)), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5, $0x69e24cfe: 1 });
+    if (!n) return 0; T.save(); se.add("numcollected", "collectibles", ST_OWNER, n); se.add("numcollected", "collectiblecards", ST_OWNER, n);
+    const left = CARDS.some((h) => (T.pos.get(parseInt(h, 16) >>> 0) || []).some((i) => Number(T.c.$0xcab27d5f[i]) !== 5));
+    if (!left) se.put(TP, "soldsportscards", ST_OWNER, pct32(15, 15));
+    return n;
+  }
+  // Gym memberships (gyms.py): one document row per gym under sp_player in Lucia's main list; gymmembershipowned += n.
+  const GYMS = [["ajax", "Ajax Gym"], ["bayside", "Dynamix Fitness"], ["aichi", "Aichi"], ["majestic_hotel", "Grand Majestic Gym"], ["ocean_beach", "Venus Fitness"], ["vice7", "Vice Seven Gym"], ["zenith", "Zenith"], ["zenith_y_hotel", "Zenith at the Y Hotel"]];
+  function gyms(js) {
+    const owned = new Set(); for (const r of [0, 1]) { try { const v = invRaw(js, r); for (let i = 0; i < v.n(); i++) owned.add(v.item(i)); } catch (e) {} }
+    return GYMS.map(([id, label]) => ({ id, label, owned: owned.has(joaat("document_membership_gym_" + id) >>> 0), confirmed: id === "ajax" || id === "bayside" }));
+  }
+  function addGyms(js) {
+    const want = gyms(js).filter((g) => !g.owned); if (!want.length) return 0;
+    const v = invRaw(js, 0); let root = -1; for (let i = 0; i < v.n(); i++) if (v.item(i) === joaat("sp_player") >>> 0) { root = i; break; }
+    if (root < 0) throw new Error("player root not found");
+    const pidx = v.parentIndex(v.guid(root));
+    for (const g of want) v.addRow(pidx, joaat("document_membership_gym_" + g.id), joaat("slotid_document"), 1);
+    v.save();
+    const se = new StatEdit(js); se.add("gymmembershipowned", 0, ST_OWNER, want.length); se.commit();
+    return want.length;
+  }
+  // Vest (player.py): a character whose six armour parts are all 0/0 and who owns the vest garment gets part 1 = 150/150.
+  const VEST = { lucia: "garment_s01_armortorsomilitary_fr1_000_001", jason: "garment_s01_armortorsomilitary_mr1_000_001" };
+  function vestState(js, who) {
+    const L = (js.block(0x9653b39d) || {}).$0x32fe6867; if (!Array.isArray(L)) return "unknown";
+    const o = L.find((x) => parseInt(x.$key, 16) >>> 0 === joaat("player_" + who) >>> 0); if (!o || !Array.isArray(o.$0x5e8a4ee1) || o.$0x5e8a4ee1.length !== 6) return "unknown";
+    if (o.$0x5e8a4ee1.some((p) => Number(p.$0x45b925e3) || Number(p.$0x9f8e2fa0))) return "worn";
+    if (o.$0x65be54f8 === true || o.$0x5e8a4ee1.some((p) => p.$0x8034969a === true)) return "unknown";
+    const inv = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).find((x) => x && (x.$0x3e226822 >>> 0) === GUN_INV[who][1]);
+    return inv && arr(inv.$0x9098d12e && inv.$0x9098d12e.$0xbe8e255c).some((x) => Number(x) >>> 0 === joaat(VEST[who]) >>> 0) ? "can_add" : "no_vest";
+  }
+  function addVest(js, who) {
+    if (vestState(js, who) !== "can_add") throw new Error(`${who} can't get a vest (${vestState(js, who)})`);
+    const k = js.codeIndex(0x9653b39d), L = js.block(0x9653b39d).$0x32fe6867, ci = L.findIndex((x) => parseInt(x.$key, 16) >>> 0 === joaat("player_" + who) >>> 0);
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0x9653b39d", "$0x32fe6867", ci];
+    for (const f of ["$0x45b925e3", "$0x9f8e2fa0"]) { const [kk, s, z] = js.span(P.concat("$0x5e8a4ee1", 1, f)); js.replaceSpan(kk, s, z, enc.encode("150.000000")); }
+    const [kk, s, z] = js.span(P.concat("$0x65be54f8")); js.replaceSpan(kk, s, z, enc.encode("true"));
+  }
+  const DOABLE = { magazines: "full", cardsets: "full", styles: "full", stunts: "full", animals: "full", weapons: "full", vehicles: "full", bankjobs: "full", paydayloans: "full", smashngrabs: "full", stickups: "full", vaults: "full", challenges: "full", meditation: "full", hoops: "full", videogames: "full", races: "full", racechallenges: "full", shootingranges: "full", pool: "full",
     minigolf: "full", drones: "full", bret: "counter", narcotics: "full", jewelry: "full", markedbills: "full", vehiclesfenced: "full" };
   function completion(js) {
     const se = new StatEdit(js);
@@ -1202,7 +1275,10 @@ const G6 = (() => {
       if (!DOABLE[key]) throw new Error(`${key} can't be completed yet`);
       let n;
       if (ROB_LINES[key]) { robs.push(key); continue; }
-      if (key === "stunts") n = doStunts(se);
+      if (key === "magazines") n = doMagazines(se, js);
+      else if (key === "cardsets") n = doCards(se, js);
+      else if (key === "styles") n = doWatches(se, js);
+      else if (key === "stunts") n = doStunts(se);
       else if (key === "animals") n = doAnimals(se, js);
       else if (key === "weapons") n = doWeapons(se, js);
       else if (key === "vehicles") n = doVehicleComp(se, js);
@@ -1509,7 +1585,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

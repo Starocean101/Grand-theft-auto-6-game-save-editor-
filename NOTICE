@@ -22,6 +22,7 @@ This project is licensed under the GNU General Public License v3.0; see LICENSE.
 
 The 100% completion features in src/engine.js (checklist and overall figure, meditation, hoops, races and other
 activities, fencing, robberies, challenges, stunts and the compendium), the map reveal and place discovery, character capacities, levels, skills,
-criminal profile and relationship, time of day, health, armour and adding guns are a JavaScript port of the corresponding
+criminal profile and relationship, time of day, health, armour, the vest, gym memberships, collectibles (magazines, cards, watches), copying edits
+between saves and adding guns are a JavaScript port of the corresponding
 modules of NotHGM's Save Garage 1.36.2 (https://github.com/NotHGM/save-garage), licensed under the GNU General Public
 License v3.0, including its data tables (hoop counties, robbery locations, stunt, compendium, map region, place and gun lists).

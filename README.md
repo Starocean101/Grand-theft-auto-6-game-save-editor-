@@ -69,6 +69,8 @@ some collectibles can't be set from the save.
 - Jason & Lucia: capacities (health, stamina, melee stamina, focus), strength/cardio/focus levels, special meter,
   skills, criminal profile, relationship, time of day, health and armour.
 - Ammo tab: add the guns each character is missing, with their standard kit and parts.
+- Vest for a character with none, 8 gym memberships, magazines/cards/watches collectibles.
+- Files tab: copy the edits you made on one save to the other saves in the zip.
 All ported from Save Garage 1.36.2 (GPL-3.0).
 
 ## Cheats

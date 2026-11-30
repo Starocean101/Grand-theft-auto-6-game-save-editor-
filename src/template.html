@@ -346,7 +346,7 @@ function edit(name, fn) {
     const text = fn(o);
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
-    S.log.push({ file: name, text });
+    S.log.push({ file: name, text, fn });
     note(text, "good");
   } catch (e) {
     o.buf = snap.buf; if (snap.entries) o.entries = snap.entries; o._doc = null;
@@ -509,16 +509,16 @@ function pCheats(js) {
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
-const SOON = new Set(["gangs", "cardsets", "magazines", "styles"]);
+const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
 const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
 function pComplete(js) {
   const c = G6.completion(js), can = c.lines.filter((l) => l.can);
   const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
   const row = (l) => `<tr><td>${esc(l.label)}</td><td class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</td>
     <td style="min-width:120px"><div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div></td>
-    <td>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</td></tr>`;
+    <td>${PARTIAL[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">only ${PARTIAL[l.key]}</span>` : ""}${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</td></tr>`;
   return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
-<p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage 1.36.2). Rewards, trophies and prize money aren't given. Story, optional tasks and a few collectibles can't be set from the save: play those in game. Experimental: keep your original zip.</p>
+<p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage 1.36.2). Rewards, trophies and prize money aren't given. Story, optional tasks, gang operations and a few collectibles can't be set from the save without inventing data the game never wrote: play those in game. Experimental: keep your original zip.</p>
 <div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
 <label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></label></div></section>
 ${SECTIONS.map(([name, a, b]) => `<section class="card" style="margin-top:18px"><h3>${name}</h3><div class="scroll"><table><thead><tr><th>Line</th><th class="num">Progress</th><th></th><th></th></tr></thead><tbody>${c.lines.slice(a, b).map(row).join("")}</tbody></table></div></section>`).join("")}`;
@@ -545,12 +545,14 @@ function pPeople(js) {
 <table><thead><tr><th>Capacity (bar length)</th><th class="num">Now</th><th></th></tr></thead><tbody>${c.caps.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"}</td><td>${x.ok && x.value < 100 ? `<button class="btn small" type="button" data-act="cap" data-who="${c.key}" data-key="${x.key}">Max (100)</button>` : ""}</td></tr>`).join("")}</tbody></table>
 <table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>Set</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"} / ${x.max}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
+${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 <label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}</section>`; };
   return `<p class="hint">Capacities, levels, skills and the criminal profile are written to every place the game keeps them (ported from Save Garage 1.36.2). Capacity 100 was kept by a PS5 after saving; the rest is experimental. Keep your original zip.</p><div class="cols">${ch.map(card).join("")}</div>
 <section class="card" style="margin-top:18px"><h3>Together & world</h3>
 ${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : ""}
 <label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label>
 <label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>
+${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
 <div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>`;
 }
 function pLook(js) {
@@ -631,7 +633,9 @@ function pFiles() {
       facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
     return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span></div>${ok ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
   };
-  return `${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file);
+  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log.</p><button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  return `${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details>${credits()}`;
 }
 function credits() {
@@ -697,12 +701,20 @@ document.addEventListener("click", (ev) => {
     const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
     edit(S.file, (js) => { const r = G6.complete(js, keys, { character }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
   }
+  else if (t.dataset.act === "copyedits") {
+    const src = S.file, mine = S.log.filter((l) => l.file === src && l.fn), others = S.entries.filter((e) => e.kind === "jsav" && e.name !== src);
+    let ok = 0, bad = 0;
+    for (const e of others) for (const l of mine) { const before = S.log.length; edit(e.name, l.fn); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
+    note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
+  }
   else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
   else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
   else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
   else if (t.dataset.act === "meter") { const who = t.dataset.who; edit(S.file, (js) => { G6.fillMeter(js, who); return `${who}: special meter → 100`; }); }
   else if (t.dataset.act === "skills") { const who = t.dataset.who; edit(S.file, (js) => { G6.setSkills(js, who, 99); return `${who}: skills → 99`; }); }
+  else if (t.dataset.act === "vest") { const who = t.dataset.who; edit(S.file, (js) => { G6.addVest(js, who); return `${who}: vest on (150 armour)`; }); }
+  else if (t.dataset.act === "gyms") edit(S.file, (js) => `Gym memberships: added ${G6.addGyms(js)}`);
   else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
