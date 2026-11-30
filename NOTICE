@@ -19,3 +19,8 @@ licensed under the GNU General Public License v3.0, as used by NotHGM's Save Gar
 for finding and testing it.
 
 This project is licensed under the GNU General Public License v3.0; see LICENSE.
+
+The 100% completion features in src/engine.js (checklist and overall figure, meditation, hoops, races and other
+activities, fencing, robberies, challenges, stunts and the compendium) are a JavaScript port of the corresponding
+modules of NotHGM's Save Garage 1.36.2 (https://github.com/NotHGM/save-garage), licensed under the GNU General Public
+License v3.0, including its data tables (hoop counties, robbery locations, stunt and compendium lists).

@@ -179,6 +179,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 :root[data-motion=full] .hud b{animation:hud .6s ease-out both}
 .pic{max-height:340px;align-self:start}
 .cash[hidden]{display:none}
+.meter{height:10px;background:#2a1240;overflow:hidden}.meter i{display:block;height:100%;background:var(--hot)}
 .fx{display:flex;align-items:center;gap:8px;font:600 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--dim);letter-spacing:.08em}
 /* Effects: data-motion=full|subtle|off on <html> */
 @keyframes flicker{0%,18%,22%,62%,64%,100%{opacity:1}20%,63%{opacity:.5}}
@@ -292,7 +293,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -508,6 +509,20 @@ function pCheats(js) {
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
+const SOON = new Set(["gangs", "cardsets", "magazines", "styles"]);
+const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
+function pComplete(js) {
+  const c = G6.completion(js), can = c.lines.filter((l) => l.can);
+  const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
+  const row = (l) => `<tr><td>${esc(l.label)}</td><td class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</td>
+    <td style="min-width:120px"><div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div></td>
+    <td>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</td></tr>`;
+  return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
+<p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage 1.36.2). Rewards, trophies and prize money aren't given. Story, optional tasks and a few collectibles can't be set from the save: play those in game. Experimental: keep your original zip.</p>
+<div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
+<label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></label></div></section>
+${SECTIONS.map(([name, a, b]) => `<section class="card" style="margin-top:18px"><h3>${name}</h3><div class="scroll"><table><thead><tr><th>Line</th><th class="num">Progress</th><th></th><th></th></tr></thead><tbody>${c.lines.slice(a, b).map(row).join("")}</tbody></table></div></section>`).join("")}`;
+}
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
   if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
@@ -602,7 +617,7 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -648,6 +663,10 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
   else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
+    const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
+    edit(S.file, (js) => { const r = G6.complete(js, keys, { character }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
+  }
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }

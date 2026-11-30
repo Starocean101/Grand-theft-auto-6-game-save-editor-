@@ -179,6 +179,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 :root[data-motion=full] .hud b{animation:hud .6s ease-out both}
 .pic{max-height:340px;align-self:start}
 .cash[hidden]{display:none}
+.meter{height:10px;background:#2a1240;overflow:hidden}.meter i{display:block;height:100%;background:var(--hot)}
 .fx{display:flex;align-items:center;gap:8px;font:600 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--dim);letter-spacing:.08em}
 /* Effects: data-motion=full|subtle|off on <html> */
 @keyframes flicker{0%,18%,22%,62%,64%,100%{opacity:1}20%,63%{opacity:.5}}
@@ -1039,6 +1040,444 @@ const G6 = (() => {
     if (storyFlag) setBit(STORY_MARKER);
     return n;
   }
+  /* ---------------- 100% completion ----------------
+     A JavaScript port of Save Garage 1.36.2's checklist, meditation (activities), hoops, activities2 and fencing
+     modules (NotHGM, GPL-3.0): the same rows, the same increments, the same float32 percentages and overall figure,
+     and the same tracker rule (an incomplete challenge tracker whose score is a stat that moved, and equals its old
+     value, follows it). Stat rows are (base, qualifier, owner); owner story000 unless named. */
+  const ST_OWNER = "story000", TP = "totalprogressmade", f32 = Math.fround;
+  const HH = (x) => (typeof x === "number" ? x >>> 0 : joaat(x) >>> 0);
+  const pct32 = (count, total) => (total ? f32(f32(Math.min(count, total) / total) * 100) : 0);
+  class StatEdit {
+    constructor(js) {
+      this.js = js;
+      const k = js.codeIndex(K.STATS_BLOCK);
+      if (k < 0) throw new Error("no stats in this save");
+      const st = js.block(K.STATS_BLOCK);
+      const cats = arr(st.$0x50983a95), fields = arr(st.$0x592f1d24), subs = arr(st.$0xe93457ea);
+      this.where = new Map(); this.groups = {}; this.moved = new Map(); this.n = 0;
+      for (const [ck, type] of Object.entries(STAT_TYPES)) {
+        const c = st[ck];
+        if (!c || !c.$0x450ce2f0) continue;
+        const A = arr(c.$0x92f37a48), B = arr(c.$0x4d20ff5b), C = arr(c.$0x46be9d78);
+        const path = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.STATS_BLOCK)}`, ck, "$0x450ce2f0"].concat(Array.isArray(c.$0x450ce2f0) ? [] : ["$data"]);
+        this.groups[ck] = { type, path, toks: null, dirty: false };
+        A.forEach((a, i) => this.where.set(`${cats[a] >>> 0}:${fields[B[i]] >>> 0}:${subs[C[i]] >>> 0}`, [ck, i]));
+      }
+    }
+    key(base, qual = 0, owner = ST_OWNER) { return `${HH(base)}:${qual ? HH(qual) : 0}:${HH(owner)}`; }
+    loc(base, qual, owner) { const w = this.where.get(this.key(base, qual, owner)); if (!w) return null; const g = this.groups[w[0]]; if (!g.toks) g.toks = this.js.tokens(g.path); return [g, w[1]]; }
+    has(base, qual = 0, owner = ST_OWNER) { return this.where.has(this.key(base, qual, owner)); }
+    get(base, qual = 0, owner = ST_OWNER, dflt) {
+      const l = this.loc(base, qual, owner);
+      if (!l) { if (dflt !== undefined) return dflt; throw new Error(`stat row ${typeof base === "string" ? base : hex8(base)} is missing (layout changed?)`); }
+      const t = String(l[0].toks[l[1]]).trim();
+      return t === "true" ? true : t === "false" ? false : Number(t);
+    }
+    put(base, qual, owner, val) {
+      const l = this.loc(base, qual, owner);
+      if (!l) throw new Error(`stat row ${typeof base === "string" ? base : hex8(base)} is missing (layout changed?)`);
+      const [g, i] = l, old = this.get(base, qual, owner);
+      const tok = g.type === "bool" ? (val ? "true" : "false") : g.type === "float" ? f32(val).toFixed(6) : String(Math.round(val));
+      if (String(g.toks[i]).trim() === tok) return false;
+      g.toks[i] = tok; g.dirty = true; this.n++;
+      const key = this.key(base, qual, owner), first = this.moved.has(key) ? this.moved.get(key)[0] : old;
+      this.moved.set(key, [first, this.get(base, qual, owner)]);
+      return true;
+    }
+    add(base, qual, owner, n) { if (n) this.put(base, qual, owner, this.get(base, qual, owner) + n); }
+    commit() { for (const g of Object.values(this.groups)) if (g.dirty) { this.js.setTokens(g.path, g.toks); g.dirty = false; } }
+  }
+  // The 35 lines of PROGRESS / 100% Completion in screen order: key, percent qualifier, label, total, weight, counter [base, qual, owner].
+  const CHECKLIST = [
+    ["story", "story", "Story completion", null, 50, null],
+    ["optionaltasks", "optionaltasks", "Optional tasks completed", 100, 6, ["sidetaskscompleted", 0, ST_OWNER]],
+    ["gangs", "allgangs", "Gang operations cleared", 39, 3, ["ganglocationscleared", "allgangs", ST_OWNER]],
+    ["bankjobs", "bankrobbery", "Bank jobs fully completed", 22, 2, [0x85209c63, "bankrobbery", ST_OWNER]],
+    ["paydayloans", "paydayloanrobbery", "Payday loan jobs fully completed", 7, 2, [0x85209c63, "paydayloanrobbery", ST_OWNER]],
+    ["smashngrabs", "smashngrabsrobbery", "Smash 'n' grabs fully completed", 34, 2, [0x85209c63, "smashngrabsrobbery", ST_OWNER]],
+    ["stickups", "holdupsrobbery", "Stick ups fully completed", 50, 2, [0x85209c63, "holdupsrobbery", ST_OWNER]],
+    ["narcotics", "solddrugs", "Narcotics fenced", 100000, 2, ["lifetimemoneyearned", "solddrugs", ST_OWNER], "$"],
+    ["jewelry", "soldjewelry", "Jewelry fenced", 100000, 2, ["lifetimemoneyearned", "soldjewelry", ST_OWNER], "$"],
+    ["markedbills", "soldcash", "Marked bills fenced", 250000, 2, ["lifetimemoneyearned", "soldcash", ST_OWNER], "$"],
+    ["vaults", "bankvaultrobbed", "Vaults hit", 8, 2, ["robbedvaultsunique", 0, ST_OWNER]],
+    ["vehiclesfenced", "soldvehicles", "Vehicles fenced", 200000, 2, ["lifetimemoneyearned", "soldvehicles", ST_OWNER], "$"],
+    ["kenton", "soldkentontreasures", "Kenton sets completed", 5, 1, null],
+    ["cardsets", "soldsportscards", "Collectible card sets found", 15, 1, null],
+    ["waink", "wainklocations", "WAiNK locations scanned", 100, 1, null],
+    ["underwater", 0x3c1ff692, "Underwater discoveries found", 33, 1, null],
+    ["magazines", "booksandmagazines", "Magazines, books & comics found", 30, 1, null],
+    ["meditation", "uniquemeditations", "Meditation spots completed", 15, 1, ["uniquemeditations", 0, ST_OWNER]],
+    ["flamingos1", 0x66d7b9dd, "Cocaine flamingos or unique playlists", null, 1, null],
+    ["flamingos2", 0x69ed6abb, "Cocaine flamingos or unique playlists", null, 1, null],
+    ["styles", "styles", "Discovered styles", 70, 1, null],
+    ["races", "uniqueraceswon", "Unique races won", 30, 1, ["uniqueraceswon", 0, ST_OWNER]],
+    ["racechallenges", "racechallenges", "Race challenge gold medals", 10, 1, ["numgoldmedals", "racechallenges", ST_OWNER]],
+    ["shootingranges", "shootingrangegoldmedals", "Shooting range gold medals", 42, 1, ["shootingrangegoldmedals", 0, ST_OWNER]],
+    ["videogames", "arcadegameany", "Video games played", 4, 1, [0x40af8eca, 0, "arcadegameany"]],
+    ["pool", "pool", "Pool opponents defeated", 5, 1, ["opponentsdefeated", "pool", ST_OWNER]],
+    ["minigolf", "golfcoursescompleted", "Mini golf locations played", 2, 1, ["golfcoursescompleted", 0, ST_OWNER]],
+    ["hoops", "basketballhoopalllocations", "Basketball hoops", 90, 1, ["hoopscored", "basketballhoopalllocations", ST_OWNER]],
+    ["drones", "droneracesroutescompleted", "Drone time trials completed", 42, 1, ["droneracesroutescompleted", 0, ST_OWNER]],
+    ["stunts", "totalstunts", "Stunts completed", 300, 1, ["uniquestuntscompleted", "totalstunts", ST_OWNER]],
+    ["challenges", "challengescompleted", "Challenges completed", 70, 1, ["challengescompleted", 0, ST_OWNER]],
+    ["bret", 0xa49f352b, "Bret's target decks", 15, 1, [0xa49f352b, "cs_bret_vogel", ST_OWNER]],
+    ["vehicles", "vehiclesdiscovered", "Base model vehicles", 200, 1, ["studied", 0x2b12592f, ST_OWNER]],
+    ["weapons", "weaponsdiscovered", "Standard issue weapons", 50, 1, ["studied", 0x8dc8c123, ST_OWNER]],
+    ["animals", "animalsdiscovered", "Animals", 100, 1, ["studied", "animals", ST_OWNER]],
+  ];
+  const OPTIONAL_FACTOR = f32(0.99);
+  function overallOf(se) {
+    let acc = 0;
+    for (const [, q, , , w] of CHECKLIST) acc = f32(acc + f32(f32(w / 100) * f32(se.get(TP, q, ST_OWNER, 0) || 0)));
+    return acc;
+  }
+  // Incomplete challenge trackers whose score points at a moved stat row and equals its old value get the new value.
+  function mirrorTrackers(js, moved) {
+    const k = js.codeIndex(0x3000010d), b = k < 0 ? null : js.block(0x3000010d);
+    if (!b || !Array.isArray(b.$0x0d01aa6b)) return 0;
+    const base = ["CodeSaveBlocks", k, K.WRAP, "$0x3000010d", "$0x0d01aa6b"], edits = [];
+    const walk = (p, path) => {
+      if (!p || typeof p !== "object") return;
+      if (Array.isArray(p.$0xa0f018c6)) p.$0xa0f018c6.forEach((x, i) => walk(x, path.concat("$0xa0f018c6", i)));
+      const src = p.$0x371c022c;
+      if (p.$0x7f35e4f5 !== undefined && src && src.$0xf489d8ba) {
+        const hx = (o) => (o && o.$data ? parseInt(o.$data, 16) >>> 0 : 0);
+        const key = `${hx(src.$0xf489d8ba)}:${hx(src.$0xf50c1b43)}:${hx(src.$0x24d122e8)}`, mv = moved.get(key);
+        if (mv && typeof mv[0] === "number" && Number.isInteger(mv[0])) edits.push({ path: path.concat("$0x7f35e4f5"), old: mv[0], nv: mv[1] });
+      }
+    };
+    b.$0x0d01aa6b.forEach((set, si) => (set.$0x272d68ad || []).forEach((r, ri) => { if (r.$0x5b6d61b8 !== true) walk(r.$0xb7440b46, base.concat(si, "$0x272d68ad", ri, "$0xb7440b46")); }));
+    let n = 0;
+    for (const e of edits) {
+      if (js.text(e.path).trim() !== String(e.old)) continue;
+      const [kk, s, z] = js.span(e.path); js.replaceSpan(kk, s, z, enc.encode(String(Math.round(e.nv)))); n++;
+    }
+    return n;
+  }
+  function finishEdit(js, se) {
+    if (se.has(TP, 0, ST_OWNER)) se.put(TP, 0, ST_OWNER, overallOf(se));
+    se.commit();
+    const t = mirrorTrackers(js, se.moved);
+    return { rows: se.n, trackers: t };
+  }
+
+  // Meditation spots (activities.py)
+  const MED_BASE = 0xa74bee3d, MED_SPOTS = [0x2eeb9ddd, 0x4e7cb866, 0x555feac5, 0x64a7f37a, 0x67c08f86, 0x7c6a1448, 0x8335543e, 0x8c9bb4ab, 0x9132e266,
+    0xa0cfdd13, 0xa3088621, 0xaaacf0cd, 0xb448a8a1, 0xba2d8fce, 0xc37fa272, 0xc7a54f5a, 0xe7db6b29, 0xea10142f];
+  const CHAR_OWNER = { lucia: "charlucia", jason: "charjason" };
+  function doMeditation(se, ch) {
+    const fresh = MED_SPOTS.filter((h) => !se.get(MED_BASE, h));
+    if (!fresh.length) return 0;
+    fresh.forEach((h) => se.put(MED_BASE, h, ST_OWNER, true));
+    const n = fresh.length, u = se.get("uniquemeditations") + n;
+    se.put("uniquemeditations", 0, ST_OWNER, u);
+    se.add("totalmeditations", 0, ST_OWNER, n);
+    se.add("totalmeditations", 0, CHAR_OWNER[ch], n);
+    se.put(TP, "uniquemeditations", ST_OWNER, pct32(u, 15));
+    return n;
+  }
+  // Basketball hoops (hoops.py). County of each hoop from public hoop maps, as Save Garage has it.
+  const HOOP_COUNTY = {};
+  [["basketballhoopsvicedalecounty", [0, 3, 8, 10, 14, 15, 16, 17, 18, 19, 20, 23, 25, 26, 27, 28, 29, 32, 34, 36, 42, 52, 54, 55, 57, 58, 59, 62, 63, 64, 67, 69, 71, 72, 73, 74, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 94, 98]],
+   ["basketballhoopsmarianacounty", [1, 5, 6, 9, 11, 13, 33, 35, 37, 40, 41, 43, 44, 47, 48, 60, 95, 96]],
+   ["basketballhoopskellycounty", [4, 7, 22, 31, 45, 50, 53, 68, 75, 77, 90, 91, 92, 93]],
+   ["basketballhoopsleonardcounty", [12, 21, 30, 38, 46, 49, 51, 56, 61, 66, 70, 76, 78, 99]],
+   ["basketballhoopslummoxcounty", [2, 24, 39, 65, 97]]].forEach(([q, ns]) => ns.forEach((n) => { HOOP_COUNTY[n] = q; }));
+  function doHoops(se, js) {
+    const ALL = "basketballhoopalllocations", nums = Array.from({ length: 100 }, (_, i) => i);
+    const fresh = {};
+    for (const kind of ["hoopfound", "hoopscored"]) {
+      fresh[kind] = nums.filter((n) => !se.get(kind, `basketballhoop${n}`, ST_OWNER, false));
+      fresh[kind].forEach((n) => se.put(kind, `basketballhoop${n}`, ST_OWNER, true));
+      if (!fresh[kind].length) continue;
+      se.add(kind, ALL, ST_OWNER, fresh[kind].length);
+      const by = {}; fresh[kind].forEach((n) => { by[HOOP_COUNTY[n]] = (by[HOOP_COUNTY[n]] || 0) + 1; });
+      for (const [q, add] of Object.entries(by)) se.add(kind, q, ST_OWNER, add);
+    }
+    if (fresh.hoopscored.length) se.put(TP, ALL, ST_OWNER, pct32(se.get("hoopscored", ALL), 90));
+    // UniqueCollectibles (section e4fcc5fa): a newly scored hoop's entry (0, 0) becomes (1, 5), as the game wrote it.
+    const k = js.codeIndex(0xe4fcc5fa), T = k < 0 ? null : (js.block(0xe4fcc5fa) || {}).$0xbc515b02;
+    if (T && fresh.hoopscored.length) {
+      const P = ["CodeSaveBlocks", k, K.WRAP, "$0xe4fcc5fa", "$0xbc515b02"];
+      const keys = js.tokens(P.concat("$0x2c99b768", "$data")).map((x) => Number(x) >>> 0), ts = js.tokens(P.concat("$0xa7cc5745", "$data")), fl = js.tokens(P.concat("$0xcab27d5f", "$data"));
+      let ch = false;
+      for (const n of fresh.hoopscored) { const i = keys.indexOf(joaat(`basketballhoop${n}`) >>> 0); if (i >= 0 && Number(ts[i]) === 0 && Number(fl[i]) === 0) { ts[i] = "1"; fl[i] = "5"; ch = true; } }
+      if (ch) { js.setTokens(P.concat("$0xa7cc5745", "$data"), ts); js.setTokens(P.concat("$0xcab27d5f", "$data"), fl); }
+    }
+    return fresh.hoopscored.length;
+  }
+  // Activities (activities2.py), 'full' level.
+  const ARCADE_GAMES = ["arcadegamesurvivor", "arcadegametenebrae", "arcadegamebangforyourbuck", "arcadegametimejackersrewind"];
+  const RACE_IDS = [0x063f3aef, 0x138ed13e, 0x1545ad16, 0x1759b54c, 0x1cd960c4, 0x2c40df1a, 0x2df90ee6, 0x35dfe3cc, 0x3998e6ec, 0x39ef7a77, 0x3a97b294, 0x3bc1fa0e,
+    0x3cb1207f, 0x40500734, 0x45ed32eb, 0x4849131c, 0x520f3da1, 0x62fc6d09, 0x7a88f79b, 0x8a528867, 0x933828f9, 0x959544ac, 0x968b33a9, 0xa9710164, 0xaad55c3d,
+    0xb9dffa52, 0xba1e9b50, 0xbc6ebba5, 0xbf54853b, 0xc84cb7ac, 0xc85c8052, 0xcd8a21a6, 0xd88ca927, 0xdc4de70d, 0xe2b74c00, 0xe9bf7da0, 0xecd5c9f9, 0xf2f6f630,
+    0xf600aec8, 0xfc237a04, 0xff7f818a];
+  const RACE_GROUPS = [["vcgroup", 9], ["thrillbillymudclubgroup", 8], ["gellhornracewaygroup", 11], ["hamletboonespeedwaygroup", 2], ["ambrosiagroup", 2], ["lcgroup", 8]];
+  const RACE_CHALLENGES = [0x5f1c728d, 0x751cc590, 0x83bc934e, 0x9caae678, 0xf1ce4060, "gellhornracewaydragstrip", "mountkalagadownhillmtb", "hamletbackyardbmx", 0x5d16f293, "mudclubairtime", "mudclubhillclimb", "mudclubswamprun", "mudclubdragstrip"];
+  const TIERS = ["beginner", "intermediate", "advanced", "master"];
+  const SR_RANGES = [["griffin", "3point", TIERS.slice(0, 3)], ["griffin", "hook", TIERS.slice(0, 3)], ["griffin", "loop", TIERS.slice(0, 3)], ["griffin", "compound", TIERS.slice(1)],
+    ["griffin", "maze", TIERS.slice(1)], ["griffin", "villa", TIERS.slice(1)], ["rodgers", "alien", TIERS], ["rodgers", "copsandrobbers", TIERS], ["rodgers", "hunting", TIERS],
+    ["rodgers", "market", TIERS], ["rodgers", "saloon", TIERS], ["rodgers", "undead", TIERS]];
+  const SR_COURSES = SR_RANGES.flatMap(([v, r, ts]) => ts.map((t) => [v, `${v}${r}range`, t]));
+  const POOL_VENUES = ["pooldelights", "poolkowaachobee", "poolrustyanchor", "poolskeetersbar", "poolthethirstywolf", "poolzoticos", 0x02ee1e5a];
+  const DRONE_VENUES = ["ambrosia", "balsero", "buckskinswamp", "capri", "daltonisland", "downtown", "draperisland", "hamlet", "millport", "moreausawmill", "portgellhorn", "vicebeach", "waningsands", "watsonbay"];
+  const ACT = { videogames: [[0x40af8eca, 0, "arcadegameany"], "arcadegameany", 4], races: [["uniqueraceswon", 0, ST_OWNER], "uniqueraceswon", 30],
+    racechallenges: [["numgoldmedals", "racechallenges", ST_OWNER], "racechallenges", 10], shootingranges: [["shootingrangegoldmedals", 0, ST_OWNER], "shootingrangegoldmedals", 42],
+    pool: [["opponentsdefeated", "pool", ST_OWNER], "pool", 5], minigolf: [["golfcoursescompleted", 0, ST_OWNER], "golfcoursescompleted", 2],
+    drones: [["droneracesroutescompleted", 0, ST_OWNER], "droneracesroutescompleted", 42], bret: [[0xa49f352b, "cs_bret_vogel", ST_OWNER], 0xa49f352b, 15] };
+  function actCounter(se, key, n) { const [[b, q, o], pq, total] = ACT[key]; se.add(b, q, o, n); se.put(TP, pq, ST_OWNER, pct32(se.get(b, q, o), total)); return n; }
+  function medalCounts(medals) {
+    const out = new Map(), bump = (k, v) => out.set(k, (out.get(k) || 0) + v);
+    for (const [venue, rng, tier] of SR_COURSES) {
+      const m = medals.get(`${rng}|${tier}`);
+      for (const [base, need] of [["shootingrangebronzemedals", 1], ["shootingrangesilvermedals", 2], ["shootingrangegoldmedals", 3]])
+        for (const k of [[base, 0, rng], [base, tier, venue], [base, 0, venue], [base, 0, ST_OWNER]]) bump(JSON.stringify(k), m >= need ? 1 : 0);
+      for (const k of [["shootingrangetotalmedals", 0, rng], ["shootingrangetotalmedals", tier, venue], ["shootingrangetotalmedals", 0, venue], ["shootingrangetotalmedals", 0, ST_OWNER]]) bump(JSON.stringify(k), Math.min(m, 3));
+    }
+    return out;
+  }
+  const ACT_DO = {
+    videogames(se) { let n = 0; for (const g of ARCADE_GAMES) if (!se.get("started", 0, g)) { se.put("started", 0, g, true); n++; } if (n) se.put("started", 0, "arcadegameany", true); return actCounter(se, "videogames", n); },
+    races(se) {
+      let n = 0;
+      for (const r of RACE_IDS) if (!se.get("raceswon", r)) { n++; se.put("raceswon", r, ST_OWNER, 1); se.add("racesplayed", r, ST_OWNER, 1); }
+      for (const [g, size] of RACE_GROUPS) {
+        const k = size - se.get("uniqueraceswon", g); if (k <= 0) continue;
+        se.put("uniqueraceswon", g, ST_OWNER, size);
+        if (se.get("uniqueracesplayed", g) < size) se.put("uniqueracesplayed", g, ST_OWNER, size);
+        for (const base of ["raceswon", "racesplayed", "racescompleted", "firstplacereached"]) se.add(base, g, ST_OWNER, k);
+      }
+      return actCounter(se, "races", n);
+    },
+    racechallenges(se) { let n = 0; for (const c of RACE_CHALLENGES) if (se.get("highestmedal", c) < 3) { n++; se.put("highestmedal", c, ST_OWNER, 3); } return actCounter(se, "racechallenges", n); },
+    shootingranges(se) {
+      const before = new Map(), after = new Map();
+      for (const [, rng, tier] of SR_COURSES) {
+        const m = se.get("highestmedal", tier, rng); before.set(`${rng}|${tier}`, m); after.set(`${rng}|${tier}`, Math.max(m, 3));
+        if (m < 3) se.put("highestmedal", tier, rng, 3);
+        if (!se.get("unlocked", tier, rng)) se.put("unlocked", tier, rng, true);
+        if (se.get("timescompleted", tier, rng) < 1) se.put("timescompleted", tier, rng, 1);
+      }
+      const r0 = medalCounts(before), r1 = medalCounts(after), goldKey = JSON.stringify(["shootingrangegoldmedals", 0, ST_OWNER]);
+      const goldNew = r1.get(goldKey) - r0.get(goldKey);
+      for (const [k, v] of r1) if (k !== goldKey) { const [b, q, o] = JSON.parse(k); se.add(b, q, o, v - r0.get(k)); }
+      const nCourses = {};
+      for (const [venue, rng] of SR_COURSES) { nCourses[rng] = (nCourses[rng] || 0) + 1; nCourses[venue] = (nCourses[venue] || 0) + 1; }
+      for (const [owner, n] of Object.entries(nCourses)) {
+        if (!se.get("unlocked", 0, owner)) se.put("unlocked", 0, owner, true);
+        for (const base of ["challengesunlocked", "uniquechallengescompleted"]) if (se.get(base, 0, owner) < n) se.put(base, 0, owner, n);
+      }
+      for (const venue of ["griffin", "rodgers"]) { const n = SR_RANGES.filter((r) => r[0] === venue).length; if (se.get("shootingrangecoursesunlocked", 0, venue) < n) se.put("shootingrangecoursesunlocked", 0, venue, n); }
+      for (const [base, n] of [["shootingrangelocationsunlocked", 2], ["shootingrangecoursesunlocked", SR_RANGES.length], ["shootingrangechallengesunlocked", nCourses.griffin + nCourses.rodgers]])
+        if (se.get(base) < n) se.put(base, 0, ST_OWNER, n);
+      return actCounter(se, "shootingranges", goldNew);
+    },
+    pool(se) { let n = 0; for (const v of POOL_VENUES) if (!se.get(0x68ea5b9f, v)) { n++; se.put(0x68ea5b9f, v, ST_OWNER, true); se.add("gameswon", v, ST_OWNER, 1); } se.add("gameswon", "pool", ST_OWNER, n); se.add("gamesstarted", "pool", ST_OWNER, n); return actCounter(se, "pool", n); },
+    minigolf(se) { let n = 0; for (const o of ["frontieradventuregolf", "kinggatoradventuregolf"]) if (!se.get("coursecompleted", 0, o)) { n++; se.put("coursecompleted", 0, o, true); se.add("gamescompleted", "holes18", o, 1); } se.add("gamescompleted", "holes18", ST_OWNER, n); se.add("gamesstarted", "holes18", ST_OWNER, n); return actCounter(se, "minigolf", n); },
+    drones(se) {
+      let routes = 0, found = 0;
+      for (const v of DRONE_VENUES) {
+        if (!se.get("found", 0, v)) { found++; se.put("found", 0, v, true); }
+        let k = 0;
+        for (const r of ["routea", "routeb", "routec"]) { if (!se.get("completionstate", r, v)) { k++; se.put("completionstate", r, v, 1); } if (se.get("attempts", r, v) < 1) se.put("attempts", r, v, 1); }
+        se.add("routescompleted", 0, v, k); routes += k;
+      }
+      se.add("droneracesfound", 0, ST_OWNER, found);
+      return actCounter(se, "drones", routes);
+    },
+    bret(se) { const cur = se.get(0xa49f352b, "cs_bret_vogel"), story = se.get(0xa49f352b), n = Math.max(0, 15 - cur); actCounter(se, "bret", n); if (story === cur) se.add(0xa49f352b, 0, ST_OWNER, n); return n; },
+  };
+  // Fencing (fencing.py): one sale per line worth exactly what is missing, recorded the way the game records a drop-off.
+  const FENCE_LINES = { narcotics: ["solddrugs", 100000], jewelry: ["soldjewelry", 100000], markedbills: ["soldcash", 250000], vehiclesfenced: ["soldvehicles", 200000] };
+  const FENCE_BUYERS = { narcotics: ["tyrone", "yasmani", "dunk", "brian", "donnie"], jewelry: ["yasmani", "dunk", "brian", "donnie"], markedbills: ["yasmani", "tyrone", "brian", "donnie"], vehiclesfenced: ["randy", "moses"] };
+  function doFence(se, key, ch) {
+    const [q, total] = FENCE_LINES[key], LME = "lifetimemoneyearned", cur = se.get(LME, q);
+    if (cur >= total) return 0;
+    const d = total - cur, owner = CHAR_OWNER[ch];
+    const fence = FENCE_BUYERS[key].filter((f) => se.has(LME, q, f)).sort((a, b) => se.get(LME, q, b, 0) - se.get(LME, q, a, 0))[0];
+    for (const own of [ST_OWNER, owner, fence]) { se.add(LME, q, own, d); se.add(LME, "soldfence", own, d); }
+    for (const own of [ST_OWNER, owner]) { se.add(LME, 0, own, d); se.add(LME, "buckme", own, d); }
+    if (key === "vehiclesfenced") { se.add("fenced", "vehicle", ST_OWNER, 1); se.add("fenced", "vehicle", fence, 1); }
+    se.put(TP, q, ST_OWNER, pct32(se.get(LME, q), total));
+    return d;
+  }
+  // Robberies (robberies.py): Discovery FlagState bits per location and the fully-hit counters.
+  const ROB_LOCS = [["f11a988d","fleeca",1],["7766a407","fleeca",0],["2b180578","fleeca",0],["6f955edd","fleeca",1],["0c2f516b","fleeca",1],["22c7ce5a","fleeca",0],["b23735cd","fleeca",1],["1566072a","fleeca",1],["7e8e1a62","lombank",1],["c55cca6c","lombank",1],["1dcac6d7","lombank",0],["4e0ef11d","lombank",1],["e9f95df9","lombank",1],["9daaa2f6","lombank",0],["a1eac464","shorefront",0],["07b6e194","shorefront",0],["03aa7058","shorefront",1],["e5ca5fc6","shorefront",0],["2b79e9b6","shorefront",0],["ed362a35","shorefront",0],["a973392d","otherbank",1],["9b0e2588","otherbank",1],["b0246bc1","payday",0],["d5b94534","payday",0],["edde6d45","payday",0],["bf67d280","payday",0],["0f8eecb0","payday",0],["f81da5ed","payday",0],["c3119f9e","payday",0],["becb39d8","jewelry",0],["58cf004b","jewelry",0],["0179139d","jewelry",0],["ffb6d4a4","jewelry",0],["89602855","jewelry",0],["47cc4c94","jewelry",0],["cbac4a98","jewelry",0],["b349f375","jewelry",0],["16ac21b3","jewelry",0],["32ebec61","jewelry",0],["66a032cd","jewelry",0],["caa6518e","jewelry",0],["bc9492c2","jewelry",0],["6a9ef610","jewelry",0],["f9dbbf07","jewelry",0],["428c8127","jewelry",0],["827f773c","jewelry",0],["df2db5c7","jewelry",0],["a392952e","jewelry",0],["f96c2437","jewelry",0],["623f0093","pawn",0],["b57115fe","pawn",0],["76ec4459","pawn",0],["37e744ca","pawn",0],["2d638f9a","pawn",0],["e5454bee","pawn",0],["d28cd5fa","pawn",0],["b2660dd9","pawn",0],["21d99007","pawn",0],["e88ce2b2","pawn",0],["77f44c32","pawn",0],["3f25767f","pawn",0],["20d8b5db","pawn",0],["ffe1c6ce","pawn",0],["4d08abbc","pawn",0],["59124834","convenience",0],["e60a0b3d","convenience",0],["0bab32ce","convenience",0],["45bb24f9","convenience",0],["31211e9a","convenience",0],["aee411c4","convenience",0],["02ac6134","convenience",0],["6b1d9c99","convenience",0],["ffb926cb","convenience",0],["cb1a5297","convenience",0],["b250c982","convenience",0],["2b95adf0","convenience",0],["faec63b5","convenience",0],["779f8d42","convenience",0],["b1b87b00","convenience",0],["f2f92fff","convenience",0],["d62ec2ce","convenience",0],["22a6e5a1","convenience",0],["d146b65b","convenience",0],["d8e7cb0b","convenience",0],["69fddb54","convenience",0],["90c3765c","convenience",0],["9adfda57","convenience",0],["975d27c5","convenience",0],["d55baccd","convenience",0],["4ce53748","convenience",0],["c79987f5","convenience",0],["63149819","convenience",0],["4647837b","convenience",0],["9b4c698d","convenience",0],["6f2e2636","convenience",0],["5ff9fcd3","convenience",0],["9d630954","convenience",0],["7f6f79ad","convenience",0],["440c291e","convenience",0],["4b7f9792","convenience",0],["a8f78a48","convenience",0],["59e19801","convenience",0],["c7abe44a","convenience",0],["deaf37ba","convenience",0],["79eca914","convenience",0],["d9e40fe7","convenience",0],["590f5f17","convenience",0],["aa369fcc","convenience",0],["b4138891","convenience",0],["2e364eaa","convenience",0],["863e76c7","convenience",0],["ef5c3bd1","convenience",0],["73d254b9","convenience",0],["aa24df40","convenience",0],["76e8aa7a","convenience",0],["65689e79","convenience",0],["59e0db98","convenience",0],["f3c726b7","convenience",0],["7563e914","convenience",0],["cf3fa435","convenience",0],["1bbcb6f3","convenience",0],["ba991f38","convenience",0],["1d4eb308","convenience",0],["b36c8845","convenience",0],["16942e4a","convenience",0],["d1c33c01","convenience",0],["242b298c","convenience",0],["83fed7a1","convenience",0],["8c147a96","convenience",0],["d6034104","convenience",0],["5dbc7382","convenience",0],["ec919f83","convenience",0],["dfb782a4","convenience",0],["16703b0b","convenience",0],["cbcf59dd","convenience",0],["ed282625","convenience",0],["e84c867e","liquor",0],["c36b9e22","liquor",0],["ada38d42","liquor",0],["66766cdb","liquor",0],["7927fc97","liquor",0],["7ce0aade","liquor",0],["03040242","liquor",0],["74b5f13b","liquor",0],["a6bc8c2f","liquor",0],["d51cefaa","liquor",0],["6f11c9d9","liquor",0],["75489175","liquor",0],["d8d1e843","liquor",0]];
+  const ROB_TYPES = { fleeca: ["fleecabanklocations", "bankrobbery"], lombank: ["lombankbankrobberylocations", "bankrobbery"], shorefront: ["shorefrontbankrobberylocations", "bankrobbery"],
+    otherbank: ["otherbankrobberylocations", "bankrobbery"], payday: ["paydayloanrobberylocations", "paydayloanrobbery"], jewelry: ["jewelrystorerobberylocations", "smashngrabsrobbery"],
+    pawn: ["pawnstorerobberylocations", "smashngrabsrobbery"], convenience: ["conveniencestorerobberylocations", "holdupsrobbery"], liquor: ["liquorstorerobberylocations", "holdupsrobbery"] };
+  const ROB_LINES = { bankjobs: [22, "bankrobbery", "bankrobbery", ["fleeca", "lombank", "shorefront", "otherbank"]], paydayloans: [7, "paydayloanrobbery", "paydayloanrobbery", ["payday"]],
+    smashngrabs: [34, "smashngrabsrobbery", "smashngrabsrobbery", ["jewelry", "pawn"]], stickups: [50, "holdupsrobbery", "holdupsrobbery", ["convenience"]], vaults: [8, null, "bankvaultrobbed", []] };
+  const FULLYHIT = 0x85209c63, R_HIT = 0x80000, R_FULL = 0x80, R_VAULT = 0x800;
+  function doRobberies(se, js, lines) {
+    const k = js.codeIndex(0x940e954d), D = k < 0 ? null : js.block(0x940e954d);
+    if (!D || !Array.isArray(D.$0xe7c7e525)) throw new Error("no robbery records (Discovery FlagState) in this save");
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0x940e954d", "$0xe7c7e525"], idx = new Map();
+    D.$0xe7c7e525.forEach((e, i) => idx.set(parseInt(e.$0xacec22be.$data, 16) >>> 0, [i, Number(e.$0x56df0684)]));
+    const types = new Set(); lines.forEach((l) => ROB_LINES[l][3].forEach((t) => types.add(t)));
+    const want = new Map();
+    for (const [h, typ, large] of ROB_LOCS) {
+      const id = parseInt(h, 16) >>> 0;
+      if (types.has(typ)) want.set(id, (want.get(id) || 0) | R_HIT | R_FULL);
+      if (lines.includes("vaults") && large && ROB_TYPES[typ][1] === "bankrobbery") want.set(id, (want.get(id) || 0) | R_HIT | R_VAULT);
+    }
+    let newHit = 0; const newFull = {}, newVault = {}, appends = [], sets = [];
+    for (const [h, typ] of ROB_LOCS) {
+      const id = parseInt(h, 16) >>> 0; if (!want.has(id)) continue;
+      const old = idx.get(id), cur = old ? old[1] : 0, nv = (cur | want.get(id)) >>> 0;
+      if (old && nv === cur) continue;
+      if (!(cur & R_HIT)) newHit++;
+      if (nv & R_FULL && !(cur & R_FULL)) newFull[typ] = (newFull[typ] || 0) + 1;
+      if (nv & R_VAULT && !(cur & R_VAULT)) newVault[typ] = (newVault[typ] || 0) + 1;
+      if (old) sets.push([old[0], nv]); else appends.push(`{"$0xacec22be":{"$data":"0x${h}"},"$0x56df0684":${nv}}`);
+    }
+    for (const [i, nv] of sets) { const [kk, s, z] = js.span(P.concat(i, "$0x56df0684")); js.replaceSpan(kk, s, z, enc.encode(String(nv))); }
+    for (const a of appends) appendToList(js, P, a);
+    if (newHit) se.add(FULLYHIT, 0, ST_OWNER, newHit);
+    const lineN = {};
+    for (const [typ, n] of Object.entries(newFull)) { const [q, lq] = ROB_TYPES[typ]; se.add(FULLYHIT, q, ST_OWNER, n); lineN[lq] = (lineN[lq] || 0) + n; }
+    for (const [lq, n] of Object.entries(lineN)) se.add(FULLYHIT, lq, ST_OWNER, n);
+    const vt = Object.values(newVault).reduce((a, b) => a + b, 0);
+    for (const [typ, n] of Object.entries(newVault)) { se.add("robbedvaultsunique", ROB_TYPES[typ][0], ST_OWNER, n); se.add("robbedvaults", ROB_TYPES[typ][0], ST_OWNER, n); }
+    if (vt) { se.add("robbedvaultsunique", 0, ST_OWNER, vt); se.add("robbedvaults", 0, ST_OWNER, vt); }
+    for (const [total, lq, pq] of Object.values(ROB_LINES)) se.put(TP, pq, ST_OWNER, pct32(lq ? se.get(FULLYHIT, lq) : se.get("robbedvaultsunique"), total));
+    return sets.length + appends.length;
+  }
+  // Menu challenges (challenges.py): the 8 categories x 10; isComplete true, empty parameter, counters per set and total.
+  const CH_CATS = [0xf5d004cf, 0x073d2400, 0x8d42de3f, 0xb246908b, 0x10ee1f26, 0xc7cd04f0, 0xafab26e8, 0xfa3d2fd7];
+  function doChallenges(se, js) {
+    const k = js.codeIndex(0x3000010d), b = k < 0 ? null : js.block(0x3000010d);
+    if (!b || !Array.isArray(b.$0x0d01aa6b)) throw new Error("no challenges in this save");
+    const base = ["CodeSaveBlocks", k, K.WRAP, "$0x3000010d", "$0x0d01aa6b"], todo = [];
+    b.$0x0d01aa6b.forEach((set, si) => { const sid = parseInt(set.$0xe3232852.$data, 16) >>> 0; if (!CH_CATS.includes(sid)) return;
+      (set.$0x272d68ad || []).forEach((r, ri) => { if (r.$0x5b6d61b8 !== true) todo.push([si, ri, sid]); }); });
+    if (!todo.length) return 0;
+    for (const [si, ri] of todo.slice().reverse()) {
+      const p = base.concat(si, "$0x272d68ad", ri);
+      let [kk, s, z] = js.span(p.concat("$0xb7440b46")); js.replaceSpan(kk, s, z, enc.encode('{"$type":"0x209f39e2"}'));
+      [kk, s, z] = js.span(p.concat("$0x5b6d61b8")); js.replaceSpan(kk, s, z, enc.encode("true"));
+    }
+    const per = {}; todo.forEach(([, , sid]) => { per[sid] = (per[sid] || 0) + 1; });
+    for (const [sid, n] of Object.entries(per)) se.add("challengescompleted", Number(sid), ST_OWNER, n);
+    se.add("challengescompleted", 0, ST_OWNER, todo.length);
+    se.put(TP, "challengescompleted", ST_OWNER, pct32(se.get("challengescompleted"), 70));
+    return todo.length;
+  }
+  // Compendium (compendium.py, vehicles_compendium.py): section dbf71c51 DiscoverableMemoryData, type 1 animals, 3 vehicles, 5 weapons.
+  const COMP_ANIMALS = ["0032ec29","005c83f5","00b907d4","00d46bcb","0266fdf6","04f5c87c","0724cbb5","07cc8fb1","07cea999","0ab89353","0b50cead","0b5affda","10ec6eed","151d06a0","1532cfac","1543a59f","15e797b3","165901f7","19156725","1bb6d54c","1c9b6a91","1d0911a5","1dfc64a1","1f5018c9","21d94d34","23703141","246aeef1","250b3f7a","251bb470","26e9ec5b","27d25e3a","29b9dfd5","2ad85b94","2b8cb794","2cc8014b","2d7f701d","2deb48ec","2e21307c","2e92cfed","31043138","3161f5be","333ad4e7","33bcc265","34ac23da","355331fa","35837f52","3583dd57","3627b478","367d1200","37b83a0a","3a230028","3a399858","3aa89429","3c0a41cc","3c1dae67","3f3adef9","404c5502","413e3af9","420acb0e","444188b1","44f307a3","45635700","462e72d1","46c560e0","46f4d7cf","4a86d088","4ac7e236","4ad63e19","4b6e5b0d","4e4be138","4ec70a32","4f2851c2","4f586774","50e64db9","51a7ec17","540498dd","5587611d","5596ec3d","56aaa2a6","574144c5","5822a301","5974ddb3","5a1374b0","5b723672","5bacfb3d","5bf9f6cf","5ea27276","5f35f70b","615b0213","61747f94","62ac7c3d","62c90b38","6540c48f","65d7cc8d","66deba3e","6949e56c","6b0d5e1b","6c94f124","6d1ffbe3","6d96dc11","6db22e99","6e8f7845","70032674","70a85a94","70d0e1ad","71165689","71d3bbd3","73fc7c74","777b2590","78c24538","7a8b913f","7c7681e7","7e11fcbc","7eaa62c0","81b93766","82536152","835084a5","83d91ead","83fdec2b","8431ef2c","8491d7e5","857c0438","85e2c0e2","86e79b81","87c6b9bb","88af0c2e","8951565d","8a1f42bf","8b81e831","8d4ec948","8daa9fe7","8e62cb7b","8ed6592c","8f654394","90823389","9107c3c0","940b96f3","951a7ccf","9ad2d0c6","9b2f2869","9c02e9f5","9c1fd4cc","9c7fc79a","9cdf771f","9cffb50a","9d60cdcb","9f93fe80","9fa41c79","a05d2912","a21653a7","a241d267","a25587d6","a32f6045","a4f1cff2","a6ed44da","a7efba2b","a986d6ec","a99ef737","aabfb011","ac3d0087","b07a757b","b0cd019e","b3667cdd","b38b403f","b3d54f69","b53ba1cf","b739ba37","b78afa00","b79b226b","b862bacb","ba294a22","baed459c","bcb3feb3","bd605cc5","bdca9b8c","c038cabb","c0705a06","c1717516","c3eab4fd","c412574d","c491966e","c4e9b61a","c58fba09","c6195bdf","c67a7afc","c76702d8","c8120fbc","c8b62bda","c9216f81","ca90372f","cabe972f","caca9025","cb49e3be","cb57b1a2","cb9e409a","cc618a71","cd829785","cda001f1","cde64dea","cee70e5d","cf5fb808","d00869fd","d0b25953","d168511d","d191726a","d2281996","d2bb603f","d44d8182","d54dbad6","d64bc5c6","d70829b9","daa2f025","dbc7d34d","de6b234d","df411a45","df47f33b","e054f679","e084c821","e409b818","e41ea0bc","e4dc33ca","e5764c5d","e799f1ce","e7b0e759","e8227060","e8b31a63","e992ee83","e9d5a97a","eb64c942","eca84d50","ee9f2447","eeb34a87","ef2c47e1","f0c86a2b","f2913183","f314ad72","f3a27289","f50c5205","f714ec29","f744c689","f9630b59","fbafeb0d","fd3719c8","fdc10b19","fed1b338"];
+  const COMP_WEAPONS = [["2c65966e",1],["c487db86",1],["2d4b3165",1],["8af6ecb7",1],["9c1bf672",1],["65761b58",1],["64572c77",1],["599a84fe",1],["818f19bc",1],["d6587a06",1],["a0bb0fa6",1],["d7979f08",1],["71500633",1],["9b775a81",1],["f2abae5d",1],["0cb1ac53",1],["5dd5e66d",2],["01b42dd9",2],["d20c3144",2],["298d4e30",2],["b371b958",2],["d1882243",2],["f2fb85f4",2],["9a605b86",2],["7115d13a",2],["1fef3cbd",2],["5ddf8e20",0],["29e48687",2],["a856495a",0],["dfd9e0ba",2],["6b992eee",2],["ec26da4a",0],["bb98e9a9",0],["8d6185fc",0],["e9578d10",2],["25dcbacc",2],["a0f6d6a7",2],["29eb8ae0",2],["362c337e",2],["5875b5dc",2],["63701876",2],["9fcad864",2],["b0942fb7",2],["40c2bfb8",2],["a96d4140",2],["796a1f2a",2],["63900e61",2],["a4c51aae",2],["6ee185ac",2],["dd26fa33",2],["f238661c",2],["73c0e6bd",2],["3a7f4de1",2],["f6a49c8c",2],["2e40179c",2],["218cbd7d",2],["78f78bad",2],["42a2194a",2],["9b877501",2],["edda1bf8",2],["5ea6e528",2],["817f229b",2],["241c85a2",2],["3b209582",2],["13a8dc79",2],["3db03763",2],["2f824957",2],["e685e32f",2],["77080f3e",2],["cf339c0d",2],["acbf3e81",2],["5694b416",2],["25eae03c",2],["82ace2d4",2],["c24e18bf",2],["4969611c",0],["f59f9d17",0]]; // [hash, 0 counts nowhere | 1 weapons | 2 weapons + standard issue]; only kinds seen in real saves
+  const COMP_PAGES = [["Coupes","ee17db65",["akane","arcturus","blista2","cypher","drafter","elegy","fr36","futo","hustler","lasso","paragon","penumbra","penumbraff","ruiner","schutzen","vectre","windsor2","zion2"]],["SUVs","97f2e8d3",["aleutian","allander","astron","baller2","baller8","cavalcade3","crawler","dorado","dubsta","granger","granger3600lx","gresleyxt","hellion","jubilee","kamacho","landstalker2","mesa","montagne","montagnexl","reblagts","riataclassic","toros","xls"]],["Pickups","c82e2dbe",["bison","bison1800","bison3800","bison900","bobcatxl","caracara4x4","contender","montagnepu","rancher","rebel","reclaimer","reclaimerclassic","riata","sandking_4dr","sandkingxt","walton","yosemite1500"]],["Sports","9ef3195e",["banshee","carbonizzare","comet7","cometretro","coquette","coquette4","growler","mambagt","neon","schafter3","sentinelclassic2","sultan","wymankitcar"]],["Supercars","37a38f02",["cheetah2","emerus","furia","infernus2","italirsx","tempesta","thrax","vitello","zorrusso"]],["Vans","5f3ef66d",["boxville","burrito","journey","minivan","moocher","rumpo","shifter","shuttle","speedo","spritz","trotter","vivanite","youga2","yougaxl"]],["Utility","7fe14bbb",["airtug","caddy","caddy2","forklift","golfcarthotrod","ripley","taco","telehandler","towtruck"]],["Muscle Cars","797cf81e",["buccaneer","chino","coquette2","declasse500","devanity","deviant","dominator","dominator7","dominator9","dominatorclassic","ganado","gauntlet4","gauntlet5","hermes","manana","phoenix","picador","slamvan","stallion","stanier55","transgressor","tulip","tulip2","vamos","vigero3","yosemite"]],["Sedans","b34a29b2",["animus","asterope2","bogan","buffalo","buffalo6","chavosxs","emperor","feroci","greta","grouse","impaler5","impaler6","intruder","jugular","lowline","meritlx","parkland","pmp700","primo","raiden","schafters","stanier","stanierg2","sugoi","sungrazer","tailgater2","vstr","willard","woodland"]],["Bikes","8e0937f5",["alvinov1","aphid","avarus","blazer4","bmx","carbonrs","cliffhanger","cruiser","crusher","double","eboost","enduro","erode","esskey","fcr","lectro","lombike","manchez","mobilityscooter","nightblade2","nimbe","ragno","sanchez","scorcher","sfb1000","sovereign107","tribike","verus","zombieb"]],["Watercraft","1022c6ab",["airgator","azure","blade500","bombora","calder","clarion","cretacean","dibnah","dinghy","flatdeck","fortune","hemming","kayak","lurepredator","marquis","nepa","pontoon","rhode","seaenchantress","seashark","sedna","shasa","skivvy","speeder700gt","squalo","tao","torlan","yakuruna"]],["Aircraft","436bbda1",["216cstreamer","crake","dodo","duster","duster2","jet","jet2","mallard","mammatus","maverick","nimbus","seasparrow","shamal","supervolito","swift","volatus"]]];
+  const COMP_GAMENAME = {"airgator":"airboat","bombora":"s23","willard":"transient","digger":"excavator","mobilityscooter":"mobility","lurepredator":"l35p","seashark":"hydroblast","seaenchantress":"seaenchantr","dominatorbuggy":"dominatorbu","supervolito":"svolito"}, COMP_HELD = ["216cstreamer","calder","swift","deviant","riataclassic","transgressor","wymankitcar","stanier55"];
+  function compAppend(js, type, hashes, flag) {
+    const k = js.codeIndex(0xdbf71c51), b = k < 0 ? null : js.block(0xdbf71c51);
+    if (!b || !Array.isArray(b.$0x1b02caf4)) throw new Error("no compendium in this save");
+    const i = b.$0x1b02caf4.findIndex((e) => e.$0x53786a88 === type);
+    if (i < 0) throw new Error("compendium type missing");
+    const P = ["CodeSaveBlocks", k, K.WRAP, "$0xdbf71c51", "$0x1b02caf4", i];
+    for (const [key, vals] of [["$0x872289a1", hashes.map((h) => String(h >>> 0))], ["$0x4b621302", hashes.map(() => String(flag))]]) {
+      const e = b.$0x1b02caf4[i][key];
+      if (e && Array.isArray(e.$data)) { const t = js.tokens(P.concat(key, "$data")); js.setTokens(P.concat(key, "$data"), t.concat(vals)); }
+      else { const [kk, s, z] = js.span(P.concat(key)); js.replaceSpan(kk, s, z, enc.encode(`{"$content":"int_array","$data":[${vals.join(",")}]}`)); }
+    }
+  }
+  function compListed(js, type) {
+    const b = js.block(0xdbf71c51), e = b && (b.$0x1b02caf4 || []).find((x) => x.$0x53786a88 === type);
+    return new Set(arr(e && e.$0x872289a1).map((x) => Number(x) >>> 0));
+  }
+  function doAnimals(se, js) {
+    const have = compListed(js, 1), add = COMP_ANIMALS.map((h) => parseInt(h, 16) >>> 0).filter((h) => !have.has(h));
+    if (!add.length) return 0;
+    compAppend(js, 1, add, 1);
+    se.add("studied", "animals", ST_OWNER, add.length); se.add("studied", 0x4fa68fa3, ST_OWNER, add.length);
+    se.put(TP, "animalsdiscovered", ST_OWNER, pct32(se.get("studied", "animals"), 100));
+    return add.length;
+  }
+  function doWeapons(se, js) {
+    const have = compListed(js, 5), add = COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c]).filter(([h]) => !have.has(h));
+    if (!add.length) return 0;
+    compAppend(js, 5, add.map((x) => x[0]), 1);
+    se.add("studied", "weapons", ST_OWNER, add.filter((x) => x[1] >= 1).length);
+    se.add("studied", 0x8dc8c123, ST_OWNER, add.filter((x) => x[1] === 2).length);
+    se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50));
+    return add.length;
+  }
+  function doVehicleComp(se, js) {
+    const have = compListed(js, 3), base = se.get("studied", 0x2b12592f), need = Math.max(0, 200 - base);
+    const keyOf = (m) => joaat(COMP_GAMENAME[m] || m) >>> 0;
+    const pool = []; for (const [, q, models] of COMP_PAGES) for (const m of models) if (!COMP_HELD.includes(m) && !have.has(keyOf(m))) pool.push([m, q]);
+    const add = pool.slice(0, need);
+    if (!add.length) return 0;
+    compAppend(js, 3, add.map(([m]) => keyOf(m)), 1);
+    se.add("studied", "vehicles", ST_OWNER, add.length); se.add("studied", 0x2b12592f, ST_OWNER, add.length);
+    const per = {}; add.forEach(([, q]) => { per[q] = (per[q] || 0) + 1; });
+    for (const [q, n] of Object.entries(per)) se.add("studied", parseInt(q, 16) >>> 0, ST_OWNER, n);
+    se.put(TP, "vehiclesdiscovered", ST_OWNER, pct32(base + add.length, 200));
+    return add.length;
+  }
+  // Stunts (savedit.stunt_edits): every stunt of each type in this save found and completed, with the unique counters.
+  const STUNT_GROUPS = [[["011ee08f","01a33da4","08c932bb","0c502675","0c900c07","0e21e0eb","105e920c","125302be","13c25f39","16e21f8c","17ceb165","18823e2f","1b88834a","1fcc27aa","24f5ae57","25e2d344","2fbc25bc","2ff538ab","30f0e1b9","32417154","3504d25d","373d542f","377e2232","3c75f6cc","3f2ba53a","3f8f1b57","4166c660","41ed8b56","44dd4183","46f27850","48c74474","4a80ce4d","4b79e561","4d933cb0","52eb6f34","539f8131","54aa62be","559c7f38","55d2c2b4","58a4c853","593d7116","59595ae4","5a422dd7","5b7a79e4","5e763118","5e98869c","601d27c0","62850abd","6290d1bc","657ebfd1","691b8672","6d387e11","7118f4a5","7467d053","752a6268","75b418f5","788cb89d","78dd4c11","79bbbacb","7c7d34c6","7d8b886b","7e56e367","7f0ba314","85d18b51","88330501","8e053b2a","8ed57340","9040ae2e","9091783d","92ec799f","944b917c","958ea035","96ceebce","976ea50d","9c63a76d","9d4d1a7f","a17a84c9","a1d16713","a5aef8d8","a91d7c20","ab20f637","adfa3106","aec7c278","b0196546","b0b9812d","b31668b1","b3b0bab3","b5435cae","b60120ef","b626d016","b7a66c81","b85fd62e","ba78a15f","bd923a5b","be559d13","be61ac82","bf96c584","c4faeec7","c66fc8a4","c670813c","c6db2963","cb262fb4","ccac12a8","cf5fc9c5","d093870d","d14b81ab","d192446b","d1f3fab5","d1f68892","d4124e89","d4f5105d","d5cf9d99","d6b6df87","d935cb32","d9864cce","dc573b3e","dcc2b4ef","df13d6ac","e16e9528","e2244e3d","e24ba0d2","e98e410c","ebc5ec72","ee50908e","ef6c7c1e","f97f47ca","f9f87031","fa0ede68","fa94d6c5"], [["stuntjumps", 130]]], [["00d37f7e","2e659782","33660bdf","4b1f92f9","5fbc2528","6529959d","678823fa","74ca74bc","787ad1e0","80bedf2f","82a9d80c","83b4e4c6","9dd99902","9edfcc01","9fcfcdb7","a5b8dcbf","c3e3f933","c68b69bd","cd240fa5","d2cade3c","ed5a8256","f07b85e8","f5f2dfe7","f8008cf3","fec8e89f"], [["basejumps", 25]]], [["00f581fb","020b4d28","0213b8a7","025a1674","0344bfeb","0357a8e5","05dd9cac","0809c20f","08d436c0","09231bd7","0a47b971","0ac4d013","0af2fa79","0c13a8ff","0d96faf7","0eba434b","0f70a7e9","1129f71f","123bae9f","1723b89c","183096fe","18b1a6f8","1974a595","19f5f481","1c725b4b","1cb803c7","1ce0eb61","202d6e43","22eefdd9","23d52189","24382ad2","25019e77","2665216d","26c6218d","27b52345","28fd9ebd","2a284189","2aaa084e","2ab0c6a8","2bd33b2f","2cbc5b37","2d47c46f","2d4db59c","2dcdaca9","2df1c30e","2edbc51f","317ef7ce","320734e0","332ff582","337847bd","341a3c1a","35b31df8","3849dd79","38568a26","39221922","39b184a6","3cfdce23","3dc7522b","3f95d755","3ff345a5","40825258","41e1993b","41e70b9b","44757dac","471d5527","47206146","47d83d92","48821fc4","4ae5035f","4b9c7fd5","4f1173e1","50100729","5116b407","5116b582","51657300","51f1da72","523d21a6","53647e29","551d3097","5694f1b2","5816ea87","58cf2623","59950d80","59bca626","59d4ddb1","5c31e538","5c64ab57","5e401a88","5f9821b1","630c692b","6394c1a8","63b6cbda","643c81e5","686d7d0f","69cfd0d0","69d07a10","6bab5a75","6bcd32e7","6bfb171d","6d56f11b","6e327d08","7320d769","73f064af","742b8e43","744d5d3e","7495d600","74de4e70","76148139","767b1717","76905c13","77a71568","77b08bf5","78204b07","7ac3dff0","7aef4d19","7b0242d6","7b8de296","7bdc57ca","7be59364","7c030329","7d9cbdb3","7decaf49","7e808a37","7fe2862f","815ce5c6","81e91db5","82ba768a","82e4f979","838385b4","83f4ec0b","84d429ac","866a9e0c","868114d4","89b295d6","8a9336ac","8d977ebb","8e0d0bd2","8e6916f5","912b3d8f","93b474d6","93d47bc9","95953e01","95ae3114","973cc978","98100555","984d3e15","9a614ff8","9e2d607e","9e5cf14b","a2ee4924","a3a46531","a4c5cb84","a63c9cbe","a90176a3","a9d97c52","abaeb24c","abbc1708","ac9d92d1","aefb8ba2","af1c78ce","af5144f5","b027188a","b02e1560","b099e9cb","b0bf6723","b18664dc","b214522d","b2d352b0","b4266550","b4636c65","b65abcdc","b7bc87ce","b7c3d411","b7c47a8a","b8cca887","badb3347","bb95d6db","bc221e68","bce8b8d8","bd702c0a","be5c031b","bec111cb","bff78e0c","c02d017c","c257f96f","c275cc10","c5d926c6","c7d2f575","c8dc08fd","c96a728e","ca79e01f","caf0b658","cb0cdade","ccb3c3d9","cd300831","cd74a2d4","cf0e1445","cf858236","d1047324","d22a3a86","d37218a0","d482fd85","d56dbb7d","d62e9f2a","d70a17ed","d75e295d","d8e4c177","d92038c4","d93a081b","dcbcc23e","dd33fa48","dd7a21bf","dd92b1c5","de759e4a","de99b389","dfed72ca","e3842ff1","e3c3b1db","e41c3216","e7b926b1","eb2efa41","eb670059","ef0aedec","ef89c2af","f04e0f5c","f1e8faa4","f2756387","f3f80730","f426f69e","f4402009","f5bb8e22","f6d0e96e","f6dd8917","f6e4d4be","f7bc6981","fa30b568","fa3ff29b","fc00abce","fccf9242","fe2bd295","feef3372","ffa456e0"], [["underthebridge", 202], ["knifeflights", 40]]]];
+  function doStunts(se) {
+    const uniq = {};
+    for (const [hashes, counters] of STUNT_GROUPS) {
+      const rows = hashes.map((h) => parseInt(h, 16) >>> 0).filter((h) => se.has("completionstate", h));
+      for (const h of rows) {
+        if (se.has("found", h)) se.put("found", h, ST_OWNER, true);
+        if (!se.get("completionstate", h)) se.put("completionstate", h, ST_OWNER, 1);
+        if (se.has("numtimescompleted", h) && !se.get("numtimescompleted", h)) se.put("numtimescompleted", h, ST_OWNER, 1);
+      }
+      const totals = counters.map((c) => c[1]), whole = totals.reduce((a, b) => a + b, 0), n = rows.length;
+      let parts = counters.length === 1 ? [n] : n === whole ? totals : totals.map((t) => Math.floor((n * t) / whole));
+      parts[0] += n - parts.reduce((a, b) => a + b, 0);
+      counters.forEach(([q], i) => { uniq[q] = parts[i]; });
+    }
+    for (const [q, v] of Object.entries(uniq)) {
+      if (se.has("uniquestuntscompleted", q)) se.put("uniquestuntscompleted", q, ST_OWNER, v);
+      if (se.has("numfound", q)) se.put("numfound", q, ST_OWNER, v);
+      if (se.has("stuntscompleted", q)) se.put("stuntscompleted", q, ST_OWNER, Math.max(se.get("stuntscompleted", q), v));
+    }
+    const total = Object.values(uniq).reduce((a, b) => a + b, 0);
+    se.put("uniquestuntscompleted", "totalstunts", ST_OWNER, total);
+    if (se.has("stuntscompleted", "totalstunts")) se.put("stuntscompleted", "totalstunts", ST_OWNER, Math.max(se.get("stuntscompleted", "totalstunts"), total));
+    se.put(TP, "totalstunts", ST_OWNER, Math.round(Math.min(100, (total * 100) / 300) * 1e6) / 1e6);
+    return total;
+  }
+  const DOABLE = { stunts: "full", animals: "full", weapons: "full", vehicles: "full", bankjobs: "full", paydayloans: "full", smashngrabs: "full", stickups: "full", vaults: "full", challenges: "full", meditation: "full", hoops: "full", videogames: "full", races: "full", racechallenges: "full", shootingranges: "full", pool: "full",
+    minigolf: "full", drones: "full", bret: "counter", narcotics: "full", jewelry: "full", markedbills: "full", vehiclesfenced: "full" };
+  function completion(js) {
+    const se = new StatEdit(js);
+    const lines = CHECKLIST.map(([key, q, label, of, weight, counter, unit]) => {
+      const pct = se.get(TP, q, ST_OWNER, null);
+      let value = null;
+      if (counter) value = se.get(counter[0], counter[1], counter[2], null);
+      if (typeof value === "boolean") value = null;
+      if (value === null && pct !== null && of) value = Math.round((pct * of) / 100);
+      return { key, label, of, weight, unit: unit || "", percent: pct, value, shown: of && value !== null ? Math.min(value, of) : value,
+        done: pct !== null && pct >= 100, can: !!DOABLE[key] && pct !== null && pct < 100 };
+    });
+    return { lines, overall: se.get(TP, 0, ST_OWNER, null), computed: overallOf(se) };
+  }
+  function complete(js, keys, opts = {}) {
+    const ch = opts.character === "jason" ? "jason" : "lucia", se = new StatEdit(js), done = [], robs = [];
+    for (const key of keys) {
+      if (!DOABLE[key]) throw new Error(`${key} can't be completed yet`);
+      let n;
+      if (ROB_LINES[key]) { robs.push(key); continue; }
+      if (key === "stunts") n = doStunts(se);
+      else if (key === "animals") n = doAnimals(se, js);
+      else if (key === "weapons") n = doWeapons(se, js);
+      else if (key === "vehicles") n = doVehicleComp(se, js);
+      else if (key === "challenges") n = doChallenges(se, js);
+      else if (key === "meditation") n = doMeditation(se, ch);
+      else if (key === "hoops") n = doHoops(se, js);
+      else if (FENCE_LINES[key]) n = doFence(se, key, ch);
+      else n = ACT_DO[key](se);
+      done.push([key, n]);
+    }
+    if (robs.length) done.push(["robberies", doRobberies(se, js, robs)]);
+    const r = finishEdit(js, se);
+    return { done, ...r };
+  }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
   function wearing(js) {
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
@@ -1129,7 +1568,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -1165,7 +1604,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -1381,6 +1820,20 @@ function pCheats(js) {
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
+const SOON = new Set(["gangs", "cardsets", "magazines", "styles"]);
+const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
+function pComplete(js) {
+  const c = G6.completion(js), can = c.lines.filter((l) => l.can);
+  const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
+  const row = (l) => `<tr><td>${esc(l.label)}</td><td class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</td>
+    <td style="min-width:120px"><div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div></td>
+    <td>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</td></tr>`;
+  return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
+<p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage 1.36.2). Rewards, trophies and prize money aren't given. Story, optional tasks and a few collectibles can't be set from the save: play those in game. Experimental: keep your original zip.</p>
+<div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
+<label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></label></div></section>
+${SECTIONS.map(([name, a, b]) => `<section class="card" style="margin-top:18px"><h3>${name}</h3><div class="scroll"><table><thead><tr><th>Line</th><th class="num">Progress</th><th></th><th></th></tr></thead><tbody>${c.lines.slice(a, b).map(row).join("")}</tbody></table></div></section>`).join("")}`;
+}
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
   if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
@@ -1475,7 +1928,7 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -1521,6 +1974,10 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
   else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
+    const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
+    edit(S.file, (js) => { const r = G6.complete(js, keys, { character }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
+  }
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }

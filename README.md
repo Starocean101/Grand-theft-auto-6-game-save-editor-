@@ -58,6 +58,12 @@ Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or
 - The $400K/$500K/$1M boxes belong to Family Savings. The game won't spend them from BuckMe, so the editor never adds them there.
 - The editor adds at most 100 rows of $1.5M. Thousands of rows made paying in game nearly freeze.
 
+## 100% completion
+The 100% tab shows the game's own 35-line checklist and the overall figure, and completes 23 lines the way the game
+records them (robberies, fencing, meditation, hoops, races, ranges, pool, mini golf, drones, video games, Bret's decks,
+challenges, stunts, animals, weapons, vehicles). Ported from Save Garage 1.36.2 (GPL-3.0). Story, optional tasks and
+some collectibles can't be set from the save.
+
 ## Cheats
 The Cheats tab unlocks 61 of GTA VI's 62 story cheats the way the game does (Super Jump isn't known yet). Cheat list
 from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (GPL-3.0). Using a cheat turns off trophies and saving until you
