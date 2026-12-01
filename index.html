@@ -1091,7 +1091,7 @@ const G6 = (() => {
   function setVehicleMods(M) { VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss" }; // named from StarOcean101's save (Ganado repainted in the mod shop)
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss" }; // named from StarOcean101's saves (Ganado repainted in the mod shop)
   function optName(p) { p >>>= 0; if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
@@ -1141,6 +1141,7 @@ const G6 = (() => {
   const PAINT_SETS = {
     0xaf1ff4a3: [0x191948e6, 0x939111cd, 0x642d30a9, 0xdc0eb309, 0xc3f51c6f, 0xc924c733],
     0xe0c022f4: [0x9c98a383, 0xc0eda767, 0x9a9c4d0b, 0x568573de, 0x7fac3bfc, 0x33c7a201],
+    0x2874c359: [0x0df67031, 0x9b930fad, 0x5ba4fda9, 0x03f3a447, 0x714da3b8, 0x97864bb9],
   };
   function repaintRecord(js, rec, row, from, to) {
     const A = PAINT_SETS[from >>> 0], Bs = PAINT_SETS[to >>> 0]; if (!A || !Bs) return false;
@@ -2684,7 +2685,7 @@ function modsCard(js) {
   if (!M.length) return "";
   const any = M.some((m) => m.fitted.length || m.empty.length);
   const rep = G6.vehicles(js).filter((v) => v.repair > 0);
-  return `<section class="card" style="margin-top:18px"><h3>Mod shop</h3><p class="hint">Swap a car's mod-shop parts (paint and respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same list in the game's vehicle data, and fill an empty slot where another car of the same model in this save shows what goes there. Options have no names in the game's text, so they read "Spoiler 3 of 7" in the game's list order, which may differ from the in-game menu. Lists from Vice Editor's research. Paint: each colour also has a set of 6 parts in the car's own record, the same set on every model (seen on a fire truck, a Penumbra and a DeVanity). Where both colours' sets are known (so far your Ganado's old colour and Seafoam Gloss), a repaint swaps those too, as the game does; otherwise only the paint row changes, and whether that alone repaints is untested. Experimental: keep your original zip.</p>
+  return `<section class="card" style="margin-top:18px"><h3>Mod shop</h3><p class="hint">Swap a car's mod-shop parts (paint and respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same list in the game's vehicle data, and fill an empty slot where another car of the same model in this save shows what goes there. Options have no names in the game's text, so they read "Spoiler 3 of 7" in the game's list order, which may differ from the in-game menu. Lists from Vice Editor's research. Paint: each colour also has a set of 6 parts in the car's own record, the same set on every model (seen on a fire truck, a Penumbra and a DeVanity). Where both colours' sets are known (so far your Ganado's old colour, Seafoam Gloss and Skydive Blue Gloss), a repaint swaps those too, as the game does; otherwise only the paint row changes, and whether that alone repaints is untested. Experimental: keep your original zip.</p>
 ${rep.length ? `<div class="row"><button class="btn small" type="button" data-act="repairs">Clear ${rep.length} repair bill${rep.length === 1 ? "" : "s"}</button></div>` : ""}
 ${any ? M.filter((m) => m.fitted.length || m.empty.length).map((m) => `<details style="margin-top:10px"><summary>${esc(m.name)} <span class="mono dim">${esc(m.plate)}</span> · ${m.fitted.length} mod${m.fitted.length === 1 ? "" : "s"}${m.empty.length ? `, ${m.empty.length} empty slot${m.empty.length === 1 ? "" : "s"}` : ""}</summary>
 <div class="scroll"><table><thead><tr><th>Type</th><th>Fitted</th><th>Change to</th></tr></thead><tbody>${m.fitted.map((f) => `<tr><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${f.options.length ? `<select id="mod-${m.rec}-${m.row}-${f.row}" aria-label="${esc(f.type)} option">${f.options.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modset" data-rec="${m.rec}" data-row="${m.row}" data-main="${f.row}">Fit</button>` : `<span class="dim">${f.shared ? "two parts share this slot" : "no other option"}</span>`}</td></tr>`).join("")}
@@ -2777,7 +2778,7 @@ function pCredits() {
 <p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
 <p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
 <p><b>Vice Editor</b> by iforgottosave: the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
-<p><b>StarOcean101's saves</b>: the Seafoam Gloss repaint and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
+<p><b>StarOcean101's saves</b>: the Seafoam Gloss and Skydive Blue Gloss repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
 <p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
 <p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
 <p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
