@@ -1134,6 +1134,29 @@ const G6 = (() => {
   function sameFamily(k, ps) { const t = VMODS.types[VMODS.kits[k][0]]; if (t !== "Respray") return ps;
     return VMODS.kits.filter(([tt]) => VMODS.types[tt] === "Respray").flatMap(([, x]) => x); }
   const familyOf = (p) => { const k = KIT_OF.get(p >>> 0); return k === undefined ? undefined : VMODS.types[VMODS.kits[k][0]] === "Respray" ? "Respray" : k; };
+  /* Paint also lives in the car's own record: each colour carries the same set of 6 record parts on every model (the
+     Ganado's old colour af1ff4a3 shares its 6 with a fire truck and a Penumbra FF; Seafoam Gloss shares its 6 with a
+     DeVanity), possibly one per painted zone. When both colours' sets are known, a repaint swaps them in the record
+     too, in place, as the game did. Learned from StarOcean101's saves; more colours as more saves come in. */
+  const PAINT_SETS = {
+    0xaf1ff4a3: [0x191948e6, 0x939111cd, 0x642d30a9, 0xdc0eb309, 0xc3f51c6f, 0xc924c733],
+    0xe0c022f4: [0x9c98a383, 0xc0eda767, 0x9a9c4d0b, 0x568573de, 0x7fac3bfc, 0x33c7a201],
+  };
+  function repaintRecord(js, rec, row, from, to) {
+    const A = PAINT_SETS[from >>> 0], Bs = PAINT_SETS[to >>> 0]; if (!A || !Bs) return false;
+    const T = modTable(js, rec), key = Number(js.tokens(T.P(OWNED, "$0xd65b1f97", "$data"))[row]) >>> 0;
+    const L = js.block(K.VEH_BLOCK).$0x74b31be3, n = L.findIndex((v) => v.$0x1b60404d >>> 0 === key); if (n < 0) return false;
+    const raw = Uint8Array.from(arr(L[n].$0x08ccb621), (x) => x & 255), dv = new DataView(raw.buffer), c = dv.getUint32(38, true);
+    const at = A.map((p) => { for (let i = 0; i < c; i++) if (dv.getUint32(42 + 4 * i, true) === p) return i; return -1; });
+    if (at.some((i) => i < 0)) return false;
+    at.forEach((i, j) => dv.setUint32(42 + 4 * i, Bs[j], true));
+    const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
+    const signed = Array.from(raw, (x) => (x > 127 ? x - 256 : x)), wasSigned = arr(L[n].$0x08ccb621).some((x) => x < 0);
+    js.setTokens(base.concat("$0x08ccb621", "$data"), (wasSigned ? signed : Array.from(raw)).map(String));
+    const crc = crc32(raw), old = L[n].$0x5405a4f4;
+    const [kk, a, z] = js.span(base.concat("$0x5405a4f4")); js.replaceSpan(kk, a, z, enc.encode(String(old < 0 ? crc | 0 : crc)));
+    return true;
+  }
   function setVehicleMod(js, rec, row, mainRow, part) {
     const T = modTable(js, rec); part >>>= 0;
     if (!T.kids(T.vg[row]).includes(mainRow)) throw new Error("that part isn't on this vehicle; reload the list");
@@ -1144,7 +1167,8 @@ const G6 = (() => {
     if (ch.some((j) => Number(T.item[j]) >>> 0 === part)) throw new Error("this vehicle already has that part");
     const items = T.item.slice(); items[mainRow] = String(items[mainRow].startsWith("-") ? part | 0 : part);
     js.setTokens(T.P(K.INV, K.ITEM, "$data"), items);
-    return { from: optName(cur), to: optName(part) };
+    const record = familyOf(cur) === "Respray" ? repaintRecord(js, rec, row, cur, part) : false;
+    return { from: optName(cur), to: optName(part), record };
   }
   function addVehicleMod(js, rec, row, slot, part) {
     const T = modTable(js, rec), t = slotTemplates(T, row).find((x) => x.slot === slot >>> 0);
@@ -2660,7 +2684,7 @@ function modsCard(js) {
   if (!M.length) return "";
   const any = M.some((m) => m.fitted.length || m.empty.length);
   const rep = G6.vehicles(js).filter((v) => v.repair > 0);
-  return `<section class="card" style="margin-top:18px"><h3>Mod shop</h3><p class="hint">Swap a car's mod-shop parts (paint and respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same list in the game's vehicle data, and fill an empty slot where another car of the same model in this save shows what goes there. Options have no names in the game's text, so they read "Spoiler 3 of 7" in the game's list order, which may differ from the in-game menu. Lists from Vice Editor's research. Paint: when you repainted your Ganado in the game, it changed the paint row (as this does) and also swapped 6 of the 154 parts in the car's own record; this only changes the row, so whether the game repaints from it alone is untested. Experimental: keep your original zip.</p>
+  return `<section class="card" style="margin-top:18px"><h3>Mod shop</h3><p class="hint">Swap a car's mod-shop parts (paint and respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same list in the game's vehicle data, and fill an empty slot where another car of the same model in this save shows what goes there. Options have no names in the game's text, so they read "Spoiler 3 of 7" in the game's list order, which may differ from the in-game menu. Lists from Vice Editor's research. Paint: each colour also has a set of 6 parts in the car's own record, the same set on every model (seen on a fire truck, a Penumbra and a DeVanity). Where both colours' sets are known (so far your Ganado's old colour and Seafoam Gloss), a repaint swaps those too, as the game does; otherwise only the paint row changes, and whether that alone repaints is untested. Experimental: keep your original zip.</p>
 ${rep.length ? `<div class="row"><button class="btn small" type="button" data-act="repairs">Clear ${rep.length} repair bill${rep.length === 1 ? "" : "s"}</button></div>` : ""}
 ${any ? M.filter((m) => m.fitted.length || m.empty.length).map((m) => `<details style="margin-top:10px"><summary>${esc(m.name)} <span class="mono dim">${esc(m.plate)}</span> · ${m.fitted.length} mod${m.fitted.length === 1 ? "" : "s"}${m.empty.length ? `, ${m.empty.length} empty slot${m.empty.length === 1 ? "" : "s"}` : ""}</summary>
 <div class="scroll"><table><thead><tr><th>Type</th><th>Fitted</th><th>Change to</th></tr></thead><tbody>${m.fitted.map((f) => `<tr><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${f.options.length ? `<select id="mod-${m.rec}-${m.row}-${f.row}" aria-label="${esc(f.type)} option">${f.options.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modset" data-rec="${m.rec}" data-row="${m.row}" data-main="${f.row}">Fit</button>` : `<span class="dim">${f.shared ? "two parts share this slot" : "no other option"}</span>`}</td></tr>`).join("")}
@@ -2824,7 +2848,7 @@ document.addEventListener("click", (ev) => {
     note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
-  else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}`; }); }
+  else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
   else if (t.dataset.act === "repairs") { edit(S.file, (js) => { const n = G6.clearRepairs(js); return `Cleared ${n} repair bill${n === 1 ? "" : "s"}`; }); }
   else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? "" : ` (${gr})`}`; }); }

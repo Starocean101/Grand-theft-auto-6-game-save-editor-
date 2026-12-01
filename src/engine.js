@@ -866,6 +866,29 @@ const G6 = (() => {
   function sameFamily(k, ps) { const t = VMODS.types[VMODS.kits[k][0]]; if (t !== "Respray") return ps;
     return VMODS.kits.filter(([tt]) => VMODS.types[tt] === "Respray").flatMap(([, x]) => x); }
   const familyOf = (p) => { const k = KIT_OF.get(p >>> 0); return k === undefined ? undefined : VMODS.types[VMODS.kits[k][0]] === "Respray" ? "Respray" : k; };
+  /* Paint also lives in the car's own record: each colour carries the same set of 6 record parts on every model (the
+     Ganado's old colour af1ff4a3 shares its 6 with a fire truck and a Penumbra FF; Seafoam Gloss shares its 6 with a
+     DeVanity), possibly one per painted zone. When both colours' sets are known, a repaint swaps them in the record
+     too, in place, as the game did. Learned from StarOcean101's saves; more colours as more saves come in. */
+  const PAINT_SETS = {
+    0xaf1ff4a3: [0x191948e6, 0x939111cd, 0x642d30a9, 0xdc0eb309, 0xc3f51c6f, 0xc924c733],
+    0xe0c022f4: [0x9c98a383, 0xc0eda767, 0x9a9c4d0b, 0x568573de, 0x7fac3bfc, 0x33c7a201],
+  };
+  function repaintRecord(js, rec, row, from, to) {
+    const A = PAINT_SETS[from >>> 0], Bs = PAINT_SETS[to >>> 0]; if (!A || !Bs) return false;
+    const T = modTable(js, rec), key = Number(js.tokens(T.P(OWNED, "$0xd65b1f97", "$data"))[row]) >>> 0;
+    const L = js.block(K.VEH_BLOCK).$0x74b31be3, n = L.findIndex((v) => v.$0x1b60404d >>> 0 === key); if (n < 0) return false;
+    const raw = Uint8Array.from(arr(L[n].$0x08ccb621), (x) => x & 255), dv = new DataView(raw.buffer), c = dv.getUint32(38, true);
+    const at = A.map((p) => { for (let i = 0; i < c; i++) if (dv.getUint32(42 + 4 * i, true) === p) return i; return -1; });
+    if (at.some((i) => i < 0)) return false;
+    at.forEach((i, j) => dv.setUint32(42 + 4 * i, Bs[j], true));
+    const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
+    const signed = Array.from(raw, (x) => (x > 127 ? x - 256 : x)), wasSigned = arr(L[n].$0x08ccb621).some((x) => x < 0);
+    js.setTokens(base.concat("$0x08ccb621", "$data"), (wasSigned ? signed : Array.from(raw)).map(String));
+    const crc = crc32(raw), old = L[n].$0x5405a4f4;
+    const [kk, a, z] = js.span(base.concat("$0x5405a4f4")); js.replaceSpan(kk, a, z, enc.encode(String(old < 0 ? crc | 0 : crc)));
+    return true;
+  }
   function setVehicleMod(js, rec, row, mainRow, part) {
     const T = modTable(js, rec); part >>>= 0;
     if (!T.kids(T.vg[row]).includes(mainRow)) throw new Error("that part isn't on this vehicle; reload the list");
@@ -876,7 +899,8 @@ const G6 = (() => {
     if (ch.some((j) => Number(T.item[j]) >>> 0 === part)) throw new Error("this vehicle already has that part");
     const items = T.item.slice(); items[mainRow] = String(items[mainRow].startsWith("-") ? part | 0 : part);
     js.setTokens(T.P(K.INV, K.ITEM, "$data"), items);
-    return { from: optName(cur), to: optName(part) };
+    const record = familyOf(cur) === "Respray" ? repaintRecord(js, rec, row, cur, part) : false;
+    return { from: optName(cur), to: optName(part), record };
   }
   function addVehicleMod(js, rec, row, slot, part) {
     const T = modTable(js, rec), t = slotTemplates(T, row).find((x) => x.slot === slot >>> 0);
