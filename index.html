@@ -2242,11 +2242,25 @@ const G6 = (() => {
     return list.map((t) => t[1]);
   }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
-  function wearing(js) {
+  function wearing(js) { // the outfit each character has on ($0x6a7e136d), piece by piece
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
     if (!Array.isArray(L)) return [];
-    return L.map((p) => ({ who: name(Number(p.$key)) || (typeof p.$key === "string" ? (name(parseInt(p.$key, 16) >>> 0) || p.$key) : ""),
-      items: (((p.$0x05d6ce7c || [])[18] || {}).$0xfb5bb20d || []).map((x) => ({ garment: parseInt((x.$0x65121749 || {}).$data, 16) >>> 0, variant: parseInt((x.$0x3eaddcd7 || {}).$data, 16) >>> 0 })) }));
+    return L.map((p) => { const key = parseInt(p.$key, 16) >>> 0, id = key === WHO_KEY.jason ? "jason" : key === WHO_KEY.lucia ? "lucia" : "";
+      const act = parseInt(((p.$0x6a7e136d || {}).$data) || "0", 16) >>> 0, list = p.$0x05d6ce7c || [], o = list.find((x) => parseInt(x.$key, 16) >>> 0 === act) || list[18] || {};
+      return { who: id === "jason" ? "Jason" : id === "lucia" ? "Lucia" : name(key) || hex8(key), id,
+        items: (o.$0xfb5bb20d || []).map((x) => { const g = parseInt((x.$0x65121749 || {}).$data, 16) >>> 0, l = garmentLabel(g), sl = id ? slotOf(js, id, g) : 0;
+          return { garment: g, variant: parseInt((x.$0x3eaddcd7 || {}).$data, 16) >>> 0, label: l ? l.name : "", group: WARDROBE.slots[hex8(sl).slice(2)] || "" }; }) }; });
+  }
+  function takeOff(js, who, item) {
+    const O = outfits(js).find((x) => x.who === who); if (!O || !O.readable) throw new Error("this character's outfit can't be read");
+    const o = O.list.find((x) => x.active); if (!o) throw new Error("no worn outfit");
+    const kits = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci][OUTFITS][o.i][KITS] || [];
+    const keep = kits.filter((k) => parseInt(k.$0x65121749.$data, 16) >>> 0 !== item >>> 0);
+    if (keep.length === kits.length) throw new Error("that piece isn't being worn");
+    const path = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci, OUTFITS, o.i, KITS];
+    const [kk, a, z] = js.span(path);
+    js.replaceSpan(kk, a, z, enc.encode(`[${keep.map((k) => `{"$0x65121749":{"$data":"${k.$0x65121749.$data}"},"$0x3eaddcd7":{"$data":"${k.$0x3eaddcd7.$data}"}}`).join(",")}]`));
+    const l = garmentLabel(item); return l ? l.name : hex8(item);
   }
   function setPlate(js, n, text) {
     const t = String(text).toUpperCase();
@@ -2331,7 +2345,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -2678,7 +2692,7 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
   if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
-  const wear = `<h3>Wearing now</h3><p class="hint">Exactly what each character has on. A piece that comes off is simply removed from the list, so bare-chested means no top here. Names fill in as items are identified.</p><div class="cols">${W.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>ID</th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${cname(i.garment) ? esc(cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td class="mono">${G6.hex8(i.garment)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`).join("")}</div>`;
+  const wear = `<h3>Wearing now</h3><p class="hint">Exactly what each character has on. Take off removes that piece from the outfit being worn (the game does the same when a piece comes off: it's simply gone from the list, so bare-chested means no top here). Pieces not identified yet are often parts of the body set; taking those off is untested. Keep your original zip.</p><div class="cols">${W.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th><th>ID</th><th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td><td class="mono">${G6.hex8(i.garment)}</td><td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`).join("")}</div>`;
   const slots = `<details style="margin-top:18px"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
     const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
     return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
@@ -2864,6 +2878,7 @@ document.addEventListener("click", (ev) => {
     edit(S.file, (js) => { const r = G6.setUnderwear(js, who, which, it); return it ? `${nm}: now wearing ${r.name}${r.removed ? " (swapped)" : ""}${r.addedToCloset ? ", added to the closet" : ""}` : `${nm}: underwear ${which} taken off`; }); }
   else if (t.dataset.act === "loc") { const [x, y, z] = ["#locx", "#locy", "#locz"].map((q) => $(q).value); edit(S.file, (js) => { const l = G6.setLocation(js, x, y, z); return `Spawn point set to ${l.spawn.x}, ${l.spawn.y}, ${l.spawn.z} (player moved with it)`; }); }
   else if (t.dataset.act === "locpreset") { const [x, y, z] = t.dataset.xyz.split(","); $("#locx").value = x; $("#locy").value = y; $("#locz").value = z; }
+  else if (t.dataset.act === "takeoff") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: took off ${G6.takeOff(js, who, it)}`); }
   else if (t.dataset.act === "barechest") { const who = t.dataset.who; edit(S.file, (js) => { const n = G6.bareChest(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: bare chest, took ${n} top piece${n === 1 ? "" : "s"} off the worn outfit`; }); }
   else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
     edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${w ? ", worn" : ""}`; }); }

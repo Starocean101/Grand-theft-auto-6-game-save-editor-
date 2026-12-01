@@ -1974,11 +1974,25 @@ const G6 = (() => {
     return list.map((t) => t[1]);
   }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
-  function wearing(js) {
+  function wearing(js) { // the outfit each character has on ($0x6a7e136d), piece by piece
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
     if (!Array.isArray(L)) return [];
-    return L.map((p) => ({ who: name(Number(p.$key)) || (typeof p.$key === "string" ? (name(parseInt(p.$key, 16) >>> 0) || p.$key) : ""),
-      items: (((p.$0x05d6ce7c || [])[18] || {}).$0xfb5bb20d || []).map((x) => ({ garment: parseInt((x.$0x65121749 || {}).$data, 16) >>> 0, variant: parseInt((x.$0x3eaddcd7 || {}).$data, 16) >>> 0 })) }));
+    return L.map((p) => { const key = parseInt(p.$key, 16) >>> 0, id = key === WHO_KEY.jason ? "jason" : key === WHO_KEY.lucia ? "lucia" : "";
+      const act = parseInt(((p.$0x6a7e136d || {}).$data) || "0", 16) >>> 0, list = p.$0x05d6ce7c || [], o = list.find((x) => parseInt(x.$key, 16) >>> 0 === act) || list[18] || {};
+      return { who: id === "jason" ? "Jason" : id === "lucia" ? "Lucia" : name(key) || hex8(key), id,
+        items: (o.$0xfb5bb20d || []).map((x) => { const g = parseInt((x.$0x65121749 || {}).$data, 16) >>> 0, l = garmentLabel(g), sl = id ? slotOf(js, id, g) : 0;
+          return { garment: g, variant: parseInt((x.$0x3eaddcd7 || {}).$data, 16) >>> 0, label: l ? l.name : "", group: WARDROBE.slots[hex8(sl).slice(2)] || "" }; }) }; });
+  }
+  function takeOff(js, who, item) {
+    const O = outfits(js).find((x) => x.who === who); if (!O || !O.readable) throw new Error("this character's outfit can't be read");
+    const o = O.list.find((x) => x.active); if (!o) throw new Error("no worn outfit");
+    const kits = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci][OUTFITS][o.i][KITS] || [];
+    const keep = kits.filter((k) => parseInt(k.$0x65121749.$data, 16) >>> 0 !== item >>> 0);
+    if (keep.length === kits.length) throw new Error("that piece isn't being worn");
+    const path = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci, OUTFITS, o.i, KITS];
+    const [kk, a, z] = js.span(path);
+    js.replaceSpan(kk, a, z, enc.encode(`[${keep.map((k) => `{"$0x65121749":{"$data":"${k.$0x65121749.$data}"},"$0x3eaddcd7":{"$data":"${k.$0x3eaddcd7.$data}"}}`).join(",")}]`));
+    const l = garmentLabel(item); return l ? l.name : hex8(item);
   }
   function setPlate(js, n, text) {
     const t = String(text).toUpperCase();
@@ -2063,7 +2077,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
