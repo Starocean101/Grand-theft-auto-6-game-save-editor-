@@ -1641,6 +1641,33 @@ const G6 = (() => {
       return { who, readable: true, ci, active, list, presets: WARDROBE.presets.map((x, n) => ({ n, name: x.name, detail: x.detail, who: x.who, kits: x.kits.length })).filter((x) => x.who === who) };
     });
   }
+  /* Bare chest: takes every top, jacket, one-piece and body armour out of the outfit being worn, leaving the rest
+     (underwear, bottoms, shoes, accessories) as it is. A garment's slot comes from the catalogue, the outfit presets or
+     the character's own clothing table. */
+  const UPPER = new Set(["Tops", "Outerwear", "One-pieces", "Armour"]);
+  function slotOf(js, who, item) {
+    const g = WARDROBE.byItem && WARDROBE.byItem.get(item); if (g) return g[1] >>> 0;
+    const p = (WARDROBE.presetSlots || []).find((x) => x[0] >>> 0 === item); if (p) return p[1] >>> 0;
+    const t = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[WHO_INV[who]], T = t && t[CLOTH];
+    if (T) { const i = arr(T[K.ITEM]).findIndex((x) => x >>> 0 === item); if (i >= 0) return arr(T[K.OWNER])[i] >>> 0; }
+    return 0;
+  }
+  function upperWorn(js, who) {
+    const O = outfits(js).find((x) => x.who === who); if (!O || !O.readable) return null;
+    const o = O.list.find((x) => x.active); if (!o) return null;
+    const kits = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci][OUTFITS][o.i][KITS] || [];
+    const upper = kits.map((k, i) => ({ i, item: parseInt(k.$0x65121749.$data, 16) >>> 0 })).filter((k) => UPPER.has(WARDROBE.slots[hex8(slotOf(js, who, k.item)).slice(2)]));
+    return { O, o, kits, upper };
+  }
+  function bareChest(js, who) {
+    const w = upperWorn(js, who); if (!w) throw new Error("this character's worn outfit can't be read");
+    if (!w.upper.length) return 0;
+    const drop = new Set(w.upper.map((k) => k.i));
+    const keep = w.kits.filter((_, i) => !drop.has(i)).map((k) => `{"$0x65121749":{"$data":"${k.$0x65121749.$data}"},"$0x3eaddcd7":{"$data":"${k.$0x3eaddcd7.$data}"}}`);
+    const path = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", w.O.ci, OUTFITS, w.o.i, KITS];
+    const [kk, a, z] = js.span(path); js.replaceSpan(kk, a, z, enc.encode(`[${keep.join(",")}]`));
+    return drop.size;
+  }
   function setOutfit(js, who, outfitKey, preset, wear = true) {
     const O = outfits(js).find((x) => x.who === who);
     if (!O || !O.readable) throw new Error("this character's outfits can't be read");
@@ -1800,7 +1827,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
