@@ -823,7 +823,8 @@ const G6 = (() => {
   function setVehicleMods(M) { VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  function optName(p) { p >>>= 0; const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss" }; // named from StarOcean101's save (Ganado repainted in the mod shop)
+  function optName(p) { p >>>= 0; if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
     const k = js.codeIndex(K.PED_BLOCK), P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r];
@@ -853,18 +854,23 @@ const G6 = (() => {
     for (const rec of recs) { let T; try { T = modTable(js, rec); } catch (e) { continue; }
       T.vg.forEach((g, row) => { const ch = T.kids(g), v = V.find((x) => x.ownedRec === rec && x.ownedRow === row);
         const fitted = ch.filter((i) => KIT_OF.has(Number(T.item[i]) >>> 0)).map((i) => { const it = Number(T.item[i]) >>> 0, sl = Number(T.slot[i]) >>> 0, shared = ch.filter((j) => Number(T.slot[j]) >>> 0 === sl).length > 1;
-          const [t, ps] = VMODS.kits[KIT_OF.get(it)], have = new Set(ch.map((j) => Number(T.item[j]) >>> 0));
+          const [t, ps0] = VMODS.kits[KIT_OF.get(it)], have = new Set(ch.map((j) => Number(T.item[j]) >>> 0)), ps = sameFamily(KIT_OF.get(it), ps0);
           return { row: i, part: it, slot: sl, type: VMODS.types[t] || "Part", name: optName(it), shared, options: shared ? [] : ps.filter((p) => p >>> 0 !== it && KIT_OF.has(p >>> 0) && !have.has(p >>> 0)).map((p) => ({ part: p >>> 0, name: optName(p) })) }; })
           .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
         out.push({ rec, row, n: v ? v.n : -1, name: v && v.car ? (v.special ? v.special.name : v.car.name) : ITEM_MODEL[Number(T.vitem[row]) >>> 0] || hex8(Number(T.vitem[row])), plate: v ? v.plate.trim() : "", fitted, empty: slotTemplates(T, row), parts: ch.length });
       }); }
     return out;
   }
+  // Paint: the game repainted a car from a colour in one Respray list (250 colours) to one in the other (69), so for
+  // Respray every Respray list is one family. Other types keep to their own list.
+  function sameFamily(k, ps) { const t = VMODS.types[VMODS.kits[k][0]]; if (t !== "Respray") return ps;
+    return VMODS.kits.filter(([tt]) => VMODS.types[tt] === "Respray").flatMap(([, x]) => x); }
+  const familyOf = (p) => { const k = KIT_OF.get(p >>> 0); return k === undefined ? undefined : VMODS.types[VMODS.kits[k][0]] === "Respray" ? "Respray" : k; };
   function setVehicleMod(js, rec, row, mainRow, part) {
     const T = modTable(js, rec); part >>>= 0;
     if (!T.kids(T.vg[row]).includes(mainRow)) throw new Error("that part isn't on this vehicle; reload the list");
     const cur = Number(T.item[mainRow]) >>> 0, k = KIT_OF.get(cur);
-    if (k === undefined || KIT_OF.get(part) !== k) throw new Error("that option isn't in the same list as the fitted part");
+    if (k === undefined || familyOf(part) !== familyOf(cur)) throw new Error("that option isn't in the same list as the fitted part");
     const ch = T.kids(T.vg[row]);
     if (ch.some((j) => j !== mainRow && T.slot[j] === T.slot[mainRow])) throw new Error("two parts share this slot; it's left alone");
     if (ch.some((j) => Number(T.item[j]) >>> 0 === part)) throw new Error("this vehicle already has that part");
@@ -1604,7 +1610,46 @@ const G6 = (() => {
      hash research as tabled in Neon Tide's weapons.rs (kits seen in game-written saves are marked; the rest are built
      from names only). Added to both characters, written the same way as above. */
   const GUN_UNSEEN = new Set();
-  function setWeapons(W) {
+  let WEAP = { stock: {}, mods: {}, slots: {} };
+  /* Weapon attachments (suppressors, optics, grips, magazines, finishes of parts...): a part is a main-table row under the
+     weapon's fitted kit, in that part's slot, flagged on, exactly as the game wrote a suppressor bought for a Goodwin
+     Comshot 12 in StarOcean101's save. The parts each weapon takes (572 for 41 weapons) are public research as tabled in
+     Neon Tide's weapons.rs; options marked seen were in a game-written save there. Our code. */
+  function weaponParts(js) {
+    const out = [], peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], k = js.codeIndex(K.PED_BLOCK);
+    for (const [who, rec] of Object.entries(WHO_INV)) {
+      const p = peds[rec]; if (!p || !p.$0xc500ddf4) continue;
+      const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r];
+      let par, cat, it, sl, fl, gd, wg, wi, ws;
+      try { par = js.tokens(P(MONEY.PARENTS, "$data")); cat = js.tokens(P(K.INV, K.CAT, "$data")); it = js.tokens(P(K.INV, K.ITEM, "$data")); sl = js.tokens(P(K.INV, K.OWNER, "$data"));
+        fl = js.tokens(P(K.INV, K.FLAGS)); gd = js.tokens(P(K.INV, K.ID, "$data")); wg = js.tokens(P("$0xc500ddf4", K.ID, "$data")); wi = js.tokens(P("$0xc500ddf4", K.ITEM, "$data")); ws = js.tokens(P("$0xc500ddf4", K.OWNER, "$data")); } catch (e) { continue; }
+      const kids = (g) => { const pi = par.indexOf(g), o = []; if (pi < 0) return o; cat.forEach((c, i) => { if (Number(c) === pi) o.push(i); }); return o; };
+      const byHash = new Map(Object.keys(WEAP.mods).map((sp) => [joaat(sp) >>> 0, sp]));
+      wi.forEach((x, w) => {
+        const spec = byHash.get(Number(x) >>> 0); if (!spec || Number(ws[w]) >>> 0 !== joaat("slotid_owned_weapons_0") >>> 0) return;
+        const ks = kids(wg[w]); if (!ks.length) return;
+        const kit = ks.find((i) => fl[i] === "true") ?? ks[0], parts = kids(gd[kit]);
+        const stock = (WEAP.stock[spec] || {}).parts || [], bySlot = new Map();
+        for (const [slot, sname, part, pname, seen] of WEAP.mods[spec]) { if (!bySlot.has(slot >>> 0)) bySlot.set(slot >>> 0, { slot: slot >>> 0, slotName: sname, options: [] }); bySlot.get(slot >>> 0).options.push({ part: part >>> 0, name: pname, seen }); }
+        for (const [part, slot] of stock) if (bySlot.has(slot >>> 0) && !bySlot.get(slot >>> 0).options.some((o) => o.part === part >>> 0)) bySlot.get(slot >>> 0).options.unshift({ part: part >>> 0, name: "Standard", seen: true });
+        const slots = [...bySlot.values()].map((S) => { const here = parts.filter((i) => Number(sl[i]) >>> 0 === S.slot); const row = here.length === 1 ? here[0] : -1, cur = row >= 0 ? Number(it[row]) >>> 0 : 0;
+          const curName = cur ? (S.options.find((o) => o.part === cur) || {}).name || name(cur) || hex8(cur).slice(2) : "";
+          return { ...S, row, part: cur, partName: curName, shared: here.length > 1, options: S.options.filter((o) => o.part !== cur) }; }).sort((a, b) => a.slotName.localeCompare(b.slotName));
+        out.push({ who, rec, w, kitRow: kit, spec, label: GUN_DATA.labels[spec] || spec, slots });
+      });
+    }
+    return out;
+  }
+  function setWeaponPart(js, who, spec, slot, part) {
+    const W = weaponParts(js).find((x) => x.who === who && x.spec === spec); if (!W) throw new Error("that weapon isn't owned by this character");
+    const S = W.slots.find((x) => x.slot === slot >>> 0); if (!S || S.shared) throw new Error("that slot can't be changed");
+    const o = S.options.find((x) => x.part === part >>> 0); if (!o) throw new Error("that part doesn't fit there");
+    const k = js.codeIndex(K.PED_BLOCK), path = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, W.rec, K.INV, K.ITEM, "$data"];
+    if (S.row >= 0) { const t = js.tokens(path); t[S.row] = String(t[S.row].startsWith("-") ? part | 0 : part >>> 0); js.setTokens(path, t); return { weapon: W.label, slot: S.slotName, from: S.partName, to: o.name }; }
+    const v = invRaw(js, W.rec); v.addRow(v.parentIndex(v.guid(W.kitRow)), part >>> 0, slot >>> 0, 1, true); v.save();
+    return { weapon: W.label, slot: S.slotName, from: "", to: o.name };
+  }
+  function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
       if (GUN_DATA.recipes[spec] || GUN_DATA.thrown[spec]) continue;
@@ -1986,7 +2031,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setVehicleMods, vehicleMods, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
