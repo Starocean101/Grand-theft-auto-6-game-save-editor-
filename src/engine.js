@@ -1755,7 +1755,7 @@ const G6 = (() => {
      public research as tabled in Neon Tide's garments.rs and outfit_presets.rs. This code is ours. */
   let WARDROBE = { garments: [], details: {}, types: {}, slots: {}, presets: [], presetSlots: [] };
   const CLOTH = "$0x9098d12e", CLOTH_COLS = [K.ID, K.CAT, K.ITEM, K.OWNER, K.QTY, "$0x9dac6294", K.FLAGS];
-  const WHO_INV = { lucia: 0, jason: 1 }, WHO_KEY = { lucia: 0x072b3ff4, jason: 0xd058819f };
+  const WHO_INV = { lucia: 0, jason: 1 }, WHO_KEY = { lucia: 0xd058819f, jason: 0x072b3ff4 }; // joaat("player_lucia"), joaat("player_jason")
   const OUTFITS = "$0x05d6ce7c", KITS = "$0xfb5bb20d", ACTIVE = "$0x6a7e136d", PREFERRED = "$0x8272bc03";
   function garmentLabel(item) {
     const g = WARDROBE.byItem && WARDROBE.byItem.get(item >>> 0);
