@@ -262,6 +262,9 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="cars">/*CARS*/</script>
 <script type="application/json" id="cartpl">/*TEMPLATES*/</script>
 <script type="application/json" id="cheatdata">/*CHEATS*/</script>
+<script type="application/json" id="builddata">/*BUILDS*/</script>
+<script type="application/json" id="weapondata">/*WEAPONS*/</script>
+<script type="application/json" id="wardrobedata">/*WARDROBE*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -274,6 +277,9 @@ G6.setNames(JSON.parse($("#names").textContent));
 G6.setCars(JSON.parse($("#cars").textContent));
 G6.setTemplates(JSON.parse($("#cartpl").textContent));
 G6.setCheats(JSON.parse($("#cheatdata").textContent));
+G6.setBuilds(JSON.parse($("#builddata").textContent));
+G6.setWeapons(JSON.parse($("#weapondata").textContent));
+G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -525,10 +531,10 @@ ${SECTIONS.map(([name, a, b]) => `<section class="card" style="margin-top:18px">
 }
 function gunsCard(js) {
   let g; try { g = G6.guns(js); } catch (e) { return ""; }
-  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a gun the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Only guns each character has had in exactly this shape in a real save are offered (ported from Save Garage 1.36.2). Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
-<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
-<p>${c.offered.map((x) => `<span class="chip${x.owned ? "" : " t"}">${esc(x.label)}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>
-${can.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}">Add ${can.length} missing</button>` : '<span class="dim">Has them all.</span>'}</div>`; }).join("")}</div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a weapon the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Plain chips are kits seen in real saves (Save Garage 1.36.2 and the stock-kit table). Chips marked * are built from part names only and haven't been confirmed in game. Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
+<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
+<p>${c.offered.map((x) => `<span class="chip${x.owned ? "" : " t"}">${esc(x.label)}${x.tested ? "" : "*"}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>
+<div class="row">${safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add ${safe.length} seen in saves</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
 }
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
@@ -567,6 +573,18 @@ ${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relL
 ${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
 <div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
 }
+function wardrobeCard(js) {
+  let C, O; try { C = G6.clothes(js); O = G6.outfits(js); } catch (e) { return ""; }
+  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
+  const cl = C.filter((c) => c.readable).map((c) => `<section class="card"><h3>${nm(c.who)}: ${c.catalogue - c.missing} of ${c.catalogue} catalogue garments</h3>
+<div class="scroll"><table><thead><tr><th>Group</th><th class="num">Owned</th><th></th></tr></thead><tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td class="num">${g.owned} / ${g.total}</td><td>${g.owned < g.total ? `<button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="${esc(g.group)}">Add ${g.total - g.owned}</button>` : '<span class="dim">all</span>'}</td></tr>`).join("")}</tbody></table></div>
+${c.missing ? `<div class="row"><button class="btn" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : ""}</section>`).join("");
+  const of = O.filter((o) => o.readable).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Slot ${x.i + 1}${x.active ? " (worn)" : ""} · ${x.kits} pieces</option>`).join("")}</select>
+<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})</option>`).join("")}</select>
+<label class="check"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div></section>`).join("");
+  return `<section class="card"><h3>Wardrobe</h3><p class="hint">Adds garments to a character's closet the way the game adds a bought one (a row under the wardrobe), and fills a saved outfit slot with a whole outfit copied from a game-written save. The catalogue lists ${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments read from 25 story saves (Neon Tide's research); adding them all at once is a lot of rows, so groups are offered one at a time too. Changing the worn outfit hasn't been confirmed in game yet. Experimental: keep your original zip.</p></section>
+<div class="cols" style="margin-top:12px">${cl}</div><div class="cols" style="margin-top:12px">${of}</div><div style="height:18px"></div>`;
+}
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
   if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
@@ -575,14 +593,16 @@ function pLook(js) {
     const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
     return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
   }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
-  return wear + slots;
+  return wardrobeCard(js) + wear + slots;
 }
 
 function addCarCard(js, G, V, O) {
   const cars = G6.addableCars(), taken = new Set(V.filter((v) => v.garage).map((v) => v.garage.hash).concat(O.map((o) => o.spot)));
   if (!cars.length) return "";
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a car</h3><p class="hint">Copies a real vehicle record for that model into this save and registers it, the way Garlic does. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. The copy keeps the original car's plate and look. Planes and helicopters show in the phone as "Flying Machine"; Garlic advises ordering them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Car to add">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add car</button></div></section>`;
+  const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
+  const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup></select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 function pVehicles(js) {
   const V = G6.vehicles(js), G = G6.garages(js), O = G6.ownedWithoutRecord(js), plates = {};
@@ -660,7 +680,9 @@ function pCredits() {
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
 <p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
-<p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 addable vehicles were copied from (built in Garlic's generator and sent in by StarOcean101).</p>
+<p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
+<p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves) and the outfits copied from a game-written save.</p>
+<p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
 <p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
 <p><b>ztrx-ps5-save-import</b> by LilBigJP (GPL-3.0): its Chapter 4 example save (shared on NextGenUpdate) showed how the game stores the key cloner and other tools.</p>
 <p>Wallet and car badges: designs by @achagamestudio, used with permission.</p>
@@ -728,7 +750,10 @@ document.addEventListener("click", (ev) => {
     for (const e of others) for (const l of mine) { const before = S.log.length; edit(e.name, l.fn); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
     note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
   }
-  else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
+  else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? "" : ` (${gr})`}`; }); }
+  else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
+    edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${w ? ", worn" : ""}`; }); }
+  else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who, t.dataset.which === "seen" ? G6.guns(js).find((c) => c.who === who).offered.filter((x) => x.tested).map((x) => x.spec) : "all"); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
   else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
   else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
@@ -742,7 +767,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to)); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where} (experimental)`; }); }
+    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to)); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);

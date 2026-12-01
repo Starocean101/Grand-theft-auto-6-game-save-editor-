@@ -20,9 +20,9 @@ Always keep your original zip as a backup.
 | Area | What you can do |
 |---|---|
 | **Money** | Cash in hand (up to $20,000, including from $0), **BuckMe** shared checking (up to $999,000,000), **Family Savings** (up to $2,000,000). Shown as the money boxes the game stores, with a live preview. |
-| **Ammo** | Change any ammo amount; **add** ammo types a character doesn't have yet (pistol, revolver, SMG, shotgun, rifle, sniper, marksman, sporting, molotov, grenade, flashbang, bomb, and three unnamed throwables). |
-| **Vehicles** | Car names and classes, plate, registered or not, owner (Jason / anyone / garage), where it's parked (garage slots numbered like Garlic, 7th Avenue Garage). Experimental **Add a car** (Ganado '70, Dominator '65, Rumpo, Landstalker XL Police, Sentinel '85, DeVanity '59) outside for Jason or into any empty garage you own, and **Register to Jason** for an unregistered car. |
-| **Look** | **Wearing now** for Jason and Lucia, plus the remembered accessory slots. |
+| **Ammo** | Change any ammo amount; **add** ammo types a character doesn't have yet (pistol, revolver, SMG, shotgun, rifle, sniper, marksman, sporting, molotov, grenade, flashbang, bomb, and three unnamed throwables). **Add guns**: 67 weapons per character with their stock kit and parts; kits seen in real saves are separated from ones built from part names only. |
+| **Vehicles** | Car names and classes, plate, registered or not, owner, where it's parked. Experimental **Add a vehicle**, outside for Jason or into any empty garage you own: 105 copied from real game-written records (Garlic-built) plus 99 more built from each model's stock configuration (police, emergency and aircraft included; untested ones are marked). **Register to Jason** for an unregistered car. |
+| **Look** | **Wardrobe**: add any of 2,699 catalogue garments (1,865 for Lucia, 834 for Jason) by group or all at once, and fill a saved outfit slot with a whole outfit copied from a game-written save (and wear it). **Wearing now** for Jason and Lucia, plus the remembered accessory slots. |
 | **Stats** | Browse and edit the stats tables (names decoded where known). |
 | **Find & set** | Search any value in the save and change it, with type and range checks. |
 | **Settings** | The game's settings file. |

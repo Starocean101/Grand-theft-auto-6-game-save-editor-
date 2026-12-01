@@ -15,6 +15,11 @@ blob = json.dumps(names, separators=(",", ":")).replace("<", "\\u003c")
 carblob = json.dumps(cars, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 tpls = json.dumps(json.load(open(os.path.join(root, "data", "car_templates.json"))), separators=(",", ":"))
 cheats = json.dumps(json.load(open(os.path.join(root, "data", "cheats.json"), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+def blob_of(name):
+    return json.dumps(json.load(open(os.path.join(root, "data", name), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+extra = {"/*BUILDS*/": blob_of("vehicle_builds.json"), "/*WEAPONS*/": blob_of("weapon_builds.json"), "/*WARDROBE*/": blob_of("wardrobe.json")}
+for k, v in extra.items():
+    tpl = tpl.replace(k, v, 1)
 out = tpl.replace("/*NAMES*/", blob, 1).replace("/*CARS*/", carblob, 1).replace("/*TEMPLATES*/", tpls, 1).replace("/*CHEATS*/", cheats, 1).replace("/*ENGINE*/", engine, 1)
 open(os.path.join(root, "index.html"), "w", encoding="utf-8").write(out)
 print(f"index.html: {len(out.encode('utf-8')):,} bytes, {len(names)} names, {len(cars)} car models")

@@ -55,3 +55,11 @@ data/names.json includes stat, item and key names from Twiggy4K's GTA VI Story W
 
 The house stash location (box f03af3b9) was found by Vice Editor (iforgottosave) and ViceHex (spk-c); only that fact is
 used. The tool records follow the Chapter 4 example save in LilBigJP's ztrx-ps5-save-import (GPL-3.0).
+
+The vehicle build table (data/vehicle_builds.json), the weapon stock kits (data/weapon_builds.json) and the garment
+catalogue and outfit presets (data/wardrobe.json) are research tabled in NeonTideVI's Neon Tide
+(https://github.com/NeonTideVI/neon-tide, GPL-3.0): builds.rs, vehicles.rs, weapons.rs, garments.rs and
+outfit_presets.rs, extracted with tools/extract_*.py. The vehicle builds come originally from the SaveRift vehicle
+generator credited to Malygos and the native vehicle catalogue in Joshhooger/HTOS-web (static/gta6-cars/native and
+car_library.json). The code that builds vehicle records, weapon rows, clothing rows and outfits from these tables is
+this project's own.

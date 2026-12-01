@@ -587,7 +587,9 @@ const G6 = (() => {
   const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_NAMES = { [0xd11302f8]: "7th Avenue Garage" };
   function car(modelHash) {
     const c = modelHash ? CARS[hex8(modelHash)] : null;
-    return c ? { id: c[0], name: c[1], maker: c[2], cls: c[3], sure: c[4] === "g" } : null;
+    if (c) return { id: c[0], name: c[1], maker: c[2], cls: c[3], sure: c[4] === "g" };
+    const B = modelHash ? Object.entries(BUILDS.builds).find(([, x]) => x.hash >>> 0 === modelHash >>> 0) : null;
+    return B ? { id: B[0], name: B[1].name, maker: "", cls: B[1].cls, sure: false } : null;
   }
   function ownedLinks(js) {
     const out = [];
@@ -660,7 +662,7 @@ const G6 = (() => {
   }
   let TEMPLATES = {};
   const JASON_CARS = 0x9d966c16;
-  function addOwnedRow(js, v, mid, place, seed) {
+  function addOwnedRow(js, v, mid, place, seed, ex = {}) {
     const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
     const ped = js.block(K.PED_BLOCK)[K.PEDS][0], O = ped[OWNED];
     if (!O || !O[K.ITEM] || !O[K.ITEM].$data) throw new Error("this save has no owned-vehicle list to add to");
@@ -682,10 +684,10 @@ const G6 = (() => {
     while (used.has(g.toString())) g++;
     const out = place === "outside";
     const row = arr(O[K.ITEM]).length;
-    const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
-      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(CONFIG_OF_MODEL[mid]), $0xb3d46c50: "0", $0xa5a2cfed: "0",
+    const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
+      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : CONFIG_OF_MODEL[mid]), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
       $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
-      $0xa0481ea1: "0", $0xcba9e511: "0", $0x953769aa: "true", $0x6a775761: String(joaat(`reg:${v.id}:${seed}`) | 0) };
+      $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(joaat(`reg:${v.id}:${seed}`) | 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
       const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
@@ -704,8 +706,75 @@ const G6 = (() => {
     addOwnedRow(js, v, v.car.id, place, seed);
     return { n, model: v.car.name, who: place === "outside" ? "Jason" : "", where: vehicles(js)[n].where };
   }
-  function addableCars() { return Object.keys(TEMPLATES).filter((m) => ITEM_OF_MODEL[m] && CONFIG_OF_MODEL[m] !== undefined).map((m) => ({ id: m, name: TEMPLATES[m].name || (car(joaat(m)) || { name: m }).name })); }
+  /* Building a vehicle from its stock configuration. The build table (spec, configuration, row item and part list per
+     model) is public research: the SaveRift vehicle generator (Malygos) and the native vehicle catalogue in
+     Joshhooger/HTOS-web, as collected in Neon Tide's builds table. The record layout is the one the game writes for a
+     parked car: header, part list (section 1), full fuel (section 5), plate (section 7), end mark. This code is ours. */
+  let BUILDS = { builds: {}, nick: [], nickFlying: 0, omit: 0 };
+  function buildRecord(spec, model, list, plate, footer) {
+    const partsLen = 4 * (list.length + 1), b = new Uint8Array(38 + partsLen + 24 + 12 + 8 + 12), dv = new DataView(b.buffer);
+    const put = (at, v) => dv.setUint32(at, v >>> 0, true);
+    [[8, 10], [12, 1], [16, spec], [20, model], [26, 1], [30, partsLen], [38, list.length]].forEach(([at, v]) => put(at, v));
+    list.forEach((p, i) => put(42 + 4 * i, p));
+    let at = 38 + partsLen;
+    for (const v of [5, 12, 1, 0x3f800000, 0, 0]) { put(at, v); at += 4; }
+    for (const v of [7, 8, 0]) { put(at, v); at += 4; }
+    const pl = (plate + "        ").slice(0, 8);
+    for (let i = 0; i < 8; i++) b[at + i] = pl.charCodeAt(i) & 127;
+    at += 8;
+    for (const v of [0xffffffff, footer, 0]) { put(at, v); at += 4; }
+    put(0, b.length);
+    return b;
+  }
+  function vehicleSource(mid) {
+    const T = TEMPLATES[mid];
+    if (T && T.b && ITEM_OF_MODEL[mid] && CONFIG_OF_MODEL[mid] !== undefined) return "copy";
+    const B = BUILDS.builds[mid];
+    if (B && !(BUILDS.modrows || {})[mid]) return "build";
+    return null;
+  }
+  function addableCars() {
+    const ids = new Set(Object.keys(TEMPLATES).concat(Object.keys(BUILDS.builds)));
+    return [...ids].filter(vehicleSource).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
+      return { id: m, name: (TEMPLATES[m] && TEMPLATES[m].name) || (car(joaat(m)) || B || { name: m }).name, source: src,
+        air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
+      .sort((a, b) => a.name.localeCompare(b.name)); }
+  function buildVehicle(js, mid, place, seed) {
+    const B = BUILDS.builds[mid];
+    const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
+    if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has a ${B.name}`);
+    const items = new Set(owned.map((o) => o.item >>> 0)), models = new Set(V.map((v) => v.modelHash));
+    let item = B.item >>> 0, nick1 = 0, nick2 = 0;
+    if (B.air) {
+      const spare = Object.entries(BUILDS.builds).find(([, x]) => !x.air && x.sure && !items.has(x.item >>> 0) && !models.has(x.hash >>> 0));
+      if (!spare) throw new Error("no spare vehicle id is left in this save for an aircraft");
+      item = spare[1].item >>> 0;
+      const ped = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], flying = arr(ped.$0xb3d46c50).filter((x) => x >>> 0 === BUILDS.nickFlying).length;
+      nick1 = BUILDS.nickFlying; nick2 = BUILDS.nick.length ? BUILDS.nick[flying % BUILDS.nick.length][1] : 0;
+    } else if (items.has(item)) throw new Error(`this save already lists a ${B.name}`);
+    const ids = new Set(list.map((x) => x.$0x1b60404d >>> 0));
+    let id = joaat(`build:${mid}:${seed}`) >>> 0;
+    while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
+    const plates = new Set(V.map((v) => v.plate)), A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let plate, n = id;
+    do { let t = ""; for (let i = 0, v = n; i < 6; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = "VC" + t; n = (n + 1) >>> 0; } while (plates.has(plate));
+    const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
+    const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
+    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
+    const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
+    appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
+    const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
+    addOwnedRow(js, v, mid, place, seed, { item, cfg: B.config | 0, preset: B.preset ? B.preset | 0 : 0, nick1, nick2 });
+    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
+  }
   function addVehicle(js, mid, place, seed = Date.now()) {
+    const src = vehicleSource(mid);
+    if (!src) throw new Error("that vehicle can't be added yet");
+    const b0 = js.block(K.VEH_BLOCK);
+    if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
+    if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
+      if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
+    if (src === "build") return buildVehicle(js, mid, place, seed);
     const T = TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
     const b = js.block(K.VEH_BLOCK);
@@ -1437,12 +1506,25 @@ const G6 = (() => {
   // and the compendium. Only guns each character had in exactly this shape in a game save are offered.
   const GUN_DATA = {"recipes":{"weaponspec_melee_knife_default":["weaponkit_melee_knife_001","slotid_weaponkit_melee_knife",[]],"weaponspec_melee_knife_diver":["weaponkit_melee_knife_diver_001","slotid_weaponkit_melee_knife_diver",[]],"weaponspec_melee_knife_edc":["weaponkit_melee_knife_edc_001","slotid_weaponkit_melee_knife_edc",[]],"weaponspec_melee_knife_fixed":["weaponkit_melee_knife_fixed_001","slotid_weaponkit_melee_knife_fixed",[]],"weaponspec_pistol_civilian_default":["weaponkit_pistol_civilian_001","slotid_weaponkit_pistol_civilian",[["weaponmod_pistol_civilian_pgrip_regular_01","slotid_weaponmod_pistol_civilian_pgrip"],["weaponmod_pistol_civilian_slide_regular_01","slotid_weaponmod_pistol_civilian_slide"],["weaponmod_pistol_civilian_sight_regular_01","slotid_weaponmod_pistol_civilian_sight"],["weaponmod_pistol_civilian_frame_regular_01","slotid_weaponmod_pistol_civilian_frame"],["weaponmod_pistol_civilian_trigger_regular_01","slotid_weaponmod_pistol_civilian_trigger"],["weaponmod_pistol_civilian_barrel_regular_01","slotid_weaponmod_pistol_civilian_barrel"],["weaponmod_pistol_civilian_magazine_regular_01","slotid_weaponmod_pistol_civilian_magazine"]]],"weaponspec_pistol_service_default":["weaponkit_pistol_service_001","slotid_weaponkit_pistol_service",[["weaponmod_pistol_service_mag_regular_01","slotid_weaponmod_pistol_service_magazine"],["weaponmod_pistol_service_frame_regular_01","slotid_weaponmod_pistol_service_frame"],["weaponmod_pistol_service_barrel_regular_01","slotid_weaponmod_pistol_service_barrel"],["weaponmod_pistol_service_pgrip_regular_01","slotid_weaponmod_pistol_service_pgrip"],["weaponmod_pistol_service_sight_regular_01","slotid_weaponmod_pistol_service_sight"],["weaponmod_pistol_service_slide_regular_01","slotid_weaponmod_pistol_service_slide"],["weaponmod_pistol_service_trigger_regular_01","slotid_weaponmod_pistol_service_trigger"]]],"weaponspec_pistol_tactical_default":["weaponkit_pistol_tactical_001","slotid_weaponkit_pistol_tactical",[["weaponmod_pistol_tactical_trigger_regular_01","slotid_weaponmod_pistol_tactical_trigger"],["weaponmod_pistol_tactical_sight_regular_01","slotid_weaponmod_pistol_tactical_sight"],["weaponmod_pistol_tactical_mag_regular_01","slotid_weaponmod_pistol_tactical_mag"],["weaponmod_pistol_tactical_frame_regular_01","slotid_weaponmod_pistol_tactical_frame"],["weaponmod_pistol_tactical_barrel_regular_01","slotid_weaponmod_pistol_tactical_barrel"],["weaponmod_pistol_tactical_slide_regular_01","slotid_weaponmod_pistol_tactical_slide"]]],"weaponspec_revolver_compact_default":["weaponkit_revolver_compact_001","slotid_weaponkit_revolver_compact",[["weaponmod_revolver_compact_barrel_regular_01","slotid_weaponmod_revolver_compact_barrel"],["weaponmod_revolver_compact_sight_regular_01","slotid_weaponmod_revolver_compact_sight"],["weaponmod_revolver_compact_frame_regular_01","slotid_weaponmod_revolver_compact_frame"],["weaponmod_revolver_compact_pgrip_regular_01","slotid_weaponmod_revolver_compact_pgrip"],["weaponmod_revolver_compact_trigger_regular_01","slotid_weaponmod_revolver_compact_trigger"]]],"weaponspec_shotgun_combat_default":["weaponkit_shotgun_combat_001","slotid_weaponkit_shotgun_combat",[["weaponmod_shotgun_combat_trigger_regular_01","slotid_weaponmod_shotgun_combat_trigger"],["weaponmod_shotgun_combat_barrel_regular_01","slotid_weaponmod_shotgun_combat_barrel"],["weaponmod_shotgun_combat_follower_regular_01","slotid_weaponmod_shotgun_combat_follower"],["weaponmod_shotgun_combat_mag_regular_01","slotid_weaponmod_shotgun_combat_mag"],["weaponmod_shotgun_combat_bolt_regular_01","slotid_weaponmod_shotgun_combat_bolt"],["weaponmod_shotgun_combat_stock_regular_01","slotid_weaponmod_shotgun_combat_stock"],["weaponmod_shotgun_combat_frame_regular_01","slotid_weaponmod_shotgun_combat_frame"],["weaponmod_shotgun_combat_hguard_regular_01","slotid_weaponmod_shotgun_combat_hguard"],["weaponmod_shotgun_combat_sight_regular_01","slotid_weaponmod_shotgun_combat_sight"]]],"weaponspec_shotgun_double_default":["weaponkit_shotgun_double_001","slotid_weaponkit_shotgun_double",[["weaponmod_shotgun_double_forend_regular_01","slotid_weaponmod_shotgun_double_forend"],["weaponmod_shotgun_double_sight_regular_01","slotid_weaponmod_shotgun_double_sight"],["weaponmod_shotgun_double_barrel_regular_01","slotid_weaponmod_shotgun_double_barrel_default"],["weaponmod_shotgun_double_stock_regular_01","slotid_weaponmod_shotgun_double_stock_default"],["weaponmod_shotgun_double_frame_regular_01","slotid_weaponmod_shotgun_double_frame"]]],"weaponspec_shotgun_sbs_default":["weaponkit_shotgun_sbs_001","slotid_weaponkit_shotgun_sbs",[["weaponmod_shotgun_sbs_sight_regular_01","slotid_weaponmod_shotgun_sbs_sight_default"],["weaponmod_shotgun_sbs_frame_regular_01","slotid_weaponmod_shotgun_sbs_frame"],["weaponmod_shotgun_sbs_stock_regular_01","slotid_weaponmod_shotgun_sbs_stock_default"],["weaponmod_shotgun_sbs_barrel_regular_01","slotid_weaponmod_shotgun_sbs_barrel_default"],["weaponmod_shotgun_sbs_hguard_regular_01","slotid_weaponmod_shotgun_sbs_hguard_default"]]],"weaponspec_shotgun_semiauto_default":["weaponkit_shotgun_semiauto_001","slotid_weaponkit_shotgun_semiauto",[["weaponmod_shotgun_semiauto_sight_regular_01","slotid_weaponmod_shotgun_semiauto_sight"],["weaponmod_shotgun_semiauto_bolt_regular_01","slotid_weaponmod_shotgun_semiauto_bolt"],["weaponmod_shotgun_semiauto_trigger_regular_01","slotid_weaponmod_shotgun_semiauto_trigger"],["weaponmod_shotgun_semiauto_barrel_regular_01","slotid_weaponmod_shotgun_semiauto_barrel"],["weaponmod_shotgun_semiauto_follower_regular_01","slotid_weaponmod_shotgun_semiauto_follower"],["weaponmod_shotgun_semiauto_forend_regular_01","slotid_weaponmod_shotgun_semiauto_forend"],["weaponmod_shotgun_semiauto_frame_regular_01","slotid_weaponmod_shotgun_semiauto_frame"],["weaponmod_shotgun_semiauto_mag_regular_01","slotid_weaponmod_shotgun_semiauto_magazine"],["weaponmod_shotgun_semiauto_stock_regular_01","slotid_weaponmod_shotgun_semiauto_stock"]]],"weaponspec_smg_combatpdw_default":["weaponkit_smg_combatpdw_001","slotid_weaponkit_smg_combatpdw",[["weaponmod_smg_combatpdw_stock_regular_01","slotid_weaponmod_smg_combatpdw_stock"],["weaponmod_smg_combatpdw_pgrip_regular_01","slotid_weaponmod_smg_combatpdw_pgrip"],["weaponmod_smg_combatpdw_bolt_regular_01","slotid_weaponmod_smg_combatpdw_bolt"],["weaponmod_smg_combatpdw_barrel_regular_01","slotid_weaponmod_smg_combatpdw_barrel"],["weaponmod_smg_combatpdw_mag_regular_01","slotid_weaponmod_smg_combatpdw_mag"],["weaponmod_smg_combatpdw_trigger_regular_01","slotid_weaponmod_smg_combatpdw_trigger"],["weaponmod_smg_combatpdw_frame_regular_01","slotid_weaponmod_smg_combatpdw_frame"],["weaponmod_smg_combatpdw_sight_regular_01","slotid_weaponmod_smg_combatpdw_sight"]]],"weaponspec_smg_compact_default":["weaponkit_smg_compact_001","slotid_weaponkit_smg_compact",[["weaponmod_smg_compact_hguard_regular_01","slotid_weaponmod_smg_compact_hguard_default"],["weaponmod_smg_compact_barrel_regular_01","slotid_weaponmod_smg_compact_barrel_default"],["weaponmod_smg_compact_pgrip_regular_01","slotid_weaponmod_smg_compact_pgrip"],["weaponmod_smg_compact_trigger_regular_01","slotid_weaponmod_smg_compact_trigger"],["weaponmod_smg_compact_stock_regular_01","slotid_weaponmod_smg_compact_stock_default"],["weaponmod_smg_compact_sight_regular_01","slotid_weaponmod_smg_compact_sight"],["weaponmod_smg_compact_frame_regular_01","slotid_weaponmod_smg_compact_frame"],["weaponmod_smg_compact_bolt_regular_01","slotid_weaponmod_smg_compact_bolt"],["weaponmod_smg_compact_mag_regular_01","slotid_weaponmod_smg_compact_magazine"]]],"weaponspec_smg_heavy_default":["weaponkit_smg_heavy_001","slotid_weaponkit_smg_heavy",[["weaponmod_smg_heavy_mag_regular_01","slotid_weaponmod_smg_heavy_mag"],["weaponmod_smg_heavy_frame_regular_01","slotid_weaponmod_smg_heavy_frame"],["weaponmod_smg_heavy_pgrip_regular_01","slotid_weaponmod_smg_heavy_pgrip"],["weaponmod_smg_heavy_bolt_regular_01","slotid_weaponmod_smg_heavy_bolt"],["weaponmod_smg_heavy_stock_regular_01","slotid_weaponmod_smg_heavy_stock"],["weaponmod_smg_heavy_sight_regular_01","slotid_weaponmod_smg_heavy_sight"],["weaponmod_smg_heavy_trigger_regular_01","slotid_weaponmod_smg_heavy_trigger"],["weaponmod_smg_heavy_hguard_regular_01","slotid_weaponmod_smg_heavy_hguard"],["weaponmod_smg_heavy_barrel_regular_01","slotid_weaponmod_smg_heavy_barrel"]]],"weaponspec_smg_machine_default":["weaponkit_smg_machine_001","slotid_weaponkit_smg_machine",[["weaponmod_smg_machine_frame_regular_01","slotid_weaponmod_smg_machine_frame"],["weaponmod_smg_machine_mag_regular_01","slotid_weaponmod_smg_machine_mag"],["weaponmod_smg_machine_barrel_regular_01","slotid_weaponmod_smg_machine_barrel"],["weaponmod_smg_machine_trigger_regular_01","slotid_weaponmod_smg_machine_trigger"],["weaponmod_smg_machine_sight_regular_01","slotid_weaponmod_smg_machine_sight"],["weaponmod_smg_machine_bolt_regular_01","slotid_weaponmod_smg_machine_bolt"]]],"weaponspec_thrown_bomb_default":[null,null,[]],"weaponspec_thrown_grenade_default":[null,null,[]]},"thrown":{"weaponspec_thrown_bomb_default":["ammo_thrown_bomb",4],"weaponspec_thrown_grenade_default":["ammo_thrown_grenade",5]},"lucia":["weaponspec_melee_knife_default","weaponspec_melee_knife_diver","weaponspec_melee_knife_edc","weaponspec_melee_knife_fixed","weaponspec_pistol_service_default","weaponspec_pistol_tactical_default","weaponspec_revolver_compact_default","weaponspec_shotgun_combat_default","weaponspec_shotgun_double_default","weaponspec_shotgun_sbs_default","weaponspec_shotgun_semiauto_default","weaponspec_smg_combatpdw_default","weaponspec_smg_compact_default","weaponspec_smg_heavy_default","weaponspec_smg_machine_default","weaponspec_thrown_bomb_default","weaponspec_thrown_grenade_default"],"jason":["weaponspec_melee_knife_default","weaponspec_melee_knife_diver","weaponspec_melee_knife_edc","weaponspec_melee_knife_fixed","weaponspec_pistol_civilian_default","weaponspec_pistol_service_default","weaponspec_pistol_tactical_default","weaponspec_revolver_compact_default","weaponspec_shotgun_combat_default","weaponspec_shotgun_double_default","weaponspec_shotgun_sbs_default","weaponspec_shotgun_semiauto_default","weaponspec_smg_combatpdw_default","weaponspec_smg_compact_default","weaponspec_smg_heavy_default","weaponspec_smg_machine_default"],"labels":{"weaponspec_melee_knife_default":"Hunting Knife","weaponspec_melee_knife_diver":"Diving Knife","weaponspec_melee_knife_edc":"EDC Knife","weaponspec_melee_knife_fixed":"Bushcraft Knife","weaponspec_pistol_civilian_default":"Scorpio Nipper .38","weaponspec_pistol_service_default":"Duke 1922","weaponspec_pistol_tactical_default":"Schlamm DRX","weaponspec_revolver_compact_default":"Wortham WCR1","weaponspec_shotgun_combat_default":"Girardi Super400","weaponspec_shotgun_double_default":"Mason & Keen Longshot","weaponspec_shotgun_sbs_default":"Shrewsbury Drifter","weaponspec_shotgun_semiauto_default":"Girardi AZ1200","weaponspec_smg_combatpdw_default":"Schlamm DW-9","weaponspec_smg_compact_default":"Vom Feuer VF5","weaponspec_smg_heavy_default":"BZI Vatra","weaponspec_smg_machine_default":"Zhang Wu Type 9","weaponspec_thrown_bomb_default":"Sticky Bomb","weaponspec_thrown_grenade_default":"Frag Grenade"}};
   const GUN_INV = { lucia: [0, 0xc0000002], jason: [1, 0xc0000003] };
+  /* More weapons: each weapon's stock kit (weaponkit_<weapon>_001) and the regular_01 part of each slot, from public
+     hash research as tabled in Neon Tide's weapons.rs (kits seen in game-written saves are marked; the rest are built
+     from names only). Added to both characters, written the same way as above. */
+  const GUN_UNSEEN = new Set();
+  function setWeapons(W) {
+    for (const [spec, w] of Object.entries(W.stock || {})) {
+      if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
+      if (GUN_DATA.recipes[spec] || GUN_DATA.thrown[spec]) continue;
+      GUN_DATA.recipes[spec] = [w.kit, w.slot, w.parts];
+      if (!w.seen) GUN_UNSEEN.add(spec);
+      for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(spec)) GUN_DATA[who].push(spec);
+    }
+  }
   const WCOLS = ["$0xb4bfeab1", "$0xc5730137", "$0xbe8e255c", "$0x12ae4287", "$0xe3fead7a", "$0x63b44f39", "$0x4b22373a", "$0xc0251e62", "$0x73d707b5", "$0xce559722", "$0x37cd3fc1", "$0xc84eb3e9", "$0x0882cd47", "$0x590ad213"];
   function guns(js) {
     const invs = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(GUN_INV).map(([who, [nth]]) => {
       const inv = invs[nth], have = new Set(arr(inv && inv.$0xc500ddf4 && inv.$0xc500ddf4.$0xbe8e255c).map((x) => Number(x) >>> 0));
-      return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(joaat(s) >>> 0) })) };
+      return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(joaat(s) >>> 0), tested: !GUN_UNSEEN.has(s) })) };
     });
   }
   function addGuns(js, who, specs = "all") {
@@ -1470,8 +1552,8 @@ const G6 = (() => {
       if (thrown) { v.addRow(v.parentIndex(rootG), joaat(thrown[0]), joaat("slotid_ammo"), thrown[1]); }
       else {
         const [kit, kitSlot, mods] = GUN_DATA.recipes[s];
-        const kr = v.addRow(v.parentIndex(g), joaat(kit), joaat(kitSlot), 1, true);
-        if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, joaat(m), joaat(ms), 1, true); }
+        const kr = v.addRow(v.parentIndex(g), HH(kit), HH(kitSlot), 1, true);
+        if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, HH(m), HH(ms), 1, true); }
         hist.push(joaat(s) >>> 0);
       }
       added.push(GUN_DATA.labels[s] || s);
@@ -1494,6 +1576,82 @@ const G6 = (() => {
       finishEdit(js, se);
     }
     return added;
+  }
+  /* Wardrobe: clothes and saved outfits. A garment is a row of the clothing table $0x9098d12e under the character's
+     wardrobe row, registered as (row << 4) | 4. Saved outfits are PlayerAppearance > $0x32fe6867 > $0x05d6ce7c, each a
+     list of (garment, state) in $0xfb5bb20d; the worn one is $0x6a7e136d (and $0x8272bc03). The garment catalogue
+     (2,699 garments read from 25 story saves) and the outfit presets (outfits copied from a game-written save) are
+     public research as tabled in Neon Tide's garments.rs and outfit_presets.rs. This code is ours. */
+  let WARDROBE = { garments: [], details: {}, types: {}, slots: {}, presets: [], presetSlots: [] };
+  const CLOTH = "$0x9098d12e", CLOTH_COLS = [K.ID, K.CAT, K.ITEM, K.OWNER, K.QTY, "$0x9dac6294", K.FLAGS];
+  const WHO_INV = { lucia: 0, jason: 1 }, WHO_KEY = { lucia: 0x072b3ff4, jason: 0xd058819f };
+  const OUTFITS = "$0x05d6ce7c", KITS = "$0xfb5bb20d", ACTIVE = "$0x6a7e136d", PREFERRED = "$0x8272bc03";
+  function garmentLabel(item) {
+    const g = WARDROBE.byItem && WARDROBE.byItem.get(item >>> 0);
+    if (!g) return null;
+    const [kind, body, style, colour] = g[2].split("_"), cut = WARDROBE.details[g[2].slice(0, -4)];
+    return { name: WARDROBE.types[kind] || kind, group: WARDROBE.slots[hex8(g[1]).slice(2)] || "Other", who: body === "mr1" ? "jason" : "lucia",
+      detail: `${cut ? cut + " · " : ""}style ${Number(style)} · colour ${Number(colour)}`, slot: g[1] >>> 0, item: g[0] >>> 0, code: g[2] };
+  }
+  function setWardrobe(W) { W.presets = W.presets.filter((p) => p.name !== "Naked").concat(W.presets.filter((p) => p.name === "Naked")); WARDROBE = W; WARDROBE.byItem = new Map(W.garments.map((g) => [g[0] >>> 0, g])); }
+  function clothes(js) {
+    const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
+    return Object.entries(WHO_INV).map(([who, nth]) => {
+      const t = peds[nth] && peds[nth][CLOTH], have = new Set(t ? arr(t[K.ITEM]).map((x) => x >>> 0) : []);
+      const offered = WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who), groups = {};
+      for (const g of offered) { const l = garmentLabel(g[0]); const x = (groups[l.group] = groups[l.group] || { group: l.group, total: 0, owned: 0 }); x.total++; if (have.has(g[0] >>> 0)) x.owned++; }
+      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: offered.filter((g) => !have.has(g[0] >>> 0)).length, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
+    });
+  }
+  function addGarments(js, who, group = "all") {
+    const nth = WHO_INV[who], k = js.codeIndex(K.PED_BLOCK), ped = js.block(K.PED_BLOCK)[K.PEDS][nth];
+    const T = ped && ped[CLOTH];
+    if (!T || Object.keys(T).length !== CLOTH_COLS.length || !CLOTH_COLS.every((c) => c in T)) throw new Error("this character's clothing table has an unexpected layout");
+    const TP = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, CLOTH];
+    const path = (c) => (Array.isArray(T[c]) ? TP.concat(c) : TP.concat(c, "$data"));
+    const cols = CLOTH_COLS.map((c) => js.tokens(path(c)));
+    if (new Set(cols.map((x) => x.length)).size !== 1) throw new Error("clothing columns disagree in length");
+    const v = invRaw(js, nth);
+    const items = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, MONEY.ITEMS, "$data"]).map(Number);
+    const rows = items.filter((x) => (x & 15) === 4).map((x) => x >> 4).sort((a, b) => a - b);
+    if (rows.length !== cols[0].length || rows.some((r, i) => r !== i)) throw new Error("clothing registry doesn't line up");
+    let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
+    if (wr < 0) throw new Error("wardrobe row not found");
+    const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
+    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (group === "all" || l.group === group); });
+    if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
+    for (const g of want) {
+      const row = cols[0].length;
+      [v.freshGuid(), pidx, g[0] >>> 0, g[1] >>> 0, 1, 0, "false"].forEach((x, i) => cols[i].push(String(x)));
+      v.addItem(row * 16 + 4);
+    }
+    if (!want.length) return 0;
+    v.save();
+    CLOTH_COLS.forEach((c, i) => js.setTokens(path(c), cols[i]));
+    return want.length;
+  }
+  function outfits(js) {
+    const L = (js.block(K.LOOK_BLOCK) || {}).$0x32fe6867;
+    if (!Array.isArray(L)) return [];
+    return Object.entries(WHO_KEY).map(([who, key]) => {
+      const ci = L.findIndex((p) => parseInt(p.$key, 16) >>> 0 === key);
+      if (ci < 0) return { who, readable: false, list: [] };
+      const p = L[ci], active = parseInt((p[ACTIVE] || {}).$data, 16) >>> 0;
+      const list = (p[OUTFITS] || []).map((o, i) => ({ i, key: parseInt(o.$key, 16) >>> 0, kits: (o[KITS] || []).length, active: parseInt(o.$key, 16) >>> 0 === active }));
+      return { who, readable: true, ci, active, list, presets: WARDROBE.presets.map((x, n) => ({ n, name: x.name, detail: x.detail, who: x.who, kits: x.kits.length })).filter((x) => x.who === who) };
+    });
+  }
+  function setOutfit(js, who, outfitKey, preset, wear = true) {
+    const O = outfits(js).find((x) => x.who === who);
+    if (!O || !O.readable) throw new Error("this character's outfits can't be read");
+    const o = O.list.find((x) => x.key === outfitKey >>> 0); if (!o) throw new Error("that outfit slot isn't in this save");
+    const P = WARDROBE.presets[preset]; if (!P || P.who !== who) throw new Error("that outfit isn't for this character");
+    const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
+    const text = `[${P.kits.map(([g, st]) => `{"$0x65121749":{"$data":"${hex8(g)}"},"$0x3eaddcd7":{"$data":"${hex8(st)}"}}`).join(",")}]`;
+    let [kk, a, z] = js.span(base.concat(OUTFITS, o.i, KITS)); js.replaceSpan(kk, a, z, enc.encode(text));
+    if (wear) for (const f of [ACTIVE, PREFERRED]) { const L = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci]; if (!L[f]) continue;
+      [kk, a, z] = js.span(base.concat(f)); js.replaceSpan(kk, a, z, enc.encode(`{"$data":"${hex8(outfitKey)}"}`)); }
+    return { kits: P.kits.length, name: P.name || "unnamed outfit" };
   }
   // House stash (box 0xf03af3b9 under property_storage, a cash row in slotid_currency_cash_20000, up to $20,000).
   // Located by Vice Editor (iforgottosave) and ViceHex; written here the same way as the wallet.
@@ -1642,7 +1800,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
