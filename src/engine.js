@@ -1618,7 +1618,7 @@ const G6 = (() => {
     let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
-    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (group === "all" || l.group === group); });
+    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" || l.group === group); });
     if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
@@ -1667,6 +1667,30 @@ const G6 = (() => {
     const path = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", w.O.ci, OUTFITS, w.o.i, KITS];
     const [kk, a, z] = js.span(path); js.replaceSpan(kk, a, z, enc.encode(`[${keep.join(",")}]`));
     return drop.size;
+  }
+  /* Lucia's bra: the underwear-top slot (3edc3c10: bras, bikini tops, sports tops). It is its own slot, separate from
+     tops (025dd593, f3c4b861), so an outfit can list a bra and a shirt together; a shirt doesn't replace it. */
+  const BRA_SLOT = 0x3edc3c10, STATE_WORN = 0x44e21c90;
+  function bras(js, who = "lucia") {
+    const w = upperWorn(js, who); if (!w) return null;
+    const on = w.kits.map((k) => parseInt(k.$0x65121749.$data, 16) >>> 0).filter((it) => slotOf(js, who, it) === BRA_SLOT);
+    const t = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[WHO_INV[who]], have = new Set(t && t[CLOTH] ? arr(t[CLOTH][K.ITEM]).map((x) => x >>> 0) : []);
+    const list = WARDROBE.garments.filter((g) => g[1] >>> 0 === BRA_SLOT && garmentLabel(g[0]).who === who).map((g) => { const l = garmentLabel(g[0]); return { item: g[0] >>> 0, name: l.name, detail: l.detail, owned: have.has(g[0] >>> 0) }; })
+      .sort((a, b) => ["Balcony bra", "Strapless bra", "Sports bra", "Bikini top"].concat(a.name, b.name).indexOf(a.name) - ["Balcony bra", "Strapless bra", "Sports bra", "Bikini top"].concat(b.name, a.name).indexOf(b.name));
+    return { on: on.map((it) => { const l = garmentLabel(it); return { item: it, name: l ? l.name : "Unnamed underwear top", detail: l ? l.detail : hex8(it) }; }), list, topOn: w.upper.length };
+  }
+  function setBra(js, who, item) { // item 0 = take it off
+    const w = upperWorn(js, who); if (!w) throw new Error("this character's worn outfit can't be read");
+    if (item && (!WARDROBE.byItem.has(item >>> 0) || WARDROBE.byItem.get(item >>> 0)[1] >>> 0 !== BRA_SLOT)) throw new Error("that isn't an underwear top");
+    const added = item ? addGarments(js, who, [item >>> 0]) : 0;
+    const w2 = upperWorn(js, who);
+    const keep = w2.kits.filter((k) => slotOf(js, who, parseInt(k.$0x65121749.$data, 16) >>> 0) !== BRA_SLOT)
+      .map((k) => `{"$0x65121749":{"$data":"${k.$0x65121749.$data}"},"$0x3eaddcd7":{"$data":"${k.$0x3eaddcd7.$data}"}}`);
+    const removed = w2.kits.length - keep.length;
+    if (item) keep.push(`{"$0x65121749":{"$data":"${hex8(item)}"},"$0x3eaddcd7":{"$data":"${hex8(STATE_WORN)}"}}`);
+    const path = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", w2.O.ci, OUTFITS, w2.o.i, KITS];
+    const [kk, a, z] = js.span(path); js.replaceSpan(kk, a, z, enc.encode(`[${keep.join(",")}]`));
+    return { removed, addedToCloset: added, name: item ? garmentLabel(item).name : "" };
   }
   function setOutfit(js, who, outfitKey, preset, wear = true) {
     const O = outfits(js).find((x) => x.who === who);
@@ -1827,7 +1851,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
