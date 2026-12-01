@@ -1,5 +1,7 @@
 # GTA VI Save Editor (PS5)
 
+Created by **StarOcean101**.
+
 A single-page, offline save editor for **Grand Theft Auto VI** on PS5 (title ID `PPSA01547`).
 Open `index.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
 
@@ -72,6 +74,10 @@ some collectibles can't be set from the save.
 - Vest for a character with none, 8 gym memberships, magazines/cards/watches collectibles.
 - Files tab: copy the edits you made on one save to the other saves in the zip.
 All ported from Save Garage 1.36.2 (GPL-3.0).
+
+## Stash and tools
+- Money: the house stash, $0 to $20,000.
+- Jason & Lucia: give the nine tools a Chapter 4 save holds, key cloner included, with their acquired flags.
 
 ## Cheats
 The Cheats tab unlocks 61 of GTA VI's 62 story cheats the way the game does (Super Jump isn't known yet). Cheat list

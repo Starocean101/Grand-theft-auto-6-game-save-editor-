@@ -1495,6 +1495,63 @@ const G6 = (() => {
     }
     return added;
   }
+  // House stash (box 0xf03af3b9 under property_storage, a cash row in slotid_currency_cash_20000, up to $20,000).
+  // Located by Vice Editor (iforgottosave) and ViceHex; written here the same way as the wallet.
+  const STASH_BOX = 0xf03af3b9, STASH_CAP = 20000;
+  function stash(js) {
+    const out = [];
+    for (let r = 0; r < playerRecords(js); r++) {
+      let v; try { v = invRaw(js, r); } catch (e) { continue; }
+      for (let i = 0; i < v.n(); i++) {
+        if (v.item(i) !== STASH_BOX) continue;
+        const p = v.parentRow(i); if (p < 0 || v.item(p) !== joaat("property_storage") >>> 0) continue;
+        const rows = v.kids(i).filter((k) => v.item(k) === MONEY.CASH);
+        out.push({ rec: r, box: i, rows, amount: rows.reduce((s, k) => s + v.qty(k), 0), cap: STASH_CAP });
+      }
+    }
+    return out;
+  }
+  function setStash(js, value) {
+    const s = stash(js);
+    if (!s.length) throw new Error("this save has no house stash yet");
+    if (s.length > 1) throw new Error("more than one stash in this save; use Find & set");
+    if (!Number.isSafeInteger(value) || value < 0 || value > STASH_CAP) throw new Error("the stash holds $0 to $20,000");
+    const [st] = s, v = invRaw(js, st.rec);
+    if (st.rows.length > 1) throw new Error("more than one cash row in the stash; use Find & set");
+    if (value === st.amount) return { before: st.amount, after: value };
+    if (st.rows.length) v.setQty(st.rows[0], value); else v.addRow(v.parentIndex(v.guid(st.box)), MONEY.CASH, MONEY.WALLET_SLOT, value);
+    v.save();
+    return { before: st.amount, after: value };
+  }
+  // Tools (slot slotid_tool under each character's root), as a Chapter 4 game save holds them, plus their acquired.* flag.
+  const TOOLS = [["tool_screwdriver", "Screwdriver", null], ["tool_crowbar", "Prybar", "prybar"], ["tool_police_scanner", "Police scanner", null],
+    ["tool_slim_jim", "Slim Jim", "slimjim"], ["tool_snap_gun", "Snap gun", "snapgun"], ["tool_cutoff_tool", "Cut-off tool", "cutofftool"],
+    ["tool_relay_box", "Relay box", null], ["tool_key_cloner", "Key cloner", "keycloner"], ["tool_dyepack_jammer", "Dye pack jammer", "dyepackjammer"]];
+  function charRoot(js, nth) {
+    const k = js.codeIndex(K.PED_BLOCK), inv = js.block(K.PED_BLOCK)[K.PEDS][nth], cl = inv && inv.$0x1085013f;
+    if (!cl) return null;
+    const ri = arr(cl.$0xbe8e255c).findIndex((x, i) => Number(x) >>> 0 === joaat("character") >>> 0 && Number(arr(cl.$0x12ae4287)[i]) >>> 0 === joaat(`slotid_character_${nth}`) >>> 0);
+    return ri < 0 ? null : js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, "$0x1085013f", "$0xb4bfeab1", "$data"])[ri];
+  }
+  function tools(js) {
+    const se = new StatEdit(js);
+    return Object.entries(GUN_INV).map(([who, [nth]]) => {
+      let v = null; try { v = invRaw(js, nth); } catch (e) {}
+      const have = new Set(); if (v) for (let i = 0; i < v.n(); i++) if (v.slot(i) === joaat("slotid_tool") >>> 0) have.add(v.item(i));
+      return { who, ok: !!v && !!charRoot(js, nth), tools: TOOLS.map(([id, label, q]) => ({ id, label, owned: have.has(joaat(id) >>> 0), flag: q ? se.get("acquired", q, ST_OWNER, null) : null })) };
+    });
+  }
+  function addTools(js, who, ids = "all") {
+    const [nth] = GUN_INV[who], root = charRoot(js, nth);
+    if (!root) throw new Error("character root not found");
+    const v = invRaw(js, nth), have = new Set(); for (let i = 0; i < v.n(); i++) if (v.slot(i) === joaat("slotid_tool") >>> 0) have.add(v.item(i));
+    const list = TOOLS.filter(([id]) => (ids === "all" || ids.includes(id)) && !have.has(joaat(id) >>> 0));
+    if (list.length) { const p = v.parentIndex(root); for (const [id] of list) v.addRow(p, joaat(id), joaat("slotid_tool"), 1); v.save(); }
+    const se = new StatEdit(js);
+    for (const [id, , q] of TOOLS) if ((ids === "all" || ids.includes(id)) && q && se.has("acquired", q)) se.put("acquired", q, ST_OWNER, true);
+    se.commit();
+    return list.map((t) => t[1]);
+  }
   /* What each character is wearing right now: clothing list 18 in the appearance block (a removed piece is simply absent). */
   function wearing(js) {
     const b = js.block(K.LOOK_BLOCK), L = b && b.$0x32fe6867;
@@ -1585,7 +1642,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

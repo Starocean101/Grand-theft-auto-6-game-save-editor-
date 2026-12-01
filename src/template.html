@@ -293,7 +293,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -538,6 +538,18 @@ ${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it
 <div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
 <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
+function stashCard(js) {
+  const s = G6.stash(js);
+  if (!s.length) return "";
+  if (s.length > 1) return '<p class="hint">This save has more than one house stash; use Find & set.</p>';
+  return `<section class="card" style="margin-top:18px"><h3>House stash: ${usd(s[0].amount)}</h3><p class="hint">The cash kept in your safehouse stash, up to $20,000. Works from $0 too (the cash row is added the way the game adds it). Where the stash lives was found by Vice Editor and ViceHex.</p>
+<div class="row"><input class="q" id="stashamt" value="${s[0].amount}" inputmode="numeric" aria-label="Stash cash"><button class="btn" type="button" data-act="stash">Set stash</button><button class="btn" type="button" data-act="stashmax">$20,000</button></div></section>`;
+}
+function toolsCard(js) {
+  let t; try { t = G6.tools(js); } catch (e) { return ""; }
+  return `<section class="card" style="margin-top:18px"><h3>Tools</h3><p class="hint">Gives a character the tools a Chapter 4 game save holds (slot slotid_tool) and sets their "acquired" flags: screwdriver, prybar, police scanner, Slim Jim, snap gun, cut-off tool, relay box, key cloner and dye pack jammer. Whether "Clone Key" also needs the story mission is untested: try it on a spare save.</p>
+<div class="cols">${t.map((c) => { const miss = c.tools.filter((x) => !x.owned); return `<div><b>${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.tools.length - miss.length} of ${c.tools.length}</b><p>${c.tools.map((x) => `<span class="chip${x.owned ? "" : " t"}">${x.label}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>${c.ok && (miss.length || c.tools.some((x) => x.flag === false)) ? `<button class="btn" type="button" data-act="tools" data-who="${c.who}">Give all tools</button>` : ""}</div>`; }).join("")}</div></section>`;
+}
 function pPeople(js) {
   const ch = G6.characters(js), pl = G6.playerInfo(js), w = G6.world(js), opt = (n, v) => Array.from({ length: n + 1 }, (_, i) => `<option${i === Number(v) ? " selected" : ""}>${i}</option>`).join("");
   const card = (c) => { const p = pl && pl.chars.find((x) => x.key === c.key);
@@ -553,7 +565,7 @@ ${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relL
 <label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label>
 <label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>
 ${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
-<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>`;
+<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
 }
 function pLook(js) {
   const L = G6.looks(js), W = G6.wearing(js);
@@ -636,22 +648,31 @@ function pFiles() {
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file);
   const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log.</p><button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
   return `${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
-<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details>${credits()}`;
+<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
 }
-function credits() {
-  return `<details><summary>Credits and licences</summary><div class="hint" style="margin-top:8px">
-<p>Car names, makers and classes: the SaveRift GTA VI catalog (github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (apache.org/licenses/LICENSE-2.0). Its notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0. Grand Theft Auto and related marks are the property of their respective owners. This community project is not affiliated with Rockstar Games, Take-Two Interactive, Microsoft or Sony Interactive Entertainment.” Names for five cars come from Garlic Saves' car list.</p>
-<p>Money boxes and the Items registration: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This page's code is a separate implementation of that save layout.</p>
+function pCredits() {
+  return `<section class="card"><h3>Save Editor for GTA VI</h3>
+<p style="font:400 30px/1.2 'Kaushan Script',cursive;color:#ff5fa8;margin:6px 0 4px">Created by StarOcean101</p>
+<p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
+<section class="card" style="margin-top:18px"><h3>Built with work from</h3><div class="hint">
+<p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
+<p><b>gta6-save-editor</b> by CoreyLyu76 (GPL-3.0): the first published money-box and Items registration findings.</p>
+<p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
+<p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
+<p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
+<p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 addable vehicles were copied from (built in Garlic's generator and sent in by StarOcean101).</p>
+<p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
+<p><b>ztrx-ps5-save-import</b> by LilBigJP (GPL-3.0): its Chapter 4 example save (shared on NextGenUpdate) showed how the game stores the key cloner and other tools.</p>
 <p>Wallet and car badges: designs by @achagamestudio, used with permission.</p>
-<p>Unofficial. Not affiliated with Rockstar Games, Take-Two or Sony.</p></div></details>`;
+<p>Thanks to everyone who tests edits on a real PS5 and reports back.</p></div></section>`;
 }
 
 function panel() {
   const p = $("#panel"), js = cur();
   if (!S.entries.length) { p.innerHTML = intro(); return; }
-  if (!js && S.tab !== "files" && S.tab !== "settings") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
+  if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => "", ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -713,6 +734,8 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
   else if (t.dataset.act === "meter") { const who = t.dataset.who; edit(S.file, (js) => { G6.fillMeter(js, who); return `${who}: special meter → 100`; }); }
   else if (t.dataset.act === "skills") { const who = t.dataset.who; edit(S.file, (js) => { G6.setSkills(js, who, 99); return `${who}: skills → 99`; }); }
+  else if (t.dataset.act === "stash" || t.dataset.act === "stashmax") { const v = t.dataset.act === "stashmax" ? 20000 : Number(String($("#stashamt").value).replace(/[$,\s]/g, "")); edit(S.file, (js) => { const r = G6.setStash(js, v); return `House stash: ${usd(r.before)} → ${usd(r.after)}`; }); }
+  else if (t.dataset.act === "tools") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addTools(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: tools ${a.length ? "added: " + a.join(", ") : "flags set"}`; }); }
   else if (t.dataset.act === "vest") { const who = t.dataset.who; edit(S.file, (js) => { G6.addVest(js, who); return `${who}: vest on (150 armour)`; }); }
   else if (t.dataset.act === "gyms") edit(S.file, (js) => `Gym memberships: added ${G6.addGyms(js)}`);
   else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
