@@ -758,7 +758,7 @@ const G6 = (() => {
     const rows = [];
     items.forEach((h, i) => {
       const nm = name(h), isAmmo = (nm && nm.startsWith("ammo_")) || AMMO_TYPES.some((a) => a.hash === h >>> 0);
-      if (isAmmo || (cats[i] === AMMO_CAT && (qty[i] > 1 || all))) rows.push({ i, name: nm || hex8(h), label: (AMMO_TYPES.find((a) => a.hash === h >>> 0) || {}).label || (nm || hex8(h)).replace("ammo_", ""), named: !!isAmmo, qty: qty[i] });
+      if (isAmmo || (cats[i] === AMMO_CAT && (qty[i] > 1 || all))) rows.push({ i, hash: h >>> 0, full: ammoFull(h), name: nm || hex8(h), label: (AMMO_TYPES.find((a) => a.hash === h >>> 0) || {}).label || (nm || hex8(h)).replace("ammo_", ""), named: !!isAmmo, qty: qty[i] });
     });
     return rows;
   }
@@ -769,6 +769,13 @@ const G6 = (() => {
     ["ammo_sniper", "Sniper"], ["ammo_marksman", "Marksman"], ["ammo_sporting", "Sporting"], ["ammo_molotov", "Molotov"], ["ammo_thrown_grenade", "Grenade"],
     ["ammo_thrown_flashbang", "Flashbang"], ["ammo_thrown_bomb", "Bomb"], [0x171f0cf9, "Throwable 0x171f0cf9"], [0x785b097b, "Throwable 0x785b097b"],
     [0x7ee6caa1, "Throwable 0x7ee6caa1"]].map(([k, l]) => ({ hash: typeof k === "number" ? k >>> 0 : joaat(k), label: l, thrown: typeof k === "number" || /molotov|thrown/.test(k) }));
+  /* A full load of each type. The game cuts anything above it back to this when it loads the save (Save Garage tested
+     9,999 rounds on a PS5; StarOcean101's 999 came back as full loads too), and nothing raises it. Published figures,
+     or what a full refill leaves in a real save (Save Garage 1.36's table). */
+  const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200 };
+  const AMMO_FULL_H = new Map(Object.entries(AMMO_FULL).map(([k, v]) => [joaat(k) >>> 0, v]));
+  function ammoFull(hash) { return AMMO_FULL_H.get(hash >>> 0); }
+  function fillAmmo(js, rec) { const out = []; ammo(js, rec).forEach((a) => { const h = a.hash !== undefined ? a.hash : a.item, f = ammoFull(h); if (f && Number(a.qty) < f) { setAmmo(js, rec, a.i, f); out.push(`${a.label} ${f}`); } }); return out; }
   function ammoTypes() { return AMMO_TYPES; }
   function missingAmmo(js, rec) {
     const v = invRaw(js, rec), have = new Set();
@@ -2324,7 +2331,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -2553,9 +2560,9 @@ function pAmmo(js) {
   let h = '<div class="cols">';
   for (let r = 0; r < G6.playerRecords(js); r++) {
     const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
-    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Set bullet ammo to 999</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
+    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
   }
-  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. Bullets go to 999; throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js);
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js);
 }
 
 function pStats() {
@@ -2576,7 +2583,7 @@ function pCheats(js) {
   const c = G6.cheats(js);
   if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
   const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
-  return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. In game: press up to take out the phone, hold L1 + R1 and press the buttons. Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
+  return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
@@ -2878,7 +2885,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
-    edit(S.file, (js) => { const thrown = new Set(G6.ammoTypes().filter((a) => a.thrown).map((a) => a.label)); const rows = G6.ammo(js, r).filter((a) => a.named && !thrown.has(a.label)); rows.forEach((a) => G6.setAmmo(js, r, a.i, 999)); return `Record ${r}: ${rows.length} bullet types set to 999`; });
+    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
   } else if (t.id === "reset") { S.work = {}; S.log = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); savedFlash(); }
 });
