@@ -63,3 +63,6 @@ outfit_presets.rs, extracted with tools/extract_*.py. The vehicle builds come or
 generator credited to Malygos and the native vehicle catalogue in Joshhooger/HTOS-web (static/gta6-cars/native and
 car_library.json). The code that builds vehicle records, weapon rows, clothing rows and outfits from these tables is
 this project's own.
+
+The two saved positions (player Position and ScriptInitialSpawn LastSavePosition), moved together with their offset kept
+and the same safety checks, follow ViceHex (spk-c, GPL-3.0, engine/world_position.py); our code.
