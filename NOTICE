@@ -66,3 +66,8 @@ this project's own.
 
 The two saved positions (player Position and ScriptInitialSpawn LastSavePosition), moved together with their offset kept
 and the same safety checks, follow ViceHex (spk-c, GPL-3.0, engine/world_position.py); our code.
+
+The mod-shop option lists in data/vehicle_mods.json (part ids grouped into the game's option lists, with mod-type labels)
+are research from Vice Editor by iforgottosave (vehicle_parts_data.py), credited here; the code using them is ours.
+Special-version names come from Neon Tide's presets.rs (from the SixStarMods vehicle list); police markings and
+special-version parts from Neon Tide's builds.rs.
