@@ -75,3 +75,4 @@ special-version parts from Neon Tide's builds.rs.
 Item names and stack limits (data/item_data.json) are research from Vice Editor by iforgottosave (item_data.py).
 Gun finishes and extra parts (data/weapon_variants.json) come from Save Garage 1.42's gunvariants.py (NotHGM, GPL-3.0);
 the plate rule and the missed-event re-offer (method by eversi1ver, written up by Kumima) also from Save Garage 1.42.
+The full base-model vehicle compendium list (data/vehicle_compendium.json) is from Save Garage 1.42's vehicles_compendium.py.

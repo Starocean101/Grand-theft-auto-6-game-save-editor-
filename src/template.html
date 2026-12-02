@@ -277,6 +277,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="vmoddata">/*VMODS*/</script>
 <script type="application/json" id="itemdata">/*ITEMS*/</script>
 <script type="application/json" id="gvardata">/*GVAR*/</script>
+<script type="application/json" id="compdata">/*COMPENDIUM*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -295,6 +296,7 @@ G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
+G6.setCompendium(JSON.parse($("#compdata").textContent));
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -761,7 +763,7 @@ function pCredits() {
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
 <p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
 <p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
-<p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
+<p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
 <p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
 <p><b>StarOcean101's saves</b>: the Seafoam Gloss and Skydive Blue Gloss repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
 <p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
