@@ -657,7 +657,7 @@ function pLook(js) {
   return wardrobeCard(js) + wear + slots;
 }
 
-function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; look untested)">${L.map((x) => `<option value="${x.model}|preset:${x.preset}" title="${esc(x.about)}">${esc(x.name)} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
+function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; ★ = real parts known, others may look stock)">${L.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${esc(x.name)}${x.parts ? " ★ real look" : ""} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
 function verOpts(c) { return `<option value="">Standard</option>${(c && c.versions || []).map((v) => `<option value="${esc(v.id)}" title="${esc(v.about)}">${esc(v.name)}</option>`).join("")}`; }
 function modsCard(js) {
   let M; try { M = G6.vehicleMods(js); } catch (e) { return ""; }
