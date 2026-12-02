@@ -934,7 +934,12 @@ const G6 = (() => {
   const OWNED = "$0x6ebbccb1", JASON = joaat("player_jason");
   const ITEM_OF_MODEL = Object.fromEntries(Object.entries(ITEM_MODEL).map(([i, m]) => [m, Number(i) >>> 0]));
   const CONFIG_OF_MODEL = { devanity: -500396774, sentinelclassic2: 942392278, landstalker2: -1114240384, ganado: 1132238284, dominator7: 905431019, rumpo: 372818526 };
-  function canRegister(v) { const id = v && v.car && v.car.id; return !!(v && !v.owned && ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined); }
+  function canRegister(v) { const id = v && v.car && v.car.id, B = BUILDS.builds[id]; return !!(v && !v.owned && ((ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined) || (B && !B.air))); }
+  /* A car the game kept without owning it (the last one driven) is listed in ScriptVehicleTracking's ambient list with its
+     serial, the version it is ($0x... VehicleSpec: a standout's preset id) and its save key (the record's key). */
+  function ambientOf(js, key) { const r = trackingRoot(js); if (!r) return null; const o = r.reduce((x, y) => x[y], js.doc());
+    const L = o.$0x464def97 || []; const a = L.find((x) => x.$0x044dcf59 >>> 0 === key >>> 0);
+    return a ? { SerialNumber: a.$0xfc9de891, VehicleSpec: a.$0xfd11e25e, SaveKey: a.$0x044dcf59 } : null; }
   function appendToList(js, path, text) {
     const [k, s, e] = js.span(path), cur = dec.decode(js.buf.subarray(s, e)), inner = cur.slice(1, -1);
     js.replaceSpan(k, s, e, enc.encode(inner.trim() ? `[${inner},${text}]` : `[${text}]`));
@@ -992,8 +997,12 @@ const G6 = (() => {
     if (!v) throw new Error("no such vehicle");
     if (v.owned) throw new Error("this vehicle is already registered");
     if (!canRegister(v)) throw new Error("registering this model isn't supported yet");
-    addOwnedRow(js, v, v.car.id, place, seed);
-    return { n, model: v.car.name, who: place === "outside" ? "Jason" : "", where: vehicles(js)[n].where };
+    const id = v.car.id, B = BUILDS.builds[id], ex = {};
+    if (!(ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined)) { ex.item = B.item >>> 0; ex.cfg = B.config | 0; }
+    const amb = ambientOf(js, v.id); let special = "";
+    if (amb) { ex.cfg = amb.SerialNumber | 0; const pv = (BUILDS.presets || {})[hex8(amb.VehicleSpec >>> 0).slice(2)]; if (pv) { ex.preset = amb.VehicleSpec | 0; special = pv[1]; } }
+    addOwnedRow(js, v, id, place, seed, ex);
+    return { n, model: special || v.car.name, who: place === "outside" ? "Jason" : "", where: vehicles(js)[n].where, kept: !!amb };
   }
   /* Building a vehicle from its stock configuration. The build table (spec, configuration, row item and part list per
      model) is public research: the SaveRift vehicle generator (Malygos) and the native vehicle catalogue in
