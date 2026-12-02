@@ -1874,8 +1874,10 @@ const G6 = (() => {
       (set.$0x272d68ad || []).forEach((r, ri) => { const rid = r.$0xb96168ee && r.$0xb96168ee.$data ? parseInt(r.$0xb96168ee.$data, 16) >>> 0 : 0; items.push({ id: `${si}:${ri}`, label: nm(rid, `Category ${ci + 1} · challenge ${ri + 1}`), done: r.$0x5b6d61b8 === true }); }); }); }
     else if (key === "animals") { const have = compListed(js, 1); items = COMP_ANIMALS.map((h) => ({ id: h, label: nm(parseInt(h, 16), `Animal ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
     else if (key === "weapons") { const have = compListed(js, 5); items = COMP_WEAPONS.map(([h]) => ({ id: h, label: nm(parseInt(h, 16), `Weapon ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
-    else if (key === "vehicles") { const have = compListed(js, 3); items = []; for (const [page, , models] of COMP_PAGES) for (const m of models) { if (COMP_HELD.includes(m)) continue; const c = car(joaat(m));
-      items.push({ id: m, label: `${c ? c.name : pretty(m)} · ${page}`, done: have.has(joaat(COMP_GAMENAME[m] || m) >>> 0) }); } }
+    else if (key === "vehicles") { const have = compListed(js, 3), seen = new Set(); items = [];
+      for (const [page, , models] of COMP_PAGES) for (const m of models) { if (COMP_HELD.includes(m)) continue; const h = joaat(COMP_GAMENAME[m] || m) >>> 0, c = car(joaat(m)) || car(h); seen.add(h);
+        items.push({ id: m, label: `${c ? c.name : pretty(m)} · ${page}`, done: have.has(h) }); }
+      for (const h of have) if (!seen.has(h)) { const c = car(h); items.push({ id: hex8(h).slice(2), label: `${c ? c.name : name(h) ? pretty(name(h)) : hex8(h)} · studied (outside the 200)`, done: true }); } }
     else if (key === "magazines" || key === "styles" || key === "cardsets") {
       const list = key === "magazines" ? MAGAZINES : key === "styles" ? WATCHES : CARDS.map((h) => parseInt(h, 16) >>> 0);
       let T = null; try { T = collTable(js, key === "cardsets" ? "$0xa474d047" : "$0xbc515b02", ["$0x2c99b768", "$0xcab27d5f"]); } catch (e) {}
