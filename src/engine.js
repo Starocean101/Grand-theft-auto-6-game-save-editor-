@@ -786,7 +786,7 @@ const G6 = (() => {
     while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
     const plates = new Set(V.map((v) => v.plate)), A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let plate, n = id;
-    do { let t = ""; for (let i = 0, v = n; i < 6; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = "VC" + t; n = (n + 1) >>> 0; } while (plates.has(plate));
+    do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
     const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
     const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
     const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
@@ -820,6 +820,63 @@ const G6 = (() => {
     addOwnedRow(js, v, mid, place, seed);
     return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
   }
+  /* Items: every main-list row of a character's inventory (pocket, tools, ammo, safehouse storage, documents...) with the
+     game's stack limit for its slot. Names and limits are Vice Editor's research (iforgottosave). Our code. */
+  let ITEMDATA = { names: {}, limits: {}, pocket: [], storage: [], ammo: [] };
+  const SLOT_NAMES = { dfb35a06: "Pocket", c4de1c03: "Tools", b0117842: "Ammo", d140c7b7: "Safehouse storage", d7e2d44a: "Inventory" };
+  function itemName(h) { const x = ITEMDATA.names[hex8(h).slice(2)]; if (x) return x; const n = name(h >>> 0); return n ? pretty(n) : null; }
+  function itemLimit(h, slot) { const L = ITEMDATA.limits[hex8(h).slice(2)]; if (!L) return null; const v = L[hex8(slot).slice(2)]; return v === undefined ? null : v; }
+  function itemsOf(js, who) {
+    const nth = WHO_INV[who], v = invRaw(js, nth), out = [];
+    for (let r = 0; r < v.n(); r++) { if (v.kids(r).length) continue; const it = v.item(r), sl = v.slot(r), known = ITEMDATA.names[hex8(it).slice(2)], sn = SLOT_NAMES[hex8(sl).slice(2)] || (known ? "Other" : null);
+      if (!sn) continue;
+      const lim = itemLimit(it, sl);
+      out.push({ row: r, item: it, slot: sl, group: sn, name: itemName(it) || hex8(it), qty: v.qty(r), limit: lim, editable: lim !== 0 && lim !== 1 }); }
+    return out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+  }
+  function setItemQty(js, who, row, q) {
+    const nth = WHO_INV[who], v = invRaw(js, nth); q = Math.floor(Number(q));
+    if (!(q >= 1)) throw new Error("an amount is at least 1"); const lim = itemLimit(v.item(row), v.slot(row));
+    if (lim > 0 && q > lim) q = lim; if (q > 999999) q = 999999;
+    v.setQty(row, q); v.save(); return q;
+  }
+  function addPocketItem(js, who, item) {
+    const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === item >>> 0); if (!P) throw new Error("not a pocket item");
+    const nth = WHO_INV[who], v = invRaw(js, nth), lim = P[2] > 0 ? P[2] : 1;
+    for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0 && v.slot(r) === 0xdfb35a06) { v.setQty(r, lim); v.save(); return { name: P[1], qty: lim, added: false }; }
+    const root = charRoot(js, nth); if (!root) throw new Error("character root not found");
+    v.addRow(v.parentIndex(root), item >>> 0, 0xdfb35a06, lim); v.save(); return { name: P[1], qty: lim, added: true };
+  }
+  /* Missing ammo: a weapon without its ammo row has nothing to fire (launchers, and thrown weapons, which the game keeps
+     at the unowned-weapons slot and arms with an ammo row). Adds the row at the game's stack limit. */
+  const WEAPON_AMMO = [["launched_rpg", "ammo_launched_rpg"], ["launched_grenade", "ammo_launched_grenade"], ["compactgl", "ammo_launched_grenade"], ["homing", "ammo_launched_homing"],
+    ["speargun", "ammo_launched_spear"], ["thrown_grenade", "ammo_thrown_grenade"], ["thrown_bomb", "ammo_thrown_bomb"], ["thrown_molotov", "ammo_molotov"], ["thrown_flashbang", "ammo_thrown_flashbang"],
+    ["flare", "ammo_special_flare"], ["stungun", "ammo_special_stun"], ["coil", "ammo_special_stun"]];
+  function missingAmmo(js, who) {
+    const nth = WHO_INV[who], ped = js.block(K.PED_BLOCK)[K.PEDS][nth]; if (!ped || !ped.$0xc500ddf4) return [];
+    const specs = arr(ped.$0xc500ddf4.$0xbe8e255c).map((x) => name(Number(x) >>> 0) || "").filter(Boolean);
+    const v = invRaw(js, nth), have = new Set(); for (let r = 0; r < v.n(); r++) if (v.slot(r) === 0xb0117842) have.add(v.item(r));
+    const out = new Map();
+    for (const sp of specs) for (const [k, a] of WEAPON_AMMO) if (sp.includes(k)) { const h = joaat(a) >>> 0; if (!have.has(h) && !out.has(h)) {
+      const cap = (ITEMDATA.ammo.find((x) => parseInt(x[0], 16) >>> 0 === h) || [0, pretty(a), 5]); out.set(h, { item: h, name: cap[1], qty: cap[2], weapon: pretty(sp.replace(/^weaponspec_|_default$/g, "")) }); } }
+    return [...out.values()];
+  }
+  function addMissingAmmo(js, who) {
+    const list = missingAmmo(js, who); if (!list.length) return [];
+    const nth = WHO_INV[who], v = invRaw(js, nth), root = charRoot(js, nth); if (!root) throw new Error("character root not found");
+    const p = v.parentIndex(root); for (const a of list) v.addRow(p, a.item, 0xb0117842, a.qty); v.save();
+    return list.map((a) => `${a.name} ${a.qty}`);
+  }
+  /* Missed events (Save Garage 1.42 socialposts.py, method by eversi1ver on a GTA forum, written up by Kumima): the
+     Chapter 3 "1010 x Grotti Collab" is re-offered by marking its Snapmatic post read in ScriptSocialMedia's post table
+     (PostId 0x5f5eeb7e, PostStateFlags 0 -> 1). Tested in game, including on a save past the story. Our code. */
+  const MISSED = [{ key: "collab1010", post: 0x5f5eeb7e, name: "1010 x Grotti Collab", about: "Photograph five murals, enter 1010 at the keypad garage behind Slator Towing, win a '95 Grotti Cheetah and its garage." }];
+  function postsPath(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0x557e6aef); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x557e6aef", "$0x45a134ec", "$0x480afae2"]; }
+  function missedEvents(js) { const p = postsPath(js); const L = p ? p.reduce((o, k) => o && o[k], js.doc()) : null;
+    return MISSED.map((e) => { const i = Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === e.post) : -1;
+      return { ...e, slot: i, flags: i >= 0 ? Number(L[i].$0x56350faf) : null, state: i < 0 ? "not in this save yet" : Number(L[i].$0x56350faf) === 0 ? "missed" : "offered" }; }); }
+  function reofferEvent(js, key) { const e = missedEvents(js).find((x) => x.key === key); if (!e || e.slot < 0) throw new Error("that post isn't in this save (it appears from Chapter 3)");
+    const [kk, a, z] = js.span(postsPath(js).concat(e.slot, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode("1")); return e.name; }
   /* Replace a car in place: the record keeps its key (so the owned-list row, parking spot, owner and plate stay), its
      bytes become the new model (a copied record or a stock build), the row names the new model and serial, and the
      game's vehicle tracking (ScriptVehicleTracking: personal vehicle, parked position, last driven), which points at
@@ -837,13 +894,12 @@ const G6 = (() => {
     if (ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
-    const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.trim() || "VC";
+    const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
     let bytes = src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
-    if (src === "copy") { try { setPlate(js, n, plate); const r2 = js.block(K.VEH_BLOCK).$0x74b31be3[n], b2 = Uint8Array.from(arr(r2.$0x08ccb621), (x) => x & 255);
-      [kk, a, z] = js.span(base.concat("$0x5405a4f4")); js.replaceSpan(kk, a, z, enc.encode(String(crc32(b2)))); } catch (e) {} }
+    if (src === "copy") { try { setPlateRaw(js, n, plate); } catch (e) {} }
     // owned-list row: model item, serial; preset cleared
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, c, "$data"];
     const oldSerial = Number(js.tokens(P("$0x851442d9"))[link.i]);
@@ -1110,6 +1166,8 @@ const G6 = (() => {
     ["animals", "animalsdiscovered", "Animals", 100, 1, ["studied", "animals", ST_OWNER]],
   ];
   const OPTIONAL_FACTOR = f32(0.99);
+  let ONLY = null; // when set, the do* functions below only touch these item ids (strings)
+  const pick = (id) => !ONLY || ONLY.has(String(id));
   function overallOf(se) {
     let acc = 0;
     for (const [, q, , , w] of CHECKLIST) acc = f32(acc + f32(f32(w / 100) * f32(se.get(TP, q, ST_OWNER, 0) || 0)));
@@ -1150,7 +1208,7 @@ const G6 = (() => {
     0xa0cfdd13, 0xa3088621, 0xaaacf0cd, 0xb448a8a1, 0xba2d8fce, 0xc37fa272, 0xc7a54f5a, 0xe7db6b29, 0xea10142f];
   const CHAR_OWNER = { lucia: "charlucia", jason: "charjason" };
   function doMeditation(se, ch) {
-    const fresh = MED_SPOTS.filter((h) => !se.get(MED_BASE, h));
+    const fresh = MED_SPOTS.filter((h) => !se.get(MED_BASE, h) && pick(h));
     if (!fresh.length) return 0;
     fresh.forEach((h) => se.put(MED_BASE, h, ST_OWNER, true));
     const n = fresh.length, u = se.get("uniquemeditations") + n;
@@ -1171,7 +1229,7 @@ const G6 = (() => {
     const ALL = "basketballhoopalllocations", nums = Array.from({ length: 100 }, (_, i) => i);
     const fresh = {};
     for (const kind of ["hoopfound", "hoopscored"]) {
-      fresh[kind] = nums.filter((n) => !se.get(kind, `basketballhoop${n}`, ST_OWNER, false));
+      fresh[kind] = nums.filter((n) => !se.get(kind, `basketballhoop${n}`, ST_OWNER, false) && pick(n));
       fresh[kind].forEach((n) => se.put(kind, `basketballhoop${n}`, ST_OWNER, true));
       if (!fresh[kind].length) continue;
       se.add(kind, ALL, ST_OWNER, fresh[kind].length);
@@ -1221,7 +1279,7 @@ const G6 = (() => {
     return out;
   }
   const ACT_DO = {
-    videogames(se) { let n = 0; for (const g of ARCADE_GAMES) if (!se.get("started", 0, g)) { se.put("started", 0, g, true); n++; } if (n) se.put("started", 0, "arcadegameany", true); return actCounter(se, "videogames", n); },
+    videogames(se) { let n = 0; for (const g of ARCADE_GAMES) if (!se.get("started", 0, g) && pick(g)) { se.put("started", 0, g, true); n++; } if (n) se.put("started", 0, "arcadegameany", true); return actCounter(se, "videogames", n); },
     races(se) {
       let n = 0;
       for (const r of RACE_IDS) if (!se.get("raceswon", r)) { n++; se.put("raceswon", r, ST_OWNER, 1); se.add("racesplayed", r, ST_OWNER, 1); }
@@ -1233,7 +1291,7 @@ const G6 = (() => {
       }
       return actCounter(se, "races", n);
     },
-    racechallenges(se) { let n = 0; for (const c of RACE_CHALLENGES) if (se.get("highestmedal", c) < 3) { n++; se.put("highestmedal", c, ST_OWNER, 3); } return actCounter(se, "racechallenges", n); },
+    racechallenges(se) { let n = 0; for (const c of RACE_CHALLENGES) if (se.get("highestmedal", c) < 3 && pick(c)) { n++; se.put("highestmedal", c, ST_OWNER, 3); } return actCounter(se, "racechallenges", n); },
     shootingranges(se) {
       const before = new Map(), after = new Map();
       for (const [, rng, tier] of SR_COURSES) {
@@ -1256,11 +1314,12 @@ const G6 = (() => {
         if (se.get(base) < n) se.put(base, 0, ST_OWNER, n);
       return actCounter(se, "shootingranges", goldNew);
     },
-    pool(se) { let n = 0; for (const v of POOL_VENUES) if (!se.get(0x68ea5b9f, v)) { n++; se.put(0x68ea5b9f, v, ST_OWNER, true); se.add("gameswon", v, ST_OWNER, 1); } se.add("gameswon", "pool", ST_OWNER, n); se.add("gamesstarted", "pool", ST_OWNER, n); return actCounter(se, "pool", n); },
-    minigolf(se) { let n = 0; for (const o of ["frontieradventuregolf", "kinggatoradventuregolf"]) if (!se.get("coursecompleted", 0, o)) { n++; se.put("coursecompleted", 0, o, true); se.add("gamescompleted", "holes18", o, 1); } se.add("gamescompleted", "holes18", ST_OWNER, n); se.add("gamesstarted", "holes18", ST_OWNER, n); return actCounter(se, "minigolf", n); },
+    pool(se) { let n = 0; for (const v of POOL_VENUES) if (!se.get(0x68ea5b9f, v) && pick(v)) { n++; se.put(0x68ea5b9f, v, ST_OWNER, true); se.add("gameswon", v, ST_OWNER, 1); } se.add("gameswon", "pool", ST_OWNER, n); se.add("gamesstarted", "pool", ST_OWNER, n); return actCounter(se, "pool", n); },
+    minigolf(se) { let n = 0; for (const o of ["frontieradventuregolf", "kinggatoradventuregolf"]) if (!se.get("coursecompleted", 0, o) && pick(o)) { n++; se.put("coursecompleted", 0, o, true); se.add("gamescompleted", "holes18", o, 1); } se.add("gamescompleted", "holes18", ST_OWNER, n); se.add("gamesstarted", "holes18", ST_OWNER, n); return actCounter(se, "minigolf", n); },
     drones(se) {
       let routes = 0, found = 0;
       for (const v of DRONE_VENUES) {
+        if (!pick(v)) continue;
         if (!se.get("found", 0, v)) { found++; se.put("found", 0, v, true); }
         let k = 0;
         for (const r of ["routea", "routeb", "routec"]) { if (!se.get("completionstate", r, v)) { k++; se.put("completionstate", r, v, 1); } if (se.get("attempts", r, v) < 1) se.put("attempts", r, v, 1); }
@@ -1301,6 +1360,7 @@ const G6 = (() => {
     const types = new Set(); lines.forEach((l) => ROB_LINES[l][3].forEach((t) => types.add(t)));
     const want = new Map();
     for (const [h, typ, large] of ROB_LOCS) {
+      if (!pick(h)) continue;
       const id = parseInt(h, 16) >>> 0;
       if (types.has(typ)) want.set(id, (want.get(id) || 0) | R_HIT | R_FULL);
       if (lines.includes("vaults") && large && ROB_TYPES[typ][1] === "bankrobbery") want.set(id, (want.get(id) || 0) | R_HIT | R_VAULT);
@@ -1334,7 +1394,7 @@ const G6 = (() => {
     if (!b || !Array.isArray(b.$0x0d01aa6b)) throw new Error("no challenges in this save");
     const base = ["CodeSaveBlocks", k, K.WRAP, "$0x3000010d", "$0x0d01aa6b"], todo = [];
     b.$0x0d01aa6b.forEach((set, si) => { const sid = parseInt(set.$0xe3232852.$data, 16) >>> 0; if (!CH_CATS.includes(sid)) return;
-      (set.$0x272d68ad || []).forEach((r, ri) => { if (r.$0x5b6d61b8 !== true) todo.push([si, ri, sid]); }); });
+      (set.$0x272d68ad || []).forEach((r, ri) => { if (r.$0x5b6d61b8 !== true && pick(`${si}:${ri}`)) todo.push([si, ri, sid]); }); });
     if (!todo.length) return 0;
     for (const [si, ri] of todo.slice().reverse()) {
       const p = base.concat(si, "$0x272d68ad", ri);
@@ -1369,7 +1429,7 @@ const G6 = (() => {
     return new Set(arr(e && e.$0x872289a1).map((x) => Number(x) >>> 0));
   }
   function doAnimals(se, js) {
-    const have = compListed(js, 1), add = COMP_ANIMALS.map((h) => parseInt(h, 16) >>> 0).filter((h) => !have.has(h));
+    const have = compListed(js, 1), add = COMP_ANIMALS.filter(pick).map((h) => parseInt(h, 16) >>> 0).filter((h) => !have.has(h));
     if (!add.length) return 0;
     compAppend(js, 1, add, 1);
     se.add("studied", "animals", ST_OWNER, add.length); se.add("studied", 0x4fa68fa3, ST_OWNER, add.length);
@@ -1377,7 +1437,7 @@ const G6 = (() => {
     return add.length;
   }
   function doWeapons(se, js) {
-    const have = compListed(js, 5), add = COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c]).filter(([h]) => !have.has(h));
+    const have = compListed(js, 5), add = COMP_WEAPONS.filter(([h]) => pick(h)).map(([h, c]) => [parseInt(h, 16) >>> 0, c]).filter(([h]) => !have.has(h));
     if (!add.length) return 0;
     compAppend(js, 5, add.map((x) => x[0]), 1);
     se.add("studied", "weapons", ST_OWNER, add.filter((x) => x[1] >= 1).length);
@@ -1388,7 +1448,7 @@ const G6 = (() => {
   function doVehicleComp(se, js) {
     const have = compListed(js, 3), base = se.get("studied", 0x2b12592f), need = Math.max(0, 200 - base);
     const keyOf = (m) => joaat(COMP_GAMENAME[m] || m) >>> 0;
-    const pool = []; for (const [, q, models] of COMP_PAGES) for (const m of models) if (!COMP_HELD.includes(m) && !have.has(keyOf(m))) pool.push([m, q]);
+    const pool = []; for (const [, q, models] of COMP_PAGES) for (const m of models) if (!COMP_HELD.includes(m) && !have.has(keyOf(m)) && pick(m)) pool.push([m, q]);
     const add = pool.slice(0, need);
     if (!add.length) return 0;
     compAppend(js, 3, add.map(([m]) => keyOf(m)), 1);
@@ -1430,6 +1490,8 @@ const G6 = (() => {
   const CARDS = ["00f01fa2","02d39699","0343c784","048d7be0","049e23a3","050c218c","06c445b2","077e70f7","08c8f7c2","08fb3d65","092176f0","0a211716","0ae56874","0b5e4e80","0c8425d7","0d803ab7","0da43565","0db76332","0de8779b","0ec8cc84","0f292365","0f489d54","1012f014","10154655","106d0e1a","109d60e4","10f2c7c7","133604f0","137b77d0","13947c0a","1400ef20","1448d99e","14bd4f01","14ce6f2d","1510a096","153b7d71","154ab3df","15b41cd5","15dd4bcb","165485f2","16d5af68","176224ac","189e765a","18c5df20","1901834a","192e1dd8","19d57817","1a078da5","1b8aba5c","1be6ce57","1d4206b7","1d782bea","1db04e77","1ef84be7","1f241309","1f9efe8f","20440a6a","20736295","21224c7f","220e9418","22364108","232a8d5d","23be296f","24d59d1c","24de9824","263f5855","2643e352","2703387e","2a1f8754","2a4de7b5","2a7ad729","2b088cfb","2b282f5d","2bf4af29","2d2fae79","2df1f57b","2e054e23","2e092ba0","2e58cad9","2e5df19d","2e76183b","2ea8a406","2ea8be21","2f888f16","2f98ba8e","2fa55a7c","2fdd616b","2feda9f6","2ff95c91","2ffc0d8f","303b5db5","30545cfb","305ea4a2","30996ab4","30c0b846","31934269","3271ab33","32e13752","32f3cd36","331a3317","33e24a63","340f43ae","341ce88d","34ddead6","351ae1d5","352aec78","36e3667a","36e8d5b3","376eba26","3828bd3a","386388c3","386b274a","398583c2","39e106d7","39fb6a26","3b6d2154","3cb89cae","3dacd128","3df219a7","3f354d82","3ff90023","3ffcccce","4050b116","407d7114","40dcd84c","41af7863","41d0bdf5","42343ab7","42eddfca","431072a0","435704f8","43b480e2","43f750a4","4405a8d8","4459b221","445f338f","44dae8b3","453d6953","455a340e","45c614ed","46288c46","4657c20f","46a57460","46c45c76","470093f0","4850c2f2","48941959","48f7bcd2","4ac7f0df","4af76a4f","4bccff6b","4c36ff68","4cb81f91","4ce552cf","4d01e51d","4d3f38a3","4de89038","4e613e05","4ee46f64","4f1062af","4f602f8c","500f931f","50679dce","508153b4","50cdf5cf","50f1e1ad","5140ad28","514a3436","514c6370","51f0c6dd","5300b78e","5419be28","55600f1e","56932e79","571f0c03","579de0e2","57bfd80f","57d4bf08","58309dfa","587acc34","59c57d17","5b41c467","5bb7ec56","5bc358b9","5be3221a","5bfc8b0a","5c5ff1a6","5c8e41ce","5d52749e","5db33c04","5e5bc632","5eab2610","5ecd5d10","5f09452e","5fa2c633","5fc2e954","603cd250","6107c6d0","61928faa","6203180e","620d0c57","627feb34","62a4557c","62afce89","62c191a7","64ef2d07","6594783f","6659d2bf","66f11953","673ef516","6789b250","67dc8559","6940ca38","69818e68","6a66b4b9","6a80ceaf","6b661eaf","6b6f10f7","6b9ec648","6ba59690","6c608f07","6c6e29d4","6d5f84e8","6e1772d4","6f06a3da","6f1cd701","6fc07d27","7020e158","708daff3","70aea6d9","71eaf1c2","721099cd","72ee9d8f","7324880e","7329b6ad","7341ab52","73d11232","74314490","7578d8bb","75e96e06","763592f8","776dea32","77e5e66a","77f0b5cc","7818f724","78922e61","799ee75e","79a860b4","79c3abc4","7a2ad505","7bff2e99","7c92a41b","7d4b1705","7e7c2259","7f0a9519","7fb140e2","800d7c8a","814bde98","81c6da2c","8233cd45","828862ba","82e1fe79","830f3ee3","83c356b6","841cceb8","855fa773","85ea4553","86b8fb8b","87046b41","87b4e7f1","88b7b6d9","89826a64","8997d8ce","8a0d4170","8a56e7a3","8b433016","8c307541","8c87e1d5","8cffb5bf","8d7539a8","8dfec2d8","8e68a5d2","905b2dc8","90e341ef","912ad862","91de8e2a","9243f182","93b99652","94169672","9780fc9d","97a50bc8","97c73a3b","9878a8d4","995a0d10","9a0d66b5","9a2458bb","9ac312b5","9b7e440b","9bbd9a9c","9c302718","9c327f87","9d541504","9d8a7381","9da2089c","9e5de013","9e8c5f38","9ecc9b92","9f0d8320","9fea54ae","a059e3de","a12d802f","a1397659","a18a53f9","a267245f","a31a4dd7","a36d8c59","a37bf492","a6eea6bc","a7eefdc2","a8870043","a88eb28c","a8f8a6b2","a90e42dc","a9660de6","a9f8ab84","aab63b7d","aaf44d24","abdc90aa","ac419293","ac7088f0","ad78c423","adcf3fc2","af16bad8","af4edfa8","afa41321","afa50449","afc55da3","afd5868d","b02cc92c","b071fa32","b0eaa998","b1a147ee","b20e375c","b3760039","b3d1bde1","b4a5d204","b51c2cef","b5484e80","b59983a5","b60960ed","b6e7969f","b70f8a81","b7e92849","b95194d0","b994ccef","ba057c5c","badd9b00","baf7745a","bb862ca0","bc824dfc","bd3486bd","bdb9f6d0","bf3ea6e9","bfb94f95","bfd206fb","bfdb61e1","c0172b83","c0216890","c12ca6ff","c15610e6","c15aa621","c1b9a927","c2116bb5","c30be253","c3f6e7a3","c4c45597","c4dde9b0","c573f8fd","c6181e1e","c6d35567","c6d47706","c6f36a5e","c7e45d2f","c8d653ae","c8ea9878","c9053093","c9564945","c95e17b4","c9d2ce29","ca34b660","ca690080","cbbb99ae","cca8c342","cce23291","cd135d16","ce29e394","ce5e68e1","cf7537e3","cfdb45fa","d042a161","d0a624a5","d1c83399","d274f429","d2a4f27f","d3a2f817","d41f1c72","d477ad69","d4fbc37a","d54d51bd","d5b89747","d5badc22","d9558bac","d98cf3c8","da4ef492","da632e8f","dacfae14","db26cc1d","dc287a59","dd120c4f","dd3d61eb","dd6228aa","ddb0cb10","ddb90a80","df3c54c5","dfdfbb20","e02065d5","e08f15a2","e1b971f4","e1d7e82f","e1e95d20","e23e1294","e24d3dec","e2e8ad2e","e31bef60","e33a6d7a","e3f4df6e","e49629b7","e5ee1416","e7937d92","e7e860ff","e8031239","ea22b147","ea68dcf2","eabd9406","ebd4f621","ec773775","ed13c814","eea3bcf7","eeb227a7","ef22a845","ef358d87","ef711b98","ef91f4b2","f0531458","f0a0ce00","f0c56036","f10cc09c","f114c845","f1d4484b","f2cc2369","f4b78cdd","f4d87bb4","f50a7b2f","f55317af","f6895f6b","f694607c","f69a5487","f86da63b","f8860e6b","f9675d91","f96fde74","f9facab0","fa9daf56","fabee403","fb848249","fd33c453","fd41e095","ff358ccb","ff938ecf","fff7d795"];
   const MAGAZINES = ["cars", "conspiracy", "fishing", "fitness", "guns", "prepper", "superrich", "wealth"].map((t) => joaat("collectiblemagazine" + t) >>> 0).concat([0xbddb04f2]);
   const WATCHES = [["blancgiroux", 12], ["crowex", 13], ["novak", 9]].flatMap(([b, n]) => Array.from({ length: n }, (_, i) => joaat(`watch${b}${String(i + 1).padStart(3, "0")}`) >>> 0));
+  const MAG_LABELS = ["Cars", "Conspiracy", "Fishing", "Fitness", "Guns", "Prepper", "Super Rich", "Wealth", "Comic"].map((x) => `${x} magazine`);
+  const WATCH_LABELS = [["Blanc Giroux", 12], ["Crowex", 13], ["Novak", 9]].flatMap(([b, n]) => Array.from({ length: n }, (_, i) => `${b} watch ${i + 1}`));
   function collTable(js, key, cols) {
     const k = js.codeIndex(0xe4fcc5fa), T = k < 0 ? null : (js.block(0xe4fcc5fa) || {})[key];
     if (!T) throw new Error("no collectibles table in this save");
@@ -1450,16 +1512,16 @@ const G6 = (() => {
   }
   function lineValue(se, q, of) { const p = se.get(TP, q, ST_OWNER, 0); return Math.round((p * of) / 100); }
   function doMagazines(se, js) {
-    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, MAGAZINES, { $0xa7cc5745: 1, $0xcab27d5f: 5 });
+    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, MAGAZINES.filter(pick), { $0xa7cc5745: 1, $0xcab27d5f: 5 });
     if (!n) return 0; T.save(); se.put(TP, "booksandmagazines", ST_OWNER, pct32(lineValue(se, "booksandmagazines", 30) + n, 30)); return n;
   }
   function doWatches(se, js) {
-    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, WATCHES, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 });
+    const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, WATCHES.filter(pick), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 });
     if (!n) return 0; T.save(); se.add("numcollected", "collectibles", ST_OWNER, n); se.put(TP, "styles", ST_OWNER, pct32(lineValue(se, "styles", 70) + n, 70)); return n;
   }
   function doCards(se, js) {
     const T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe"]);
-    const n = markFound(T, CARDS.map((h) => parseInt(h, 16)), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5, $0x69e24cfe: 1 });
+    const n = markFound(T, CARDS.filter(pick).map((h) => parseInt(h, 16)), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5, $0x69e24cfe: 1 });
     if (!n) return 0; T.save(); se.add("numcollected", "collectibles", ST_OWNER, n); se.add("numcollected", "collectiblecards", ST_OWNER, n);
     const left = CARDS.some((h) => (T.pos.get(parseInt(h, 16) >>> 0) || []).some((i) => Number(T.c.$0xcab27d5f[i]) !== 5));
     if (!left) se.put(TP, "soldsportscards", ST_OWNER, pct32(15, 15));
@@ -1513,12 +1575,48 @@ const G6 = (() => {
     });
     return { lines, overall: se.get(TP, 0, ST_OWNER, null), computed: overallOf(se) };
   }
+  /* Each checklist line's own items, with what this save says about each (view), and which can be ticked one by one. */
+  const pretty = (x) => String(x).replace(/^discoverable_name_|^weaponkit_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const PICKABLE = new Set(["meditation", "hoops", "videogames", "racechallenges", "pool", "minigolf", "drones", "challenges", "animals", "weapons", "vehicles", "magazines", "styles", "cardsets", "bankjobs", "paydayloans", "smashngrabs", "stickups", "vaults"]);
+  function completionItems(js, key) {
+    const se = new StatEdit(js), H = (h) => (typeof h === "number" ? hex8(h).slice(2) : h);
+    const nm = (h, fb) => { const x = typeof h === "number" ? name(h >>> 0) : null; return x ? pretty(x) : fb; };
+    let items = null;
+    if (key === "meditation") items = MED_SPOTS.map((h, i) => ({ id: h, label: `Meditation spot ${i + 1}`, done: !!se.get(MED_BASE, h) }));
+    else if (key === "hoops") items = Array.from({ length: 100 }, (_, n) => ({ id: n, label: `Hoop ${n + 1} · ${pretty((HOOP_COUNTY[n] || "").replace("basketballhoops", "").replace("county", ""))} County`, done: !!se.get("hoopscored", `basketballhoop${n}`, ST_OWNER, false) }));
+    else if (key === "videogames") items = ARCADE_GAMES.map((g) => ({ id: g, label: pretty(g.replace("arcadegame", "")), done: !!se.get("started", 0, g) }));
+    else if (key === "races") items = RACE_IDS.map((r, i) => ({ id: r, label: nm(r, `Race ${i + 1}`), done: se.get("raceswon", r) > 0 }));
+    else if (key === "racechallenges") items = RACE_CHALLENGES.map((c, i) => ({ id: c, label: typeof c === "string" ? pretty(c) : nm(c, `Race challenge ${i + 1}`), done: se.get("highestmedal", c) >= 3 }));
+    else if (key === "shootingranges") items = SR_COURSES.map(([v, r, t]) => ({ id: `${r}|${t}`, label: `${pretty(v)} · ${pretty(r.replace(v, "").replace("range", ""))} · ${t}`, done: se.get("highestmedal", t, r) >= 3 }));
+    else if (key === "pool") items = POOL_VENUES.map((v, i) => ({ id: v, label: typeof v === "string" ? pretty(v.replace("pool", "")) : `Venue ${i + 1}`, done: !!se.get(0x68ea5b9f, v) }));
+    else if (key === "minigolf") items = ["frontieradventuregolf", "kinggatoradventuregolf"].map((o) => ({ id: o, label: pretty(o.replace("adventuregolf", " Adventure Golf")), done: !!se.get("coursecompleted", 0, o) }));
+    else if (key === "drones") items = DRONE_VENUES.map((v) => ({ id: v, label: `${pretty(v)} · 3 routes`, done: ["routea", "routeb", "routec"].every((r) => se.get("completionstate", r, v)) }));
+    else if (key === "challenges") { const b = js.block(0x3000010d); items = []; (b && b.$0x0d01aa6b || []).forEach((set, si) => { const sid = parseInt(set.$0xe3232852.$data, 16) >>> 0; const ci = CH_CATS.indexOf(sid); if (ci < 0) return;
+      (set.$0x272d68ad || []).forEach((r, ri) => { const rid = r.$0xb96168ee && r.$0xb96168ee.$data ? parseInt(r.$0xb96168ee.$data, 16) >>> 0 : 0; items.push({ id: `${si}:${ri}`, label: nm(rid, `Category ${ci + 1} · challenge ${ri + 1}`), done: r.$0x5b6d61b8 === true }); }); }); }
+    else if (key === "animals") { const have = compListed(js, 1); items = COMP_ANIMALS.map((h) => ({ id: h, label: nm(parseInt(h, 16), `Animal ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
+    else if (key === "weapons") { const have = compListed(js, 5); items = COMP_WEAPONS.map(([h]) => ({ id: h, label: nm(parseInt(h, 16), `Weapon ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
+    else if (key === "vehicles") { const have = compListed(js, 3); items = []; for (const [page, , models] of COMP_PAGES) for (const m of models) { if (COMP_HELD.includes(m)) continue; const c = car(joaat(m));
+      items.push({ id: m, label: `${c ? c.name : pretty(m)} · ${page}`, done: have.has(joaat(COMP_GAMENAME[m] || m) >>> 0) }); } }
+    else if (key === "magazines" || key === "styles" || key === "cardsets") {
+      const list = key === "magazines" ? MAGAZINES : key === "styles" ? WATCHES : CARDS.map((h) => parseInt(h, 16) >>> 0);
+      let T = null; try { T = collTable(js, key === "cardsets" ? "$0xa474d047" : "$0xbc515b02", ["$0x2c99b768", "$0xcab27d5f"]); } catch (e) {}
+      items = list.map((h, i) => ({ id: key === "cardsets" ? CARDS[i] : h, label: key === "magazines" ? (MAG_LABELS[i] || `Magazine ${i + 1}`) : key === "styles" ? WATCH_LABELS[i] : nm(h, `Card ${i + 1}`), done: !!T && (T.pos.get(h >>> 0) || []).some((j) => Number(T.c.$0xcab27d5f[j]) === 5), here: !!T && T.pos.has(h >>> 0) }));
+      items = items.filter((x) => x.here || x.done);
+    }
+    else if (ROB_LINES[key]) { const D = js.block(0x940e954d), st = new Map(((D && D.$0xe7c7e525) || []).map((e) => [parseInt(e.$0xacec22be.$data, 16) >>> 0, Number(e.$0x56df0684)]));
+      const types = new Set(ROB_LINES[key][3]); const bit = key === "vaults" ? R_VAULT : R_FULL;
+      items = ROB_LOCS.filter(([, typ, large]) => (key === "vaults" ? large && ROB_TYPES[typ][1] === "bankrobbery" : types.has(typ))).map(([h, typ], i) => ({ id: h, label: `${pretty(typ)} location ${i + 1}`, done: !!((st.get(parseInt(h, 16) >>> 0) || 0) & bit) })); }
+    if (!items) return null;
+    return { key, pickable: PICKABLE.has(key), items: items.map((x) => ({ id: String(x.id), label: x.label, done: !!x.done })) };
+  }
   function complete(js, keys, opts = {}) {
     const ch = opts.character === "jason" ? "jason" : "lucia", se = new StatEdit(js), done = [], robs = [];
+    const only = opts.only || null;
     for (const key of keys) {
       if (!DOABLE[key]) throw new Error(`${key} can't be completed yet`);
       let n;
       if (ROB_LINES[key]) { robs.push(key); continue; }
+      ONLY = only && only[key] ? new Set(only[key].map(String)) : null;
       if (key === "magazines") n = doMagazines(se, js);
       else if (key === "cardsets") n = doCards(se, js);
       else if (key === "styles") n = doWatches(se, js);
@@ -1533,7 +1631,8 @@ const G6 = (() => {
       else n = ACT_DO[key](se);
       done.push([key, n]);
     }
-    if (robs.length) done.push(["robberies", doRobberies(se, js, robs)]);
+    ONLY = only && robs.some((k) => only[k]) ? new Set(robs.flatMap((k) => (only[k] || []).map(String))) : null;
+    try { if (robs.length) done.push(["robberies", doRobberies(se, js, robs)]); } finally { ONLY = null; }
     const r = finishEdit(js, se);
     return { done, ...r };
   }
@@ -1723,6 +1822,35 @@ const G6 = (() => {
     if (S.row >= 0) { const t = js.tokens(path); t[S.row] = String(t[S.row].startsWith("-") ? part | 0 : part >>> 0); js.setTokens(path, t); return { weapon: W.label, slot: S.slotName, from: S.partName, to: o.name }; }
     const v = invRaw(js, W.rec); v.addRow(v.parentIndex(v.guid(W.kitRow)), part >>> 0, slot >>> 0, 1, true); v.save();
     return { weapon: W.label, slot: S.slotName, from: "", to: o.name };
+  }
+  /* Gun finishes (camos and kits) and extra parts, on guns a character owns: a finish is another kit row under the weapon
+     row in the gun's kit slot (1, not equipped); an extra part goes under the gun's default kit (1, not equipped).
+     Which finishes and parts each gun takes is Save Garage 1.42's table (gunvariants.py, NotHGM, GPL-3.0), read from
+     game-written saves; "named" finishes are ones the game names that no save showed. Not tested on a PS5. Our code. */
+  let GVAR = { kitSlot: {}, variants: {}, named: {}, extra: {} };
+  function finishPlan(js, who, named) {
+    const nth = WHO_INV[who], k = js.codeIndex(K.PED_BLOCK), ped = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[nth];
+    if (!ped || !ped.$0xc500ddf4) return { rows: [], guns: [] };
+    const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, nth, ...r];
+    const par = js.tokens(P(MONEY.PARENTS, "$data")), cat = js.tokens(P(K.INV, K.CAT, "$data")), it = js.tokens(P(K.INV, K.ITEM, "$data")), sl = js.tokens(P(K.INV, K.OWNER, "$data")), gd = js.tokens(P(K.INV, K.ID, "$data"));
+    const wg = js.tokens(P("$0xc500ddf4", K.ID, "$data")), wi = js.tokens(P("$0xc500ddf4", K.ITEM, "$data")), ws = js.tokens(P("$0xc500ddf4", K.OWNER, "$data"));
+    const kids = (g) => { const pi = par.indexOf(g), o = []; if (pi < 0) return o; cat.forEach((c, i) => { if (Number(c) === pi) o.push(i); }); return o; };
+    const rows = [], guns = new Set(), OWN = joaat("slotid_owned_weapons_0") >>> 0;
+    wi.forEach((x, w) => { if (Number(ws[w]) >>> 0 !== OWN) return; const h = hex8(Number(x) >>> 0).slice(2), ks = GVAR.kitSlot[h]; const ch = kids(wg[w]), have = new Set(ch.map((i) => Number(it[i]) >>> 0));
+      if (ks && ch.every((i) => hex8(Number(sl[i]) >>> 0).slice(2) === ks)) {
+        const list = ((GVAR.variants[h] || [0, []])[1]).concat(named ? GVAR.named[h] || [] : []);
+        for (const f of list) { const fh = parseInt(f, 16) >>> 0; if (have.has(fh)) continue; have.add(fh); rows.push({ parent: wg[w], item: fh, slot: parseInt(ks, 16) >>> 0, kind: "finish", gun: h }); guns.add(h); } }
+      const em = GVAR.extra[h];
+      if (em) { const kr = ch.find((i) => Number(it[i]) >>> 0 === parseInt(em[0], 16) >>> 0); if (kr !== undefined) { const mh = new Set(kids(gd[kr]).map((i) => Number(it[i]) >>> 0));
+        for (const [m, ms] of em[1]) { const mm = parseInt(m, 16) >>> 0; if (mh.has(mm)) continue; mh.add(mm); rows.push({ parent: gd[kr], item: mm, slot: parseInt(ms, 16) >>> 0, kind: "part", gun: h }); guns.add(h); } } } });
+    return { rows, guns: [...guns] };
+  }
+  function gunFinishes(js) { return ["jason", "lucia"].map((who) => { const a = finishPlan(js, who, false), b = finishPlan(js, who, true);
+    return { who, finishes: a.rows.filter((r) => r.kind === "finish").length, parts: a.rows.filter((r) => r.kind === "part").length, named: b.rows.length - a.rows.length, guns: b.guns.length }; }); }
+  function addFinishes(js, who, named = false) {
+    const plan = finishPlan(js, who, named); if (!plan.rows.length) return { finishes: 0, parts: 0 };
+    const v = invRaw(js, WHO_INV[who]); for (const r of plan.rows) v.addRow(v.parentIndex(r.parent), r.item, r.slot, 1, false); v.save();
+    return { finishes: plan.rows.filter((r) => r.kind === "finish").length, parts: plan.rows.filter((r) => r.kind === "part").length, guns: plan.guns.length };
   }
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
@@ -2037,7 +2165,36 @@ const G6 = (() => {
     js.replaceSpan(kk, a, z, enc.encode(`[${keep.map((k) => `{"$0x65121749":{"$data":"${k.$0x65121749.$data}"},"$0x3eaddcd7":{"$data":"${k.$0x3eaddcd7.$data}"}}`).join(",")}]`));
     const l = garmentLabel(item); return l ? l.name : hex8(item);
   }
+  /* A plate is 8 positions: a left half (1-3, padded), the emblem (2 blanks), a right half that must be a full 3. The
+     game reads a blank last position as "no plate" and shows the car's registered plate instead (Save Garage 1.42,
+     tested in game), so "ABC 12" or "ABC" would never show. A plate without a space fills the right half first. */
+  function plateLayout(text) {
+    const t = String(text).toUpperCase().trim().replace(/\s+/g, " ");
+    if (!/^[A-Z0-9 ]{1,7}$/.test(t)) throw new Error("a plate is letters and digits: up to 3, a space, then 3 (like LUC 123)");
+    let L, R; if (t.includes(" ")) { const parts = t.split(" "); if (parts.length !== 2) throw new Error("one space at most, between the two halves"); [L, R] = parts; }
+    else { if (t.length > 6) throw new Error("6 characters at most without a space"); R = t.slice(-3); L = t.slice(0, -3); }
+    if (R.length !== 3) throw new Error("the right half needs exactly 3 characters, or the game drops the plate and shows the registered one");
+    if (!L.length || L.length > 3) throw new Error("the left half is 1 to 3 characters");
+    return L.padEnd(3, " ") + "  " + R;
+  }
+  function setPlateRaw(js, n, plate) {
+    const path = vehPath(js, n), toks = js.tokens(path);
+    const raw = Uint8Array.from(toks, (x) => Number(x) & 255);
+    const pf = vehRecord(raw).fields.find((f) => f.id === 7);
+    if (!pf || pf.size !== 8) throw new Error("this vehicle has no 8-character plate field");
+    const old = dec.decode(raw.subarray(pf.off, pf.off + 8));
+    for (let i = 0; i < 8; i++) { toks[pf.off + i] = String(plate.charCodeAt(i)); raw[pf.off + i] = plate.charCodeAt(i); }
+    js.setTokens(path, toks);
+    const crcPath = path.slice(0, -2).concat("$0x5405a4f4"), cur = js.block(K.VEH_BLOCK).$0x74b31be3[n].$0x5405a4f4;
+    if (cur !== undefined) { const c = crc32(raw); const [kk, a, z] = js.span(crcPath); js.replaceSpan(kk, a, z, enc.encode(String(cur < 0 ? c | 0 : c))); }
+    return old;
+  }
+  function plateReverts(p) { return typeof p === "string" && p.length === 8 && p[7] === " "; }
   function setPlate(js, n, text) {
+    const plate = plateLayout(text), old = setPlateRaw(js, n, plate);
+    return { old: old.trimEnd(), new: plate };
+  }
+  function setPlateOld(js, n, text) {
     const t = String(text).toUpperCase();
     if (!/^[A-Z0-9 ]{1,8}$/.test(t)) throw new Error("a plate is up to 8 letters, digits or spaces");
     const path = vehPath(js, n), toks = js.tokens(path);
@@ -2120,7 +2277,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

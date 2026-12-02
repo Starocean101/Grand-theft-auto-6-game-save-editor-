@@ -87,3 +87,9 @@ restart the game.
 
 ## License
 GPL-3.0 (see LICENSE and NOTICE).
+
+## Added 2026-12-02
+- **Items tab**: every pocket item, tool, ammo type and safehouse-storage item per character with the game's stack limit; edit amounts; add pocket items (Adrenaline 3, Zombix 5, cigarettes 40...).
+- **Missing ammo**: launchers and thrown weapons have nothing to fire without an ammo row; one button adds RPG, grenade launcher, speargun, frag, sticky bomb, molotov and flash grenade rows at the game's limits.
+- **100% tab**: sections side by side on tablets; every line opens to its own items (hoops, races, animals, vehicles, cards, robbery locations...) with what the save says about each; tick items and complete just those.
+- **Gun finishes & extra parts** (Save Garage 1.42's table), **missed event** re-offer (1010 x Grotti Collab, tested in game), and the **plate rule** (right half must be a full 3 or the game shows the registered plate).

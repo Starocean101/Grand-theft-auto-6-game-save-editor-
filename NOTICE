@@ -71,3 +71,7 @@ The mod-shop option lists in data/vehicle_mods.json (part ids grouped into the g
 are research from Vice Editor by iforgottosave (vehicle_parts_data.py), credited here; the code using them is ours.
 Special-version names come from Neon Tide's presets.rs (from the SixStarMods vehicle list); police markings and
 special-version parts from Neon Tide's builds.rs.
+
+Item names and stack limits (data/item_data.json) are research from Vice Editor by iforgottosave (item_data.py).
+Gun finishes and extra parts (data/weapon_variants.json) come from Save Garage 1.42's gunvariants.py (NotHGM, GPL-3.0);
+the plate rule and the missed-event re-offer (method by eversi1ver, written up by Kumima) also from Save Garage 1.42.
