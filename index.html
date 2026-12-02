@@ -1034,9 +1034,13 @@ const G6 = (() => {
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
     (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
-    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: x.name || `Special version ${hex8(x.preset).slice(2)}`, about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
+    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
     return out;
   }
+  function standouts() { return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]) }))
+    .sort((a, b) => a.name.localeCompare(b.name)); }
   function buildVehicle(js, mid, place, seed, look) {
     const B0 = BUILDS.builds[mid];
     let B = B0, preset = B0.preset || 0;
@@ -1045,6 +1049,10 @@ const G6 = (() => {
       if (!ch || !base) throw new Error("no police build in those markings");
       const parts = base.filter((p) => !(ch.bareRoof && p >>> 0 === BUILDS.roofBar >>> 0)).map((p) => (p >>> 0 === all[0].paint >>> 0 ? ch.paint : p));
       B = { ...B0, spec: joaat(`${mid}_police_spec`) >>> 0, parts, name: `${B0.name} (${ch.name})` }; preset = 0;
+    } else if (look && look.startsWith("preset:")) {
+      const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)];
+      if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model");
+      B = { ...B0, name: pv[1] }; preset = ph;
     } else if (look && look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
@@ -1077,7 +1085,8 @@ const G6 = (() => {
     return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
-    const src = look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] ? "build" : null) : vehicleSource(mid);
+    const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
+    const src = copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] ? "build" : null) : vehicleSource(mid);
     if (!src) throw new Error("that vehicle can't be added yet");
     const b0 = js.block(K.VEH_BLOCK);
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -1097,7 +1106,7 @@ const G6 = (() => {
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${T.u},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
-    addOwnedRow(js, v, mid, place, seed);
+    addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : {});
     return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
   }
   /* Items: every main-list row of a character's inventory (pocket, tools, ammo, safehouse storage, documents...) with the
@@ -1164,11 +1173,16 @@ const G6 = (() => {
      The old car's mod-shop rows stay; they are for the old model and the game may ignore or reset them. */
   const TRACK = "$0x39f9d084";
   function trackingRoot(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2[TRACK]); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", TRACK, "$0x45a134ec"]; }
-  function replaceVehicle(js, n, mid) {
+  function replaceVehicle(js, n, mid, look = "") {
     const V = vehicles(js), v = V[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car can be replaced");
-    const src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
-    const B = BUILDS.builds[mid], T = TEMPLATES[mid];
+    let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
+    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "";
+    if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
+    if (look) { if (!B) throw new Error("versions need the model's stock build");
+      if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
+      else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
+      src = "build"; }
     if (v.car && v.car.id === mid) throw new Error("it's already that car");
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
     if (ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
@@ -1183,14 +1197,14 @@ const G6 = (() => {
     // owned-list row: model item, serial; preset cleared
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, c, "$data"];
     const oldSerial = Number(js.tokens(P("$0x851442d9"))[link.i]);
-    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", cfg], ["$0xcba9e511", 0]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
+    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", cfg], ["$0xcba9e511", preset]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
     // tracking: every SerialNumber pointing at the old car
     let moved = 0; const root = trackingRoot(js);
     if (root) { const walk = (o, path) => { if (!o || typeof o !== "object") return; for (const [key, val] of Object.entries(o)) {
         if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(cfg | 0))); moved++; }
         else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
-    return { from: v.car ? v.car.name : "car", to: (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
+    return { from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
   }
   /* ScriptVehicleTracking > $0x3d57e495: AccessState 7b9efab1 and $0x4bdf9597, which is 1 in every save of an early story
      (where only the story car exists) and 2 in every later one, including the saves where added cars showed up in game.
@@ -2570,7 +2584,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -2954,6 +2968,7 @@ function pLook(js) {
   return wardrobeCard(js) + wear + slots;
 }
 
+function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; look untested)">${L.map((x) => `<option value="${x.model}|preset:${x.preset}" title="${esc(x.about)}">${esc(x.name)} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
 function verOpts(c) { return `<option value="">Standard</option>${(c && c.versions || []).map((v) => `<option value="${esc(v.id)}" title="${esc(v.about)}">${esc(v.name)}</option>`).join("")}`; }
 function modsCard(js) {
   let M; try { M = G6.vehicleMods(js); } catch (e) { return ""; }
@@ -2970,8 +2985,8 @@ function replaceCard(js) {
   const V = G6.vehicles(js).map((v, n) => ({ v, n })).filter((x) => x.v.owned);
   if (!V.length) return "";
   const cars = G6.addableCars().filter((c) => !c.air), A = G6.vehicleAccess(js);
-  return `<section class="card" style="margin-top:18px"><h3>Replace a car</h3><p class="hint">Turns a car you own into another model in place: same plate, owner, parking spot and registration. The game's vehicle tracking (personal vehicle, where it's parked, last driven) points at a car by serial number, so that moves to the new model too; that's what makes your story car the one waiting by the safehouse. Its old mod-shop parts stay on the row and may be ignored. Experimental: keep your original zip.</p>
-<div class="row"><select id="repfrom" aria-label="Car to replace">${V.map((x) => `<option value="${x.n}">${esc(x.v.car ? x.v.car.name : "Car")} · ${esc(x.v.plate.trim())}</option>`).join("")}</select><select id="repto" aria-label="New model">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? " (built)" : ""}${c.tested ? "" : " (untested)"}</option>`).join("")}</select><button class="btn primary" type="button" data-act="replacecar">Replace</button></div>
+  return `<section class="card" style="margin-top:18px"><h3>Replace a car</h3><p class="hint">Turns a car you own into another model, or one of the standout vehicles, in place: same plate, owner, parking spot and registration. A standout keeps its name in the row; its paint and parts aren't known yet, so it may come out looking like the plain model. The game's vehicle tracking (personal vehicle, where it's parked, last driven) points at a car by serial number, so that moves to the new model too; that's what makes your story car the one waiting by the safehouse. Its old mod-shop parts stay on the row and may be ignored. Experimental: keep your original zip.</p>
+<div class="row"><select id="repfrom" aria-label="Car to replace">${V.map((x) => `<option value="${x.n}">${esc(x.v.car ? x.v.car.name : "Car")} · ${esc(x.v.plate.trim())}</option>`).join("")}</select><select id="repto" aria-label="New model"><optgroup label="Models">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? " (built)" : ""}${c.tested ? "" : " (untested)"}</option>`).join("")}</optgroup>${stOpts()}</select><button class="btn primary" type="button" data-act="replacecar">Replace</button></div>
 ${A ? `<p style="margin-top:12px"><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>` : ""}</section>`;
 }
 function addCarCard(js, G, V, O) {
@@ -2980,7 +2995,7 @@ function addCarCard(js, G, V, O) {
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
   const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup></select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 function pVehicles(js) {
   const V = G6.vehicles(js), G = G6.garages(js), O = G6.ownedWithoutRecord(js), plates = {};
@@ -3142,7 +3157,7 @@ document.addEventListener("click", (ev) => {
     note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
-  else if (t.dataset.act === "replacecar") { const n = Number($("#repfrom").value), m = $("#repto").value; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m); return `Replaced ${r.from} (${r.plate.trim()}) with ${r.to}${r.built ? ", built from stock" : ""}; ${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "replacecar") { const n = Number($("#repfrom").value), [m, lk] = $("#repto").value.split("|"); edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Replaced ${r.from} (${r.plate.trim()}) with ${r.to}${r.built ? ", built from stock" : ""}; ${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -3170,7 +3185,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
@@ -3183,7 +3198,7 @@ document.addEventListener("change", (ev) => {
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
   else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
-  else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value); $("#addver").innerHTML = verOpts(c); }
+  else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }

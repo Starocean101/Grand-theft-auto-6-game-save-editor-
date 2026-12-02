@@ -754,9 +754,13 @@ const G6 = (() => {
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
     (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
-    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: x.name || `Special version ${hex8(x.preset).slice(2)}`, about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
+    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
     return out;
   }
+  function standouts() { return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]) }))
+    .sort((a, b) => a.name.localeCompare(b.name)); }
   function buildVehicle(js, mid, place, seed, look) {
     const B0 = BUILDS.builds[mid];
     let B = B0, preset = B0.preset || 0;
@@ -765,6 +769,10 @@ const G6 = (() => {
       if (!ch || !base) throw new Error("no police build in those markings");
       const parts = base.filter((p) => !(ch.bareRoof && p >>> 0 === BUILDS.roofBar >>> 0)).map((p) => (p >>> 0 === all[0].paint >>> 0 ? ch.paint : p));
       B = { ...B0, spec: joaat(`${mid}_police_spec`) >>> 0, parts, name: `${B0.name} (${ch.name})` }; preset = 0;
+    } else if (look && look.startsWith("preset:")) {
+      const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)];
+      if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model");
+      B = { ...B0, name: pv[1] }; preset = ph;
     } else if (look && look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
@@ -797,7 +805,8 @@ const G6 = (() => {
     return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
-    const src = look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] ? "build" : null) : vehicleSource(mid);
+    const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
+    const src = copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] ? "build" : null) : vehicleSource(mid);
     if (!src) throw new Error("that vehicle can't be added yet");
     const b0 = js.block(K.VEH_BLOCK);
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -817,7 +826,7 @@ const G6 = (() => {
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${T.u},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
-    addOwnedRow(js, v, mid, place, seed);
+    addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : {});
     return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
   }
   /* Items: every main-list row of a character's inventory (pocket, tools, ammo, safehouse storage, documents...) with the
@@ -884,11 +893,16 @@ const G6 = (() => {
      The old car's mod-shop rows stay; they are for the old model and the game may ignore or reset them. */
   const TRACK = "$0x39f9d084";
   function trackingRoot(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2[TRACK]); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", TRACK, "$0x45a134ec"]; }
-  function replaceVehicle(js, n, mid) {
+  function replaceVehicle(js, n, mid, look = "") {
     const V = vehicles(js), v = V[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car can be replaced");
-    const src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
-    const B = BUILDS.builds[mid], T = TEMPLATES[mid];
+    let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
+    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "";
+    if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
+    if (look) { if (!B) throw new Error("versions need the model's stock build");
+      if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
+      else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
+      src = "build"; }
     if (v.car && v.car.id === mid) throw new Error("it's already that car");
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
     if (ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
@@ -903,14 +917,14 @@ const G6 = (() => {
     // owned-list row: model item, serial; preset cleared
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, c, "$data"];
     const oldSerial = Number(js.tokens(P("$0x851442d9"))[link.i]);
-    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", cfg], ["$0xcba9e511", 0]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
+    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", cfg], ["$0xcba9e511", preset]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
     // tracking: every SerialNumber pointing at the old car
     let moved = 0; const root = trackingRoot(js);
     if (root) { const walk = (o, path) => { if (!o || typeof o !== "object") return; for (const [key, val] of Object.entries(o)) {
         if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(cfg | 0))); moved++; }
         else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
-    return { from: v.car ? v.car.name : "car", to: (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
+    return { from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
   }
   /* ScriptVehicleTracking > $0x3d57e495: AccessState 7b9efab1 and $0x4bdf9597, which is 1 in every save of an early story
      (where only the story car exists) and 2 in every later one, including the saves where added cars showed up in game.
@@ -2290,7 +2304,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
