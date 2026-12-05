@@ -321,6 +321,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="vehicons">/*VEHICONS*/</script>
 <script type="application/json" id="hashlabels">/*HASHLABELS*/</script>
 <script type="application/json" id="storygarments">/*STORYG*/</script>
+<script type="application/json" id="paintjobs">/*PAINTJOBS*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -339,7 +340,7 @@ G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
-G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} try { G6.setStoryGarments(JSON.parse($("#storygarments").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
+G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} try { G6.setStoryGarments(JSON.parse($("#storygarments").textContent)); } catch (e) {} try { G6.setPaintJobs(JSON.parse($("#paintjobs").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -913,6 +914,7 @@ ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}"
 ${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
 ${!isP(v) && P && P.n >= 0 ? '<p class="hint">☆ copies this exact car (look, parts, plate) into the story car\'s place. The story car becomes this one; this car stays where it is too.</p>' : ""}
+${(() => { let c = null; try { c = G6.currentPaintJob(js, v.n); } catch (e) {} if (!c) return ""; return `<div class="row"><select id="pj-${v.n}" aria-label="Paint job of vehicle ${v.n + 1}"><option value="0"${c.current ? "" : " selected"}>No paint job (plain colour)</option>${c.list.map((p) => `<option value="${p.id}"${c.current && c.current.id === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><button class="btn small" type="button" data-act="paintjob" data-n="${v.n}">Set paint job</button></div><p class="hint">Paint jobs are the model's liveries: stripes, logos, stickers, police markings. Now: ${c.current ? esc(c.current.name) : "none"}. The list and sticker counts are from GTA VI Explorer; the game has no names for them, so try one and look. Experimental: keep your original zip.</p>`; })()}
 ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act="vreset" data-n="${v.n}">Reset to stock</button></div><p class="hint">Takes off its ${look(v).n} mod-shop part${look(v).n === 1 ? "" : "s"} (paint, rims, kits...), so the car shows the look its own record has: stock for a plain model, the standout's look for a standout. The trunk stays.</p>` : ""}<p class="hint">Paint and parts: Mod shop, below.</p></details></div>`;
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
@@ -995,6 +997,7 @@ function pCredits() {
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
 <p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
 <p><b>Basic Menu</b> by XeMo (github.com/OnlyMoisties/basic-menu-src), used with the author's permission: seven more vehicle model names (Annihilator, Jetmax, Dump, Journey, Guardian TX2 and two bus variants) and a check of the car list against the game's 254 spawnable models.</p>
+<p><b>GTA VI Explorer</b> (six.mics.dev), which reads the game's vehicle data: the list of every model's paint jobs (2,379 on 268 models) with their sticker counts and how often street cars wear them. Used as data, with credit.</p>
 <p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
 <p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
 <p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
@@ -1088,6 +1091,7 @@ document.addEventListener("click", (ev) => {
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "paintjob") { const n = Number(t.dataset.n), id = $(`#pj-${n}`).value; edit(S.file, (js) => `Paint job → ${G6.setPaintJob(js, n, id)}`); }
   else if (t.dataset.act === "vreset") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, n); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const m = Number(t.dataset.n); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${m}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }

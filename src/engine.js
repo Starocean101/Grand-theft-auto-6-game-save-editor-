@@ -894,8 +894,46 @@ const G6 = (() => {
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
     (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
+    paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.` }));
     return out;
   }
+  /* Paint jobs (liveries: stripes, logos, stickers, police markings). GTA VI Explorer (six.mics.dev/vehicle-mods), which
+     reads the game's vehicle data, lists each model's paint jobs by id with their sticker count and how often the game
+     gives one to that model's street cars (2,379 on 268 models). A paint job is one part in the car's own record and is
+     stored nowhere else: in 29 saves every game-written car with one (StarOcean101's Trotter among them) holds it there
+     only; the '19 Buffalo's police markings are the same thing. Parts a paint job adds (sign panels) aren't written:
+     the game's own patrol Buffalo doesn't hold them either. Not tested in game for the cars here yet. */
+  let PAINTJOBS = {};
+  function setPaintJobs(d) { PAINTJOBS = (d && d.models) || {}; }
+  function paintJobs(mid) { const L = PAINTJOBS[mid] || [];
+    return L.map(([h, st, tr], i) => ({ id: parseInt(h, 16) >>> 0, hex: h, n: i + 1, of: L.length, stickers: st, street: tr,
+      name: `Paint job ${i + 1} of ${L.length}${st ? ` · ${st} sticker${st === 1 ? "" : "s"}` : " · plain"}${tr === 100 ? " · the one the game's street ones wear" : tr ? ` · on ${tr}% of street ones` : ""}` })); }
+  function withPaintJob(mid, parts, pj) { const all = new Set(paintJobs(mid).map((p) => p.id)); const out = parts.filter((p) => !all.has(p >>> 0)); if (pj) out.push(pj >>> 0); return out; }
+  function recordParts(raw) { const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), c = dv.getUint32(38, true);
+    if (dv.getUint32(26, true) !== 1 || dv.getUint32(30, true) !== 4 * (c + 1) || 42 + 4 * c > raw.length) throw new Error("unexpected vehicle record layout");
+    return Array.from({ length: c }, (_, i) => dv.getUint32(42 + 4 * i, true)); }
+  function withRecordParts(raw, parts) {
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), c = recordParts(raw).length, old = 4 * (c + 1), len = 4 * (parts.length + 1);
+    const nb = new Uint8Array(raw.length - old + len), nd = new DataView(nb.buffer);
+    nb.set(raw.subarray(0, 38)); nb.set(raw.subarray(38 + old), 38 + len);
+    nd.setUint32(30, len, true); nd.setUint32(38, parts.length, true); parts.forEach((p, i) => nd.setUint32(42 + 4 * i, p >>> 0, true));
+    if (dv.getUint32(0, true) === raw.length) nd.setUint32(0, nb.length, true);
+    return nb; }
+  function rawOf(js, n) { const L = js.block(K.VEH_BLOCK).$0x74b31be3; if (!L || !L[n]) throw new Error("no such vehicle"); return { L, raw: Uint8Array.from(arr(L[n].$0x08ccb621), (x) => x & 255) }; }
+  function currentPaintJob(js, n) { const v = vehicles(js)[n]; if (!v || !v.car) return null; const all = paintJobs(v.car.id); if (!all.length) return null;
+    const { raw } = rawOf(js, n), ps = new Set(recordParts(raw)); return { list: all, current: all.find((p) => ps.has(p.id)) || null }; }
+  function writeRecord(js, n, nb) {
+    const { L } = rawOf(js, n), base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
+    const wasSigned = arr(L[n].$0x08ccb621).some((x) => x < 0), old = L[n].$0x5405a4f4;
+    js.setTokens(base.concat("$0x08ccb621", "$data"), Array.from(nb, (x) => (wasSigned && x > 127 ? x - 256 : x)).map(String));
+    const crc = crc32(nb), [kk, a, z] = js.span(base.concat("$0x5405a4f4")); js.replaceSpan(kk, a, z, enc.encode(String(old < 0 ? crc | 0 : crc))); }
+  function setPaintJob(js, n, id) {
+    const v = vehicles(js)[n]; if (!v || !v.car) throw new Error("unknown vehicle model");
+    const all = paintJobs(v.car.id); if (!all.length) throw new Error("no paint jobs are known for this model");
+    id = Number(id) >>> 0; const pj = id ? all.find((p) => p.id === id) : null; if (id && !pj) throw new Error("that paint job isn't for this model");
+    const { raw } = rawOf(js, n), parts = recordParts(raw), next = withPaintJob(v.car.id, parts, id);
+    if (next.length === parts.length && next.every((p, i) => p === parts[i])) return pj ? pj.name : "Plain";
+    writeRecord(js, n, withRecordParts(raw, next)); return pj ? pj.name : "Plain (no paint job)"; }
   function standouts() { const wp = new Set((BUILDS.specials || []).map((x) => x.preset >>> 0)), unsure = new Set((BUILDS.specials || []).filter((x) => x.unconfirmed).map((x) => x.preset >>> 0));
     return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]], unsure: unsure.has(parseInt(h, 16) >>> 0) }))
     .sort((a, b) => a.name.localeCompare(b.name)); }
@@ -914,6 +952,10 @@ const G6 = (() => {
       const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)];
       if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model");
       B = { ...B0, name: pv[1] }; preset = ph;
+    } else if (look && look.startsWith("paint:")) {
+      const pj = paintJobs(mid).find((p) => p.id === Number(look.slice(6)) >>> 0);
+      if (!pj) throw new Error("that paint job isn't for this model");
+      B = { ...B0, parts: withPaintJob(mid, B0.parts, pj.id), name: `${B0.name} (${pj.name.split(" · ")[0].toLowerCase()})` };
     } else if (look && look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
@@ -2589,7 +2631,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
