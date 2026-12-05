@@ -1027,14 +1027,18 @@ const G6 = (() => {
   }
   /* Missed events (Save Garage 1.42 socialposts.py, method by eversi1ver on a GTA forum, written up by Kumima): the
      Chapter 3 "1010 x Grotti Collab" is re-offered by marking its Snapmatic post read in ScriptSocialMedia's post table
-     (PostId 0x5f5eeb7e, PostStateFlags 0 -> 1). Tested in game, including on a save past the story. Our code. */
-  const MISSED = [{ key: "collab1010", post: 0x5f5eeb7e, name: "1010 x Grotti Collab", about: "Photograph five murals, enter 1010 at the keypad garage behind Slator Towing, win a '95 Grotti Cheetah and its garage." }];
+     (PostId 0x5f5eeb7e, PostStateFlags 0 -> 1). Tested in game, including on a save past the story. Our code.
+     Save Garage 1.49.0: bits 0 and 16 of PostStateFlags mean opened, so the re-offer ORs 1 in (a post delivered but
+     unopened, 0x20002, becomes 0x20003), and the closing post 0x7ee3eb93 means the event was played. */
+  const MISSED = [{ key: "collab1010", post: 0x5f5eeb7e, done: 0x7ee3eb93, name: "1010 x Grotti Collab", about: "Photograph five murals, enter 1010 at the keypad garage behind Slator Towing, win a '95 Grotti Cheetah and its garage." }];
   function postsPath(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0x557e6aef); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x557e6aef", "$0x45a134ec", "$0x480afae2"]; }
   function missedEvents(js) { const p = postsPath(js); const L = p ? p.reduce((o, k) => o && o[k], js.doc()) : null;
-    return MISSED.map((e) => { const i = Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === e.post) : -1;
-      return { ...e, slot: i, flags: i >= 0 ? Number(L[i].$0x56350faf) : null, state: i < 0 ? "not in this save yet" : Number(L[i].$0x56350faf) === 0 ? "missed" : "offered" }; }); }
+    const at = (h) => (Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === h) : -1);
+    return MISSED.map((e) => { const i = at(e.post), f = i >= 0 ? Number(L[i].$0x56350faf) >>> 0 : null, played = e.done && at(e.done) >= 0;
+      return { ...e, slot: i, flags: f, state: i < 0 ? "not in this save yet" : played ? "played" : f & 1 ? "offered" : "missed" }; }); }
   function reofferEvent(js, key) { const e = missedEvents(js).find((x) => x.key === key); if (!e || e.slot < 0) throw new Error("that post isn't in this save (it appears from Chapter 3)");
-    const [kk, a, z] = js.span(postsPath(js).concat(e.slot, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode("1")); return e.name; }
+    if (e.state === "played") throw new Error(`${e.name} was already played in this save`);
+    const [kk, a, z] = js.span(postsPath(js).concat(e.slot, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode(String((e.flags | 1) >>> 0))); return e.name; }
   /* Replace a car in place: the record keeps its key (so the owned-list row, parking spot, owner and plate stay), its
      bytes become the new model (a copied record or a stock build), the row names the new model and serial, and the
      game's vehicle tracking (ScriptVehicleTracking: personal vehicle, parked position, last driven), which points at
@@ -1884,6 +1888,12 @@ const G6 = (() => {
   // Levels (levels.py): ScriptCharacterPhysique records and currentlevel stats.
   const LV = { muscle: ["$0x2c4379f2", "$0x6d5fdcac", 4, "Strength"], cardio: ["$0x381bd0ae", "$0xbbacaf36", 3, "Cardio"], focus: ["$0xd3de8c6b", "$0x168792d9", 3, "Focus"] };
   const LV_REC = { lucia: "$0x149f1b42", jason: "$0x6e3c5198" };
+  /* Strength (Save Garage 1.49.0 levels.py, NotHGM, GPL-3.0): Jason's stops at 3 (level 4 on the page). A 4 written by an
+     editor left him stuck at level 5 with low muscle and gym bugs (Discord, Jonaaa20); no game save shows Jason at 4,
+     while Lucia's 4 is written by the story. $0x98a91935 is strength progress in quarter levels: level = floor(value / 4)
+     in every game-written record, so a strength change outside it writes 4 x the level. */
+  const STR_PROG = "$0x98a91935";
+  const lvMax = (who, key) => (who === "jason" && key === "muscle" ? 3 : LV[key][2]);
   function physPath(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0x46f14889); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x46f14889", "$0x45a134ec"]; }
   function characters(js) {
     const se = new StatEdit(js), pc = js.block(0x22a87829), ents = (pc && pc.$0xdad204f6) || [], pp = physPath(js);
@@ -1891,8 +1901,10 @@ const G6 = (() => {
       const e = ents.find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
       const caps = CAPS.map(([q, l], i) => ({ key: q, label: l, value: a[i] == null ? null : Number(a[i]), ok: a.length >= 34 && se.has("points", q, "char" + who) && se.has("rank", q, "char" + who) }));
       const rec = pp ? getAt(js.doc(), pp.concat(LV_REC[who])) : null;
-      const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max, ok: !!rec && se.has("currentlevel", k, "char" + who) }));
-      return { key: who, label, caps, levels };
+      const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max: lvMax(who, k), ok: !!rec && se.has("currentlevel", k, "char" + who) }));
+      const prog = rec ? Number(rec[STR_PROG]) : null, sv = rec ? Number(rec[LV.muscle[0]]) : null, sp = rec ? Number(rec[LV.muscle[1]]) : null;
+      const strengthBroken = who === "jason" && !!rec && (sv > 3 || Number(se.get("currentlevel", "muscle", "charjason", 0)) > 3 || (prog >= 16));
+      return { key: who, label, caps, levels, strengthBroken };
     });
   }
   function setCapacity(js, who, q, v) {
@@ -1905,18 +1917,23 @@ const G6 = (() => {
     const se = new StatEdit(js); se.put("points", q, "char" + who, v); se.put("rank", q, "char" + who, v); se.commit();
   }
   function setLevel(js, who, key, v) {
-    const [lk, pk, max] = LV[key]; v = Math.round(Number(v)); if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}`);
+    const [lk, pk] = LV[key], max = lvMax(who, key); v = Math.round(Number(v)); if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}${max < LV[key][2] ? ` (${who === "jason" ? "Jason's" : ""} strength above 3 broke a player's game)` : ""}`);
     const pp = physPath(js); if (!pp) throw new Error("no ScriptCharacterPhysique in this save");
     const base = pp.concat(LV_REC[who]), old = Number(js.text(base.concat(lk)));
     if (old !== v) {
       let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
       [kk, s, z] = js.span(base.concat(pk)); js.replaceSpan(kk, s, z, enc.encode("0"));
     }
+    if (key === "muscle") { const rec = getAt(js.doc(), base); if (rec && rec[STR_PROG] != null && Math.floor(Number(rec[STR_PROG]) / 4) !== v) {
+      const [kk, s, z] = js.span(base.concat(STR_PROG)); js.replaceSpan(kk, s, z, enc.encode(String(4 * v))); } }
     const se = new StatEdit(js), o = "char" + who;
     se.put("currentlevel", key, o, v);
     if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
     se.commit();
   }
+  /* Repair: Jason's strength above 3 (either copy) or progress past level 3 goes back to the consistent level 3 state,
+     the same write as choosing level 3 (Save Garage's repair()). */
+  function repairJasonStrength(js) { const c = characters(js).find((x) => x.key === "jason"); if (!c || !c.strengthBroken) return false; setLevel(js, "jason", "muscle", 3); return true; }
   // World (world.py): time of day in SimpleVariables, Persistence and ScriptInitialSpawn; health; armour.
   const CLOCK = { hour: "$0xc8893d05", minute: "$0xfb8c5018", second: "$0xae65d6cb", day: "$0xdbcb068b", month: "$0xbb64a995", year: "$0x9ebbbabf" };
   function world(js) {
@@ -1983,6 +2000,15 @@ const G6 = (() => {
     if (!(v >= p.relMin && v <= hi)) throw new Error(`relationship must be ${p.relMin} to ${hi}${aboveCap ? "" : " at this point in the story (or use Max: 100)"}`);
     const k = js.codeIndex(0x22a87829), [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]);
     js.replaceSpan(kk, s, z, enc.encode(js.text(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]).includes(".") ? f32(v).toFixed(6) : String(v)));
+    if (aboveCap && v === 100) setRelationshipLevel(js, 3);
+  }
+  /* Relationship level $0x650b110b, next to the value: 0 to 3, where 3 is Hot Together (4/4 in the menu). Saves at the
+     top of the bar (value 99, cap 100) hold 3; the user's saves at 69 hold 2. Max raises it to 3, never lowers it. */
+  function relationshipLevel(js) { const v = js.block(0x22a87829).$0x650b110b; return typeof v === "number" ? v : null; }
+  function setRelationshipLevel(js, lv) {
+    const cur = relationshipLevel(js); if (cur === null || cur >= lv) return false;
+    const P = ["CodeSaveBlocks", js.codeIndex(0x22a87829), K.WRAP, "$0x22a87829", "$0x650b110b"], [kk, s, z] = js.span(P);
+    js.replaceSpan(kk, s, z, enc.encode(String(lv))); return true;
   }
   // Guns (guns.py, gundata.py): a gun the character doesn't have, written the way the game writes a gun it gives you:
   // a weapons-list row under the weapon container, its _001 kit and default parts in the main list, OwnedWeaponsHistory,
@@ -2206,16 +2232,24 @@ const G6 = (() => {
       detail: `${cut ? cut + " · " : ""}style ${Number(style)} · colour ${Number(colour)}`, slot: g[1] >>> 0, item: g[0] >>> 0, code: g[2] };
   }
   function setWardrobe(W) { W.presets = W.presets.filter((p) => p.name !== "Naked").concat(W.presets.filter((p) => p.name === "Naked")); WARDROBE = W; WARDROBE.byItem = new Map(W.garments.map((g) => [g[0] >>> 0, g])); }
+  /* Story garments (Save Garage 1.49.0 itemcatalog.py, NotHGM, GPL-3.0): 137 garments the story hands out, found as sets
+     the game writes for both characters at once at the same point in three playthroughs. A player who added every
+     garment in Chapter 4 had Bird in the Hand (Chapter 5's first mission) stick at its opening wardrobe step (Discord,
+     adrian_tortuganinja). So Add all and the group buttons leave them out; adding them is a separate choice. */
+  let STORY_G = new Map();
+  function setStoryGarments(d) { STORY_G = new Map(((d && d.garments) || []).map(([h, c, sn]) => [parseInt(h, 16) >>> 0, sn || "Given by the story"])); }
+  const isStoryGarment = (item) => STORY_G.has(item >>> 0);
   function clothes(js) {
     const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(WHO_INV).map(([who, nth]) => {
       const t = peds[nth] && peds[nth][CLOTH], have = new Set(t ? arr(t[K.ITEM]).map((x) => x >>> 0) : []);
       const offered = WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who), groups = {};
       for (const g of offered) { const l = garmentLabel(g[0]); const x = (groups[l.group] = groups[l.group] || { group: l.group, total: 0, owned: 0 }); x.total++; if (have.has(g[0] >>> 0)) x.owned++; }
-      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: offered.filter((g) => !have.has(g[0] >>> 0)).length, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
+      const miss = offered.filter((g) => !have.has(g[0] >>> 0)), storyMissing = miss.filter((g) => isStoryGarment(g[0])).length;
+      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: miss.length - storyMissing, storyMissing, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
     });
   }
-  function addGarments(js, who, group = "all") {
+  function addGarments(js, who, group = "all", withStory = false) {
     const nth = WHO_INV[who], k = js.codeIndex(K.PED_BLOCK), ped = js.block(K.PED_BLOCK)[K.PEDS][nth];
     const T = ped && ped[CLOTH];
     if (!T || Object.keys(T).length !== CLOTH_COLS.length || !CLOTH_COLS.every((c) => c in T)) throw new Error("this character's clothing table has an unexpected layout");
@@ -2230,7 +2264,7 @@ const G6 = (() => {
     let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
-    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" || l.group === group); });
+    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : (group === "all" || group === "story" || l.group === group) && (group === "story" ? isStoryGarment(g[0]) : withStory || !isStoryGarment(g[0]))); });
     if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
@@ -2242,6 +2276,12 @@ const G6 = (() => {
     CLOTH_COLS.forEach((c, i) => js.setTokens(path(c), cols[i]));
     return want.length;
   }
+  /* Saved outfits (Save Garage 1.49.0, NotHGM, GPL-3.0; PS5, 4 Dec): of the SavedOutfits records only these 11 are
+     saved-outfit slots, in the save's order, and the game lists 10 of them: a1205245 is the one it leaves out (outfits
+     written there didn't show; ten written around it showed "10/10 outfits created"). The other records are looks
+     (Lucia's base look 3db5f65a holds her hair), so the picker offers only the 10. */
+  const SAVED_OUTFITS = [0x563e915a, 0x6d89bedc, 0x880274e1, 0x9c0b9d3b, 0x9dc7a0b3, 0xa1205245, 0xb8a05664, 0xca6379ea, 0xe251a9c6, 0xfd375f91, 0xfefd631d];
+  const HIDDEN_OUTFIT = 0xa1205245, LISTED_OUTFITS = SAVED_OUTFITS.filter((k) => k !== HIDDEN_OUTFIT);
   function outfits(js) {
     const L = (js.block(K.LOOK_BLOCK) || {}).$0x32fe6867;
     if (!Array.isArray(L)) return [];
@@ -2249,8 +2289,9 @@ const G6 = (() => {
       const ci = L.findIndex((p) => parseInt(p.$key, 16) >>> 0 === key);
       if (ci < 0) return { who, readable: false, list: [] };
       const p = L[ci], active = parseInt((p[ACTIVE] || {}).$data, 16) >>> 0;
-      const list = (p[OUTFITS] || []).map((o, i) => ({ i, key: parseInt(o.$key, 16) >>> 0, kits: (o[KITS] || []).length, active: parseInt(o.$key, 16) >>> 0 === active }));
-      return { who, readable: true, ci, active, list, presets: WARDROBE.presets.map((x, n) => ({ n, name: x.name, detail: x.detail, who: x.who, kits: x.kits.length })).filter((x) => x.who === who) };
+      const list = (p[OUTFITS] || []).map((o, i) => { const key = parseInt(o.$key, 16) >>> 0, n = LISTED_OUTFITS.indexOf(key);
+        return { i, key, kits: (o[KITS] || []).length, active: key === active, slot: n < 0 ? 0 : n + 1, listed: n >= 0 }; });
+      return { who, readable: true, ci, active, list, presets: WARDROBE.presets.map((x, n) => ({ n, name: x.name, detail: x.detail, who: x.who, kits: x.kits.length, story: x.kits.filter(([g]) => isStoryGarment(g)).length })).filter((x) => x.who === who) };
     });
   }
   /* Bare chest: takes every top, jacket, one-piece and body armour out of the outfit being worn, leaving the rest
@@ -2349,6 +2390,7 @@ const G6 = (() => {
     const O = outfits(js).find((x) => x.who === who);
     if (!O || !O.readable) throw new Error("this character's outfits can't be read");
     const o = O.list.find((x) => x.key === outfitKey >>> 0); if (!o) throw new Error("that outfit slot isn't in this save");
+    if (!o.listed) throw new Error(outfitKey >>> 0 === HIDDEN_OUTFIT ? "the game doesn't list that outfit slot, so an outfit there wouldn't show" : "that record is a look, not a saved-outfit slot");
     const P = WARDROBE.presets[preset]; if (!P || P.who !== who) throw new Error("that outfit isn't for this character");
     const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
     const text = `[${P.kits.map(([g, st]) => `{"$0x65121749":{"$data":"${hex8(g)}"},"$0x3eaddcd7":{"$data":"${hex8(st)}"}}`).join(",")}]`;
@@ -2547,7 +2589,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

@@ -111,3 +111,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Story garments (data/story_garments.json) and the strength, saved-outfit, relationship-level and missed-event fixes come
+from Save Garage 1.49.0's itemcatalog.py, levels.py and related modules (NotHGM, GPL-3.0).

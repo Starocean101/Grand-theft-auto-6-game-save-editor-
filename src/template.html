@@ -320,6 +320,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="tileicons">/*TILEICONS*/</script>
 <script type="application/json" id="vehicons">/*VEHICONS*/</script>
 <script type="application/json" id="hashlabels">/*HASHLABELS*/</script>
+<script type="application/json" id="storygarments">/*STORYG*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -338,7 +339,7 @@ G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
-G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
+G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} try { G6.setStoryGarments(JSON.parse($("#storygarments").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -670,6 +671,8 @@ function pPeople(js) {
     return `<section class="card"><h3>${c.label}</h3>
 <table><thead><tr><th>Capacity (bar length)</th><th class="num">Now</th><th></th></tr></thead><tbody>${c.caps.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"}</td><td>${x.ok && x.value < 100 ? `<button class="btn small" type="button" data-act="cap" data-who="${c.key}" data-key="${x.key}">Max (100)</button>` : ""}</td></tr>`).join("")}</tbody></table>
 <table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>Set</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"} / ${x.max}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>
+${c.key === "jason" ? `<p class="hint">Jason's strength stops at 3: a 4 written by an editor left a player's Jason stuck at the top level with low muscle and gym bugs (Save Garage's finding). The gym takes him the rest of the way.</p>` : ""}
+${c.strengthBroken ? `<p class="warn">Jason's strength is past 3 in this save (an earlier edit). <button class="btn small" type="button" data-act="fixstrength">Repair: back to 3</button></p>` : ""}
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
 ${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 <label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}</section>`; };
@@ -690,9 +693,10 @@ function wardrobeCard(js) {
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
   const cl = C.filter((c) => c.readable).map((c) => `<section class="card"><h3>${nm(c.who)}: ${c.catalogue - c.missing} of ${c.catalogue} catalogue garments</h3>
 <div class="scroll"><table><thead><tr><th>Group</th><th class="num">Owned</th><th></th></tr></thead><tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td class="num">${g.owned} / ${g.total}</td><td>${g.owned < g.total ? `<button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="${esc(g.group)}">Add ${g.total - g.owned}</button>` : '<span class="dim">all</span>'}</td></tr>`).join("")}</tbody></table></div>
-${c.missing ? `<div class="row"><button class="btn" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : ""}</section>`).join("");
-  const of = O.filter((o) => o.readable).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Slot ${x.i + 1}${x.active ? " (worn)" : ""} · ${x.kits} pieces</option>`).join("")}</select>
-<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})</option>`).join("")}</select>
+${c.missing ? `<div class="row"><button class="btn" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : ""}
+${c.storyMissing ? `<p class="hint">${c.storyMissing} story clothes are left out of Add all and the group buttons: the story hands them out, and a player who added them all in Chapter 4 had Bird in the Hand (Chapter 5's first mission) stick at its wardrobe step (Save Garage's finding). <button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="story">Add the ${c.storyMissing} story clothes anyway</button></p>` : ""}</section>`).join("");
+  const of = O.filter((o) => o.readable).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.filter((x) => x.listed).sort((a, b) => a.slot - b.slot).map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Outfit ${x.slot} of 10${x.active ? " (worn)" : ""} · ${x.kits ? `${x.kits} pieces` : "empty"}</option>`).join("")}</select>
+<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})${p.story ? ` · ${p.story} story piece${p.story === 1 ? "" : "s"}: safest after Bird in the Hand` : ""}</option>`).join("")}</select>
 <label class="check"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div>
 ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="margin-top:10px">${n ? `<button class="btn" type="button" data-act="barechest" data-who="${o.who}">Bare chest (take off ${n} top piece${n === 1 ? "" : "s"})</button>` : '<span class="dim">Bare chest: nothing on top in the worn outfit.</span>'}</div>`; })()}</section>`).join("");
   const nm2 = (w) => (w === "lucia" ? "Lucia" : "Jason");
@@ -1070,7 +1074,8 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "tool1") { const who = t.dataset.who, id = t.dataset.id; edit(S.file, (js) => { const a = G6.addTools(js, who, [id]); return `${who === "lucia" ? "Lucia" : "Jason"}: ${a.length ? a.join(", ") + " added" : "flag set"}`; }); }
   else if (t.dataset.act === "pocketadd") { const who = t.dataset.who, it = Number($(`#pocket-${who}`).value); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.added ? "added" : "topped up"} (${r.qty})`; }); }
   else if (t.dataset.act === "missingammo") { const who = t.dataset.who; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: added ${G6.addMissingAmmo(js, who).join(", ")}`); }
-  else if (t.dataset.act === "relmax") { edit(S.file, (js) => { G6.setRelationship(js, 100, true); return "Relationship → 100 (4/4), past the story's cap, as Garlic Saves' edit does"; }); }
+  else if (t.dataset.act === "fixstrength") { edit(S.file, (js) => (G6.repairJasonStrength(js) ? "Jason's strength repaired: level 3, progress 12" : "Jason's strength was already fine")); }
+  else if (t.dataset.act === "relmax") { edit(S.file, (js) => { const lv = G6.relationshipLevel(js); G6.setRelationship(js, 100, true); return `Relationship → 100 (4/4), past the story's cap, as Garlic Saves' edit does${lv !== null && lv < 3 ? ", and level " + lv + " → 3 (Hot Together)" : ""}`; }); }
   else if (t.dataset.act === "unlockvariants") { edit(S.file, (js) => { const r = G6.unlockVariants(js); return `Weapon variants: ${r.rows} added to Jason and Lucia's guns, ${r.listed} marked unlocked in the Progress menu, ${r.equippable} made equippable`; }); }
   else if (t.dataset.act === "finishes") { const who = t.dataset.who, named = !!t.dataset.named; edit(S.file, (js) => { const r = G6.addFinishes(js, who, named), eq = G6.raiseVariantStates(js); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${r.finishes} finishes and ${r.parts} parts across ${r.guns} guns${eq ? `; ${eq} variants made equippable` : ""}`; }); }
   else if (t.dataset.act === "reoffer") { const key = t.dataset.key; edit(S.file, (js) => `Re-offered ${G6.reofferEvent(js, key)}`); }
@@ -1091,7 +1096,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
   else if (t.dataset.act === "repairs") { edit(S.file, (js) => { const n = G6.clearRepairs(js); return `Cleared ${n} repair bill${n === 1 ? "" : "s"}`; }); }
-  else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? "" : ` (${gr})`}`; }); }
+  else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? " (story clothes left out)" : gr === "story" ? " (story clothes)" : ` (${gr})`}`; }); }
   else if (t.dataset.act === "uwear" || t.dataset.act === "uoff") { const who = t.dataset.who, which = t.dataset.which, it = t.dataset.act === "uwear" ? Number($(`#uw-${who}-${which}`).value) : 0, nm = who === "lucia" ? "Lucia" : "Jason";
     edit(S.file, (js) => { const r = G6.setUnderwear(js, who, which, it); return it ? `${nm}: now wearing ${r.name}${r.removed ? " (swapped)" : ""}${r.addedToCloset ? ", added to the closet" : ""}` : `${nm}: underwear ${which} taken off`; }); }
   else if (t.dataset.act === "loc") { const [x, y, z] = ["#locx", "#locy", "#locz"].map((q) => $(q).value); edit(S.file, (js) => { const l = G6.setLocation(js, x, y, z); return `Spawn point set to ${l.spawn.x}, ${l.spawn.y}, ${l.spawn.z} (player moved with it)`; }); }
