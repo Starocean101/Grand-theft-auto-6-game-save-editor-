@@ -1134,6 +1134,51 @@ const G6 = (() => {
      Save Garage 1.49.0: bits 0 and 16 of PostStateFlags mean opened, so the re-offer ORs 1 in (a post delivered but
      unopened, 0x20002, becomes 0x20003), and the closing post 0x7ee3eb93 means the event was played. */
   const MISSED = [{ key: "collab1010", post: 0x5f5eeb7e, done: 0x7ee3eb93, name: "1010 x Grotti Collab", about: "Photograph five murals, enter 1010 at the keypad garage behind Slator Towing, win a '95 Grotti Cheetah and its garage." }];
+  /* Story fix, Raul won't call Lucia (Chapter 4): after Heavy Lifting the call for Raul's Plan never comes and players
+     stick at about 72-73% story progress. A fix shared on r/RockstarSupport, reported working on two players' PS5s and
+     ported from Save Garage 1.50.0 (storyfixes.py, NotHGM): in ScriptFlow d9851844 > FlowSaveData b1c573d9, flow step
+     0x377F9929 is filed as finished (FlowNodeSaveData e528edb8) in a stuck save and as active (FlowCommandSaveData
+     aabfe8db, {Id, ActivationCount 1, TriggeredResults 0}) in a working one. Moving it back re-arms the call: load, switch
+     to Lucia and walk around for 2-3 minutes. Both lists are sorted by Id as a signed 32-bit number. Offered only when
+     Chapter 4 is in progress, Heavy Lifting (c78679a8) is done, Making Gainz (5184743f) isn't, and the step is a node.
+     Not tested on our PS5 or Save Garage's. */
+  const RAUL = { flow: 0x377f9929 | 0, heavy: 0xc78679a8, gainz: 0x5184743f, photo: 0xb8033a30 };
+  const CHAP_TAGS = { [0x01612dbb]: 1, [0x63f7f2eb]: 2, [0x35c1167e]: 3, [0x47b03a5c]: 4, [0x98175b29]: 5 }, CHAP_DONE = { [0xb09393b7]: 1, [0xb3156907]: 2, [0xcc9b51b9]: 3, [0x009dfbed]: 4 };
+  const idOf = (v) => (v && typeof v === "object" ? parseInt(v.$data, 16) >>> 0 : typeof v === "number" ? v >>> 0 : null);
+  function scriptPath(js, sec) { const S = js.doc().ScriptSaveBlocks || [], k = `$${hex8(sec)}`; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2[k]); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", k, "$0x45a134ec"]; }
+  function storyChapter(js) { const d = js.block(0x8496351d); const L = d && d.$0x87fcfc4b; if (!Array.isArray(L)) return null;
+    const tags = new Set(L.map((x) => idOf(x && x.$0x964561c1))), cur = Object.keys(CHAP_TAGS).filter((h) => tags.has(Number(h) >>> 0)).map((h) => CHAP_TAGS[h]), done = Object.keys(CHAP_DONE).filter((h) => tags.has(Number(h) >>> 0)).map((h) => CHAP_DONE[h]);
+    return !cur.length && !done.length ? null : { cur: cur.length ? Math.max(...cur) : null, done: done.length ? Math.max(...done) : 0 }; }
+  function completionRecords(js) { const p = scriptPath(js, 0x5299e475); if (!p) return null; const d = p.reduce((o, k) => o[k], js.doc()); const L = d && d.$0x7ed0c5af; return Array.isArray(L) ? new Set(L.map((x) => idOf(x && x.$0xea0ddfb4))) : null; }
+  function flowPath(js) { const p = scriptPath(js, 0xd9851844); return p ? p.concat("$0xb1c573d9") : null; }
+  function storyFixes(js) {
+    const fp = flowPath(js); if (!fp) return [];
+    const F = fp.reduce((o, k) => o[k], js.doc()), C = F.$0xaabfe8db, N = F.$0xe528edb8; if (!Array.isArray(C) || !Array.isArray(N)) return [];
+    const inC = C.filter((x) => x.$0xe30a73b2 === RAUL.flow).length, inN = N.filter((x) => x.$0xe30a73b2 === RAUL.flow).length;
+    const flow = inC && inN || inC > 1 || inN > 1 ? "both" : inC ? "command" : inN ? "node" : "absent";
+    const ch = storyChapter(js), rec = completionRecords(js); let state;
+    if (flow === "both") state = "unknown"; else if (rec && rec.has(RAUL.gainz)) state = "done"; else if (flow === "command") state = "armed";
+    else if (!ch || !rec) state = "unknown"; else if (ch.done >= 4 || (ch.cur || 0) > 4) state = "unknown";
+    else if ((ch.cur || 0) < 4 || !rec.has(RAUL.heavy)) state = "not_reached"; else state = flow === "node" ? "stuck" : "no_sign";
+    return [{ key: "raulCall", name: "Raul won't call Lucia (Chapter 4)", state, canFix: state === "stuck", flow, photoShoot: rec ? rec.has(RAUL.photo) : null }]; }
+  function applyStoryFix(js, key) {
+    const f = storyFixes(js).find((x) => x.key === key); if (!f) throw new Error("unknown story fix");
+    if (f.state === "armed") return "already waiting for Raul's call"; if (!f.canFix) throw new Error(`not for this save (${f.state.replace("_", " ")})`);
+    const fp = flowPath(js), F = () => fp.reduce((o, k) => o[k], js.doc());
+    const ni = F().$0xe528edb8.findIndex((x) => x.$0xe30a73b2 === RAUL.flow), nodes = F().$0xe528edb8;
+    // drop the node (with one comma)
+    { const [kk, a, z] = js.span(fp.concat("$0xe528edb8", ni)); let s = a, e2 = z;
+      if (nodes.length > 1) { if (ni < nodes.length - 1) { const [, a2] = js.span(fp.concat("$0xe528edb8", ni + 1)); e2 = a2; } else { const [, , zp] = js.span(fp.concat("$0xe528edb8", ni - 1)); s = zp; } }
+      js.replaceSpan(kk, s, e2, enc.encode("")); }
+    const cmds = F().$0xaabfe8db, keys = cmds.length ? Object.keys(cmds[0]) : ["$0xe30a73b2", "$0xfd24cf9c", "$0x7c27f103"];
+    const val = { $0xe30a73b2: RAUL.flow, $0xfd24cf9c: 1, $0x7c27f103: 0 }, rec = `{${keys.map((k) => `"${k}":${val[k]}`).join(",")}}`;
+    const at = cmds.findIndex((x) => x.$0xe30a73b2 > RAUL.flow);
+    if (!cmds.length) { const [kk, a, z] = js.span(fp.concat("$0xaabfe8db")); js.replaceSpan(kk, a, z, enc.encode(`[${rec}]`)); }
+    else if (at >= 0) { const [kk, a] = js.span(fp.concat("$0xaabfe8db", at)); js.replaceSpan(kk, a, a, enc.encode(rec + ",")); }
+    else { const [kk, , z] = js.span(fp.concat("$0xaabfe8db", cmds.length - 1)); js.replaceSpan(kk, z, z, enc.encode("," + rec)); }
+    const G = F(), ids = (L) => L.map((x) => x.$0xe30a73b2), sorted = (a) => a.every((x, i) => !i || a[i - 1] < x);
+    if (!sorted(ids(G.$0xaabfe8db)) || !sorted(ids(G.$0xe528edb8)) || G.$0xe528edb8.some((x) => x.$0xe30a73b2 === RAUL.flow) || G.$0xaabfe8db.filter((x) => x.$0xe30a73b2 === RAUL.flow).length !== 1) throw new Error("the story lists didn't come out as expected; nothing saved");
+    return "Raul's call re-armed: load the save, switch to Lucia and walk around for 2-3 minutes"; }
   function postsPath(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0x557e6aef); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x557e6aef", "$0x45a134ec", "$0x480afae2"]; }
   function missedEvents(js) { const p = postsPath(js); const L = p ? p.reduce((o, k) => o && o[k], js.doc()) : null;
     const at = (h) => (Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === h) : -1);
@@ -2704,7 +2749,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
