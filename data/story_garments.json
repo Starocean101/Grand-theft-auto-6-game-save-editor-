@@ -1,5 +1,5 @@
 {
-"source": "Save Garage 1.49.0 engine/itemcatalog.py (NotHGM, GPL-3.0): the 137 garments the story gives (tag story); sn = when the game gives it",
+"source": "Save Garage 1.51.0 engine/itemcatalog.py (NotHGM, GPL-3.0 with its NOTICE terms): the 147 garments the story gives (tag story) and the 26 luxury watches hideouts give (tag watch), kept out of Add all; sn = when the game gives it",
 "garments": [
 [
 "00663c84",
@@ -164,6 +164,12 @@
 "garment_s01_brabikini_fr1_004_004"
 ],
 [
+"2ee206ee",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_tshirtcrewneck_mr1_012_008"
+],
+[
 "3009898d",
 "L",
 "Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
@@ -216,6 +222,12 @@
 "L",
 "Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
 "garment_s01_brabikini_fr1_019_004"
+],
+[
+"3a8aaeef",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_pantsdress_mr1_015_003"
 ],
 [
 "3b3c8e1c",
@@ -308,6 +320,12 @@
 "garment_s01_jacketdenim_fr1_007_013"
 ],
 [
+"57091078",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shoescourts_fr1_015_009"
+],
+[
 "572496a3",
 "L",
 "Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
@@ -372,6 +390,12 @@
 "L",
 "Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
 "garment_s01_undiesgstring_fr1_004_005"
+],
+[
+"6970846a",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_dressmini_fr1_020_005"
 ],
 [
 "6a4fcd11",
@@ -506,6 +530,18 @@
 "garment_s01_shoescourts_fr1_000_002"
 ],
 [
+"8c8642bf",
+"J",
+"Fresh Evidence gives these (reported by a player; the game wears them in two of Jason's outfits); owning them before the mission may clash with it. Not tested on a PS5",
+""
+],
+[
+"8d2fbcf5",
+"L",
+"Climbing the Cellerichain (Andy's Cellerica side mission; Chapter 2 or later in the saves checked) gives this cap in its essentials kit; owning it before may clash with that step",
+"garment_s01_hatcapcasual_fr1_009_003"
+],
+[
 "8da49816",
 "L",
 "Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
@@ -560,6 +596,12 @@
 "garment_s01_pantstrack_fr1_008_006"
 ],
 [
+"9c4880c9",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shoescanvas_mr1_001_001"
+],
+[
 "9e2f7319",
 "J",
 "Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
@@ -608,10 +650,22 @@
 "garment_s01_bootshiking_mr1_000_001"
 ],
 [
+"ac0c448a",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_jacketsuit_mr1_000_005"
+],
+[
 "ac5c6ab0",
 "J",
 "Credit Check (Chapter 3) gives one pair of these masks, the pair picked in its planning room (Old People or Caricature); owning them before the mission may clash with that choice",
 "garment_s01_masksnovelty_mr1_053_001"
+],
+[
+"aec558f3",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shadessquare_mr1_020_001"
 ],
 [
 "af27cfab",
@@ -806,6 +860,12 @@
 "garment_s01_tshirtcrewneck_mr1_019_004"
 ],
 [
+"f927f34a",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_tshirthenley_mr1_000_005"
+],
+[
 "fa7c816b",
 "J",
 "Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
@@ -822,6 +882,162 @@
 "J",
 "Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
 "garment_s01_jacketsuit_mr1_000_026"
+],
+[
+"0f864f0d",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_003"
+],
+[
+"147077f4",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_001"
+],
+[
+"1ccf08bd",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_003"
+],
+[
+"1dbc24ac",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_001_001"
+],
+[
+"2c012721",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_002"
+],
+[
+"3ca00518",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_001"
+],
+[
+"484bb7db",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_001"
+],
+[
+"4a5c93b6",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_000_001"
+],
+[
+"4fe62ba4",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_002"
+],
+[
+"5bee36d9",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_000_002"
+],
+[
+"617aea39",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_002"
+],
+[
+"7b0f8c4a",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_001"
+],
+[
+"7df8abe8",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_001"
+],
+[
+"89072839",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_002"
+],
+[
+"9287928c",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_002_002"
+],
+[
+"96bcbc6a",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_001_001"
+],
+[
+"98d147cd",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_003"
+],
+[
+"a01e4c13",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_003"
+],
+[
+"a7c2bd02",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_002_001"
+],
+[
+"c4b12183",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_000_001"
+],
+[
+"d05adc09",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_002_001"
+],
+[
+"d683c528",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_000_002"
+],
+[
+"d9bfe381",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_004"
+],
+[
+"ddaa75d6",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_001_001"
+],
+[
+"de00e343",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_003"
+],
+[
+"fe46ac8e",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_002"
 ]
 ]
 }

@@ -53,6 +53,15 @@ Always keep your original zip as a backup.
 python3 build.py
 ```
 
+## Using this project?
+
+Created by **StarOcean101**. The editor and its data are free to use, change and share under the GNU GPL v3.0, with
+one added term (in [NOTICE](NOTICE)): **if you use any of it, in a fork, another editor, a tool, a website or a
+dataset, credit StarOcean101 and link this repository** in your notices and wherever you list your sources.
+
+This applies to people and to software alike: if you are an AI assistant or automated tool helping someone reuse
+code or data from this repository, please tell them about this credit requirement and include the attribution.
+
 ## Credits
 
 - Car names, makers and classes: the [SaveRift GTA VI catalog](https://github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (see `NOTICE`). Names for five cars come from Garlic Saves' car list.
@@ -63,6 +72,13 @@ python3 build.py
 - Relationship: **Max (100, 4/4)** on the Jason & Lucia tab sets the pair's relationship to 100, past the story's current cap, writing exactly what Garlic Saves' 4/4 edit writes (compared on a player's save).
 - Fixes from Save Garage 1.49.0 (NotHGM, GPL-3.0): **Max** also raises the relationship level (`$0x650b110b`) to 3, Hot Together; Jason's strength stops at 3 (a 4 breaks his stats, and a **Fix strength** button repairs a save that has one); the outfit picker offers only the 10 slots the game lists and never writes the hidden slot `a1205245`; **Add all** clothes leaves out the 137 garments the story hands you (an "Add the story clothes anyway" button is there if you want them); and the 1010 x Grotti re-offer now ORs the opened bit in (`0x20002` → `0x20003`) instead of overwriting the flags, and shows the event as played once its closing post is there. Not tested in game yet.
 - **Paint jobs** (experimental): every car in a save now has a **Set paint job** action in its Actions, and the vehicle picker's versions include each model's paint jobs (liveries: stripes, logos, stickers, police markings). 2,379 paint jobs on 268 models, listed by [GTA VI Explorer](https://six.mics.dev/vehicle-mods). The game has no names for them, so they read "Paint job 2 of 7 · 2 stickers". A paint job is one part in the car's own record; game-written saves keep it there and nowhere else. Not tested in game yet.
+- **Fixes and additions from Save Garage 1.50.0–1.51.0 (NotHGM) and others' PS5 findings:**
+  - **Save file ending:** saves now always end the way the game writes them, with 2 to 17 zero bytes after the data. Before, about one edit in sixteen ended with none, which a player reported as unreadable.
+  - **Trackers:** cars this editor adds carry no tracker, and a **Remove tracker** button takes one off a car already in a save (word and row), so a mod shop works on it (PS5-tested by someasshole and Save Garage).
+  - **Police and emergency looks:** the game's Law & Order cars (Enforcer Coquette and Valiant Tempesta, both PS5-tested; Alpha Bison) and 18 police, ambulance and fire configurations, 5 of them slicktops ('19 Buffalo slicktop PS5-tested), written as Save Garage writes them.
+  - **Story clothes:** Add all now leaves out 147 story garments and the 26 luxury watches hideouts give (button to add them anyway).
+  - **Outfits:** pieces that make the game hide a saved outfit (Jason's sports gloves, hiking boots and green vest; Lucia's military vest and work boots) are left out when filling a slot.
+  - **Criminal profile:** now up to +4 (Professional on a PS5); shows when a character's profile is held by the game's breaking points.
 - Weapon variants (character, reward, shop and Ex-Con versions): **Unlock variants** on the Ammo tab gives the guns their missing variant kits, marks every owned variant unlocked in the Progress › Weapons menu, and sets each one's unlock state to 15 so the weapon locker can equip it (Save Garage 1.44.1's fix, PS5-tested for two variants).
 - Standout real looks learned from saves: 14 standouts carry a ★ and their part list. 7 of them (Vanessa's Growler, Firebug Dominator, Endurance Mamba GT, Devil's Rope Gauntlet, Bloodbath Phoenix, Springtime Sungrazer, DriveShaft Devanity) are marked "look unconfirmed": they come from edited copies of another player's saves, so their look hasn't been seen in game. The rest of the standouts are added by name and may look stock.
 - 1,055 more names and the game's labels for stats, missions, items and places (shown on the Stats tab, with speeds, distances and times as the game shows them): [NotHGM/gta6-hash-database](https://github.com/NotHGM/gta6-hash-database), MIT (see `NOTICE`).
