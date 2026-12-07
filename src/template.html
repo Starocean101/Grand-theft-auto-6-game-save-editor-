@@ -122,6 +122,23 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .vcar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px}
 .vcar.prim{border-color:var(--pink,#ff4fa3)}
 .vcar .vact{grid-column:1/-1}
+.vcar .vshop{grid-column:1/-1}
+.vsearch{display:flex;gap:12px;align-items:center;margin:4px 0 16px}.vsearch input{flex:1;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.shophead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}.shophead h2{margin:0}.shophead .grow{flex:1;min-width:220px}.shopown{display:flex;gap:8px;align-items:center}
+.shopgrid{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.shopgrid{grid-template-columns:1fr}.shoplist{max-height:40vh}}
+.shoplist{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;max-height:70vh;overflow:auto}
+.shopgrp{font:700 12px "Barlow Condensed","IBM Plex Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:10px 10px 4px}
+.shopslot{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif;text-align:left;cursor:pointer}
+.shopslot:hover{background:var(--line)}.shopslot.on{background:var(--pink);color:#1a0718}.shopnow{font-weight:400;font-size:14px;color:var(--dim);text-align:right}.shopslot.on .shopnow{color:#1a0718}
+.shoppanel{background:var(--panel);border:2px solid var(--pink);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}.shoppanel h3{margin:0}
+.shopq{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.shopopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:46vh;overflow:auto;align-content:start}.shopopts .shopgrp{grid-column:1/-1}
+.shopopt{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 14px "IBM Plex Sans",sans-serif;text-align:left;cursor:pointer}
+.shopopt:hover{border-color:var(--pink)}.shopopt.on{border:3px solid var(--pink);font-weight:700}
+.shopbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);position:sticky;bottom:96px}.shopbar .grow{flex:1}.shopbar .arrow{color:var(--pink);font-weight:700}
+@media (max-width:760px){.shopbar{position:static}}
+.shoplbl{font:700 12px "Barlow Condensed","IBM Plex Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
 .star{font-size:26px;line-height:1;background:none;border:0;color:var(--dim,#999);cursor:pointer;padding:2px 4px;min-width:36px;min-height:36px}
 .star.on{color:#ffc83d}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
@@ -303,6 +320,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
       <span id="note" role="status"></span>
       <details id="logwrap" hidden><summary>Change log</summary><ol id="loglist"></ol></details>
     </div>
+    <button class="btn" id="undo" type="button" disabled title="Undo the last change">↶ Undo</button>
     <button class="btn" id="reset" type="button" disabled>Reset</button>
     <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
   </div>
@@ -316,6 +334,8 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="weapondata">/*WEAPONS*/</script>
 <script type="application/json" id="wardrobedata">/*WARDROBE*/</script>
 <script type="application/json" id="vmoddata">/*VMODS*/</script>
+<script type="application/json" id="rimdata">/*RIMS*/</script>
+<script type="application/json" id="vstatdata">/*VSTATS*/</script>
 <script type="application/json" id="itemdata">/*ITEMS*/</script>
 <script type="application/json" id="gvardata">/*GVAR*/</script>
 <script type="application/json" id="compdata">/*COMPENDIUM*/</script>
@@ -343,7 +363,8 @@ try { G6.setPoliceVariants(JSON.parse($("#policevariants").textContent)); } catc
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
 G6.setWeapons(JSON.parse($("#weapondata").textContent));
 G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
-G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
+G6.setVehicleMods(JSON.parse($("#vmoddata").textContent)); try { G6.setRims(JSON.parse($("#rimdata").textContent)); } catch (e) {}
+let VPERF = {}; try { VPERF = JSON.parse($("#vstatdata").textContent).v; } catch (e) {}
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
 G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} try { G6.setStoryGarments(JSON.parse($("#storygarments").textContent)); } catch (e) {} try { G6.setPaintJobs(JSON.parse($("#paintjobs").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
@@ -367,7 +388,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
 const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
-const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], undo: [], shop: null, vq: "" };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
 if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
@@ -391,7 +412,7 @@ async function load(files) {
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, zip: zip || list[0].name, work: {}, log: [], rec: 0, preview: null, hits: [] });
+    Object.assign(S, { entries, zip: zip || list[0].name, work: {}, log: [], undo: [], shop: null, rec: 0, preview: null, hits: [] });
     const js = entries.filter((e) => e.kind === "jsav");
     S.file = (js.find((e) => /SARC\d+$/.test(e.name)) || js[0] || {}).name || "";
     const locked = entries.some((e) => e.kind === "locked");
@@ -418,6 +439,7 @@ function edit(name, fn) {
   try {
     const text = fn(o);
     if (w.type === "jsav") G6.verify(o.toBytes());
+    S.undo.push({ file: name, snap, dirty: w.dirty, text }); if (S.undo.length > 200) S.undo.shift();
     w.dirty = true;
     S.log.push({ file: name, text, fn });
     note(text, "good");
@@ -746,7 +768,7 @@ ${m.empty.map((e) => `<tr><td>${esc(e.type)}</td><td><span class="dim">empty</sp
 function addCarCard(js, G, V, O) {
   const cars = G6.addableCars(), taken = new Set(V.filter((v) => v.garage).map((v) => v.garage.hash).concat(O.map((o) => o.spot)));
   if (!cars.length) return "";
-  const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
+  const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`, `<option value="outside:lucia">Outside, for Lucia (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
   const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
   return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
@@ -898,7 +920,86 @@ let VST = {};
 const fmtDur = (ms) => { const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return h ? `${h} h ${m} min` : m ? `${m} min${s2 ? ` ${s2} s` : ""}` : `${s2} s`; };
 function vstatLine(id) { const x = id && VST[id]; if (!x) return "";
   return [x.top ? `${(x.top / 1.609344).toFixed(2)} mph top` : "", x.dist ? `${(x.dist / 1609.344).toFixed(2)} mi` : "", x.time ? fmtDur(x.time) : ""].filter(Boolean).join(" · "); }
+/* Mod shop (design B): a full screen for one registered car, from any garage or outside. Slots on the left with what's
+   fitted, options for the picked slot on the right, an "In this slot" bar with Cancel and Fit it, and Undo below.
+   Options come from the game's own lists (Vice Editor's research for parts, GTA VI Explorer for rims and paint jobs),
+   so most read "Spoiler 3 of 7": the game's text names them but not which name goes with which part. */
+function shopSlots(js, n) {
+  let M = []; try { M = G6.vehicleMods(js); } catch (e) {}
+  const m = M.find((x) => x.n === n), out = [];
+  let pj = null; try { pj = G6.currentPaintJob(js, n); } catch (e) {}
+  if (pj) out.push({ key: "pj", group: "Paint", type: "Paint job", now: pj.current ? pj.current.name : "No paint job", options: [{ v: "0", name: "No paint job (plain colour)", group: "" }].concat(pj.list.map((p) => ({ v: String(p.id), name: p.name, group: "" }))).filter((o) => o.v !== String(pj.current ? pj.current.id : "0")) });
+  if (m) {
+    const grp = (t) => (/respray|colour|tint|material/i.test(t) ? "Paint" : /rim|wheel|brake|caliper|tyre|tire/i.test(t) ? "Wheels" : /seat|steer|shifter|trim/i.test(t) ? "Interior" : /light|glow|neon/i.test(t) ? "Lights" : /engine|boost|transmission|suspension|induction|exhaust|chute/i.test(t) ? "Performance" : /plate|sticker|plaque/i.test(t) ? "Plates & stickers" : "Body");
+    m.fitted.forEach((f) => out.push({ key: `f:${f.row}`, group: grp(f.type), type: f.type === "Respray" ? "Paint colour" : f.type, now: f.name.replace(/ \(Respray\)$/, ""), shared: f.shared, options: f.options.map((o) => ({ v: String(o.part), name: o.name, group: o.group || "" })) }));
+    m.empty.forEach((e) => out.push({ key: `e:${e.slot}`, group: grp(e.type), type: e.type, now: "Empty", options: e.choices.map((o) => ({ v: String(o.part), name: o.name, group: o.group || "" })) }));
+  }
+  let t = null; try { t = G6.trackers(js, n); } catch (e) {}
+  if (t && (t.words.length || t.rows)) out.push({ key: "trk", group: "Security", type: "Tracker", now: t.kind === "advanced" ? "Advanced tracker" : "Standard tracker", options: [{ v: "off", name: "Remove the tracker", group: "" }] });
+  const seen = {}, total = {}; out.forEach((s) => { total[s.type] = (total[s.type] || 0) + 1; }); out.forEach((s) => { if (total[s.type] > 1) s.type += ` ${(seen[s.type] = (seen[s.type] || 0) + 1)}`; });
+  const order = ["Paint", "Wheels", "Body", "Lights", "Interior", "Performance", "Plates & stickers", "Security"];
+  return { m, slots: out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.type.localeCompare(b.type)) };
+}
+function pShop(js) {
+  const V = G6.vehicles(js), v = V[S.shop.n]; if (!v || !v.owned) return "";
+  const { slots } = shopSlots(js, v.n), GL = G6.garageList(js);
+  if (!slots.some((s) => s.key === S.shop.key)) { S.shop.key = (slots.find((s) => s.options.length) || slots[0] || {}).key || ""; S.shop.pick = ""; }
+  const sl = slots.find((s) => s.key === S.shop.key), pick = sl && sl.options.find((o) => o.v === S.shop.pick);
+  const where = v.garage ? (GL.find((g) => g.hash === v.garage.hash) || { name: "a garage" }).name : "Outside";
+  let own = null; try { own = G6.vehicleOwner(js, v.n); } catch (e) {}
+  const perf = v.car && VPERF[v.car.id], cars = V.filter((x) => x.owned);
+  const carLabel = (x) => `${x.car ? x.car.name : "Unknown"} · ${x.plate.trim()} · ${x.garage ? (GL.find((g) => g.hash === x.garage.hash) || { name: "garage" }).name : "Outside"}`;
+  const ownerCtl = own && (own.who === "jason" || own.who === "lucia") ? `<label class="shopown">Registered to <select data-act="owner" data-n="${v.n}" aria-label="Registered to"><option value="jason"${own.who === "jason" ? " selected" : ""}>Jason</option><option value="lucia"${own.who === "lucia" ? " selected" : ""}>Lucia</option></select></label>` : `<span class="dim">${own && own.who === "either" ? "Garage car: both can use it" : ""}</span>`;
+  let groups = "", last = "";
+  slots.forEach((s) => { if (s.group !== last) { groups += `<div class="shopgrp">${esc(s.group)}</div>`; last = s.group; }
+    groups += `<button type="button" class="shopslot${s.key === S.shop.key ? " on" : ""}" data-act="shopslot" data-key="${s.key}"><span>${esc(s.type)}</span><span class="shopnow">${esc(s.now)}</span></button>`; });
+  let opts = "";
+  if (sl) { let g0 = null; sl.options.forEach((o) => { if (o.group !== g0) { if (o.group) opts += `<div class="shopgrp">${esc(o.group)}</div>`; g0 = o.group; }
+    opts += `<button type="button" class="shopopt${o.v === S.shop.pick ? " on" : ""}" data-act="shoppick" data-opt="${esc(o.v)}" data-q="${esc((o.name + " " + o.group).toLowerCase())}">${esc(o.name)}</button>`; }); }
+  return `<section class="shop">
+<div class="shophead"><button class="btn" type="button" data-act="shopback">‹ Back to garage</button>
+<div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span></h2>
+<div class="dim">${esc(where)}${v.special ? ` · ${esc(v.special.name)}` : ""}${perf ? ` · ${esc(perf[0])} · speed ${perf[2]}, accel. ${perf[3]}, handling ${perf[4]}, brakes ${perf[5]}${perf[7] ? ` · ${perf[7].toLocaleString()} kg` : ""}` : ""}</div></div>
+${ownerCtl}
+<select data-act="shopcar" aria-label="Open another car">${cars.map((x) => `<option value="${x.n}"${x.n === v.n ? " selected" : ""}>${esc(carLabel(x))}</option>`).join("")}</select></div>
+${slots.length ? `<div class="shopgrid"><div class="shoplist" role="list">${groups}</div>
+<div class="shoppanel">${sl ? `<h3>${esc(sl.type)} <span class="dim">${sl.options.length} option${sl.options.length === 1 ? "" : "s"}</span></h3>
+${sl.shared ? '<p class="hint">Two parts share this slot on this car, so it\'s left alone.</p>' : !sl.options.length ? '<p class="hint">No other option for this slot.</p>' : ""}
+${sl.options.length > 12 ? `<input id="shopq" class="shopq" type="search" placeholder="Filter ${esc(sl.type.toLowerCase())} options" aria-label="Filter options" value="${esc(S.shop.q || "")}">` : ""}
+<div class="shopopts">${opts}</div>
+<div class="shopbar"><span class="shoplbl">In this slot</span><span>${esc(sl.now)}</span>${pick ? `<span class="arrow" aria-hidden="true">→</span><b>${esc(pick.name)}</b>` : '<span class="dim">pick an option</span>'}
+<span class="grow"></span><button class="btn" type="button" data-act="shopcancel"${pick ? "" : " disabled"}>Cancel</button><button class="btn primary" type="button" data-act="shopfit"${pick ? "" : " disabled"}>Fit it</button></div>` : ""}
+</div></div>` : '<p class="hint">No mod-shop slot on this car can be changed yet. Cars bought or built in the mod shop show their parts here.</p>'}
+<p class="hint">Only slots this car has and lists the editor knows are shown. Interior colours (seats, dash, stitching) are named in the game's data but can't be changed yet: we haven't seen how a save stores them. Paint: the colour is changed on the car; where both colours' record parts are known (your Ganado's original, Seafoam Gloss and Skydive Blue Gloss) the car's own record changes too, as the game does. Rims: lists from GTA VI Explorer (six.mics.dev). Experimental: keep your original zip.</p>
+</section>`;
+}
+function shopFit() {
+  const js = cur(), { m, slots } = shopSlots(js, S.shop.n), sl = slots.find((s) => s.key === S.shop.key);
+  if (!sl || !S.shop.pick) return; const pick = sl.options.find((o) => o.v === S.shop.pick), n = S.shop.n, [kind, arg] = sl.key.split(":");
+  S.shop.pick = "";
+  edit(S.file, (js2) => {
+    if (kind === "pj") return `${carShort(js2, n)}: paint job → ${G6.setPaintJob(js2, n, pick.v)}`;
+    if (kind === "trk") { const r = G6.removeTracker(js2, n); return `${carShort(js2, n)}: tracker removed (${r.kind})`; }
+    if (kind === "f") { const r = G6.setVehicleMod(js2, m.rec, m.row, Number(arg), Number(pick.v)); return `${carShort(js2, n)}: ${sl.type} ${r.from} → ${r.to}${r.record ? " (record paint parts swapped too)" : ""}`; }
+    if (kind === "e") { const r = G6.addVehicleMod(js2, m.rec, m.row, Number(arg), Number(pick.v)); return `${carShort(js2, n)}: ${r.type} → ${r.name}`; }
+    throw new Error("unknown slot");
+  });
+}
+const carShort = (js, n) => { const v = G6.vehicles(js)[n]; return v ? `${v.car ? v.car.name : "car"} ${v.plate.trim()}` : `car ${n + 1}`; };
+function filterShop() { const q = (S.shop && S.shop.q || "").toLowerCase().trim(); document.querySelectorAll(".shopopt").forEach((b) => { b.hidden = !!q && !b.dataset.q.includes(q); });
+  document.querySelectorAll(".shopopts .shopgrp").forEach((g) => { let e = g.nextElementSibling, any = false; while (e && e.classList.contains("shopopt")) { if (!e.hidden) any = true; e = e.nextElementSibling; } g.hidden = !any; }); }
+function filterCars() { const q = (S.vq || "").toLowerCase().trim(); let shown = 0;
+  document.querySelectorAll(".vcar[data-q]").forEach((r) => { const on = !q || q.split(/\s+/).every((w) => r.dataset.q.includes(w)); r.hidden = !on; if (on) shown++; });
+  document.querySelectorAll(".garage").forEach((g) => { const rows = g.querySelectorAll(".vcar[data-q]"); g.hidden = !!q && (!rows.length || [...rows].every((r) => r.hidden)); });
+  const c = $("#vqcount"); if (c) c.textContent = q ? `${shown} match${shown === 1 ? "" : "es"}` : ""; }
+function undo() {
+  const u = S.undo.pop(); if (!u) return;
+  const w = work(u.file), o = w.obj; o.buf = u.snap.buf; if (u.snap.entries) o.entries = u.snap.entries; o._doc = null; w.dirty = u.dirty;
+  const i = S.log.map((l) => l.file === u.file && l.text === u.text).lastIndexOf(true); if (i >= 0) S.log.splice(i, 1);
+  note(`Undone: ${u.text}`, "good"); render();
+}
 function pVehicles(js) {
+  if (S.shop) { const h = pShop(js); if (h) return h; S.shop = null; }
   try { VST = G6.vehicleStats(js); } catch (e) { VST = {}; }
   const V = G6.vehicles(js), GL = G6.garageList(js), G = GL.filter((g) => g.owned), O = G6.ownedWithoutRecord(js), plates = {};
   let P = null; try { P = G6.primary(js); } catch (e) {}
@@ -915,13 +1016,15 @@ function pVehicles(js) {
     const chip = foreign ? `<span class="chip warn" title="Mod-shop parts that belong to a different model, left over from a swap: the game may paint or fit this car with them">${foreign} parts from another model</span>`
       : v.special ? `<span class="chip t" title="${esc(v.special.about)}">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>${n ? ` <span class="chip">${n} mod-shop parts</span>` : ""}` : n ? `<span class="chip t">custom: ${n} mod-shop parts</span>` : '<span class="chip">stock</span>';
     return { chip, n, foreign }; };
-  const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
+  const gname = (v) => (v.garage ? (GL.find((g) => g.hash === v.garage.hash) || { name: "garage" }).name : "outside");
+  const qOf = (v) => esc([v.car && v.car.name, v.car && v.car.id, v.car && v.car.cls, v.car && AKA[v.car.id], v.special && v.special.name, v.plate, v.plate.replace(/\s+/g, ""), gname(v), who(v)].filter(Boolean).join(" ").toLowerCase());
+  const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}" data-q="${qOf(v)}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span>${vstatLine(v.car && v.car.id) ? `<br><span class="vstat" title="This model's Progress stats: top speed, distance and time driven">🏁 ${esc(vstatLine(v.car.id))}</span>` : ""}</div>
 <label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${v.special ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">in game this standout shows its own plate; the game rewrites this one (seen 3 Dec: HAD YOU shown, BOB RU saved)</span>' : ""}${!v.special && v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
-<details class="vact"><summary>Actions</summary>
+${v.owned ? `<div class="vshop"><button class="btn small primary" type="button" data-act="shop" data-n="${v.n}">Mod shop</button></div>` : ""}<details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
-${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
+${!v.owned && G6.canRegister(v) ? `<div class="row"><select id="regwho-${v.n}" aria-label="Register to"><option value="outside">Jason</option><option value="outside:lucia">Lucia</option></select><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register</button></div><p class="hint">Adds it to Jason's or Lucia's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
 ${!isP(v) && P && P.n >= 0 ? '<p class="hint">☆ copies this exact car (look, parts, plate) into the story car\'s place. The story car becomes this one; this car stays where it is too.</p>' : ""}
 ${(() => { let g = null; try { g = G6.ganadoState(js); } catch (e) {} if (!g || g.n !== v.n || !g.canRestore) return ""; return `<div class="row"><button class="btn small" type="button" data-act="ganado">Get Jason's Ganado back</button></div><p class="hint">The story took this Ganado in Chapter 1 and hid it, but it's still in the save. This does what the game's unmarked side quest does: lists it under Jason's cars again and opens the McClane Garage. Tested on the PC build only (aayy-dev's fork of this editor), not on a PS5 yet.</p>`; })()}
@@ -931,7 +1034,7 @@ ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
   const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
-${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
+${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}${pv.owned ? ` <button class="btn small primary" type="button" data-act="shop" data-n="${pv.n}">Mod shop</button>` : ""}</p>
 <div class="row">${vcat("swap", "primto")}<select id="primto" aria-label="Swap in a vehicle as the primary story car">${swapOpts()}</select><button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
 <p class="hint">The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock. Swap in replaces it in its place, so the story keeps it: pick a kind of vehicle first, then a <b>stock</b> model (plain, from the factory) or a <b>custom</b> standout version (★ = its real look is known). The old car's mod-shop parts come off in the swap, so the new one isn't painted with them. To make a car below the story car, tap its ☆: the game ties the story to this slot, not to a car, so the editor copies that car's exact record here (moving the story to another slot doesn't hold in game: tested 2 December). Experimental: keep your original zip.</p>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
@@ -939,10 +1042,10 @@ ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHas
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
     return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
 ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vcat("add", `park-${g.hash}`)}<select id="park-${g.hash}" class="lazy" data-opts="add" aria-label="Vehicle to park in ${esc(g.name)}"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
-  return `${dupBanner(js)}${primCard}
+  return `<div class="vsearch"><input id="vq" type="search" placeholder="Search your cars: name, plate, garage, Jason or Lucia" aria-label="Search your cars" value="${esc(S.vq)}"><span id="vqcount" class="dim"></span></div>${dupBanner(js)}${primCard}
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
-<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
+<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><select id="park-who" aria-label="Registered to"><option value="outside">for Jason</option><option value="outside:lucia">for Lucia</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
 <h2 class="vsec">Garages <span class="dim">${G.length} of ${GL.length} unlocked</span></h2>
 <div class="ggrid">${GL.map(garageCard).join("")}</div>
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
@@ -1029,14 +1132,14 @@ function panel() {
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
   const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
-  try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
+  try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); if (S.tab === "vehicles") { filterCars(); filterShop(); } }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
 
 function bar() {
   const n = S.log.length;
   $("#count").textContent = n ? `${n} change${n === 1 ? "" : "s"}` : S.entries.length ? "No changes yet" : "No save open";
-  $("#reset").disabled = !n;
+  $("#reset").disabled = !n; $("#undo").disabled = !S.undo.length;
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
   $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
   $("#logwrap").hidden = !n;
@@ -1107,12 +1210,18 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
   else if (t.dataset.act === "storyfix") { const k = t.dataset.key; edit(S.file, (js) => G6.applyStoryFix(js, k)); }
   else if (t.dataset.act === "ganado") { edit(S.file, (js) => { const r = G6.restoreGanado(js); return `${r.name} is Jason's again (McClane Garage ${r.garage})`; }); }
+  else if (t.dataset.act === "shop") { S.shop = { n: Number(t.dataset.n), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.act === "shopback") { S.shop = null; render(); }
+  else if (t.dataset.act === "shopslot") { S.shop.key = t.dataset.key; S.shop.pick = ""; S.shop.q = ""; render(); if (window.innerWidth < 760 && $(".shoppanel")) $(".shoppanel").scrollIntoView({ block: "start" }); }
+  else if (t.dataset.act === "shoppick") { S.shop.pick = t.dataset.opt; render(); }
+  else if (t.dataset.act === "shopcancel") { S.shop.pick = ""; render(); }
+  else if (t.dataset.act === "shopfit") shopFit();
   else if (t.dataset.act === "untrack") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.removeTracker(js, n); return `Tracker removed (${r.kind})`; }); }
   else if (t.dataset.act === "paintjob") { const n = Number(t.dataset.n), id = $(`#pj-${n}`).value; edit(S.file, (js) => `Paint job → ${G6.setPaintJob(js, n, id)}`); }
   else if (t.dataset.act === "vreset") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, n); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const m = Number(t.dataset.n); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${m}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }
-  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? ($("#park-who") ? $("#park-who").value : "outside") : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -1141,12 +1250,13 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
-  else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
+    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, String(to).startsWith("outside") ? to : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+  else if (t.dataset.act === "register") { const n = Number(t.dataset.n); const to = $(`#regwho-${n}`) ? $(`#regwho-${n}`).value : "outside"; edit(S.file, (js) => { const x = G6.registerVehicle(js, n, Date.now(), to); return `Registered ${x.model} to ${x.who}${x.untracked ? `, ${x.untracked} tracker removed` : ""} (experimental)`; }); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
     edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
-  } else if (t.id === "reset") { S.work = {}; S.log = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  } else if (t.id === "undo") undo();
+  else if (t.id === "reset") { S.work = {}; S.log = []; S.undo = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); savedFlash(); }
 });
 document.addEventListener("change", (ev) => {
@@ -1159,6 +1269,8 @@ document.addEventListener("change", (ev) => {
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "owner") { const n = Number(t.dataset.n); edit(S.file, (js) => `${carShort(js, n)}: registered to ${G6.setOwner(js, n, t.value)}`); }
+  else if (a === "shopcar") { S.shop = { n: Number(t.value), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }
   else if (a === "profile") { const who = t.dataset.who; edit(S.file, (js) => { G6.setProfile(js, who, t.value); return `${who}: criminal profile → ${t.value}`; }); }
   else if (a === "relationship") edit(S.file, (js) => { G6.setRelationship(js, t.value); return `Relationship → ${t.value}`; });
@@ -1172,6 +1284,8 @@ document.addEventListener("change", (ev) => {
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "amount") preview();
+  else if (ev.target.id === "vq") { S.vq = ev.target.value; filterCars(); }
+  else if (ev.target.id === "shopq") { S.shop.q = ev.target.value; filterShop(); }
   else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
 });
 document.addEventListener("submit", (ev) => {

@@ -118,6 +118,10 @@ from Save Garage 1.49.0's itemcatalog.py, levels.py and related modules (NotHGM,
 Paint jobs (data/paint_jobs.json): each model's paint job ids, sticker counts and street-car shares, from GTA VI Explorer
 (https://six.mics.dev/vehicle-mods), which reads them from the game's vehicle data. Used as data, with credit.
 
+Rims (data/rims.json): the game's 551 rim models in 35 families and each model's stock rim, from GTA VI Explorer's
+wheels.json (https://six.mics.dev/vehicles/wheels). Vehicle performance (data/vehicle_stats.json): class, scores, mass and
+gears from GTA VI Explorer's vehicle stats page (https://six.mics.dev/vehicles/stats). Used as data, with credit.
+
 ATTRIBUTION TERMS (additional terms under section 7(b) of the GNU General Public License v3.0)
 
 These terms cover the material StarOcean101 wrote or compiled for this project: the editor's own code in src/ and
