@@ -1377,6 +1377,7 @@ const G6 = (() => {
       if (choices.length) out.push({ slot: sl, type: VMODS.types[t] || "Part", flag: fl === "true", choices }); }
     return out.sort((a, b) => a.type.localeCompare(b.type));
   }
+  const fittedTypes = (ch, T) => new Set(ch.map((i) => { const k = KIT_OF.get(Number(T.item[i]) >>> 0); return k === undefined ? "" : VMODS.types[VMODS.kits[k][0]]; }));
   function vehicleMods(js) {
     const recs = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).map((p, r) => (p && p[OWNED] ? r : -1)).filter((r) => r >= 0);
     const V = vehicles(js), out = [];
@@ -1386,7 +1387,17 @@ const G6 = (() => {
           const [t, ps0] = VMODS.kits[KIT_OF.get(it)], have = new Set(ch.map((j) => Number(T.item[j]) >>> 0)), ps = sameFamily(KIT_OF.get(it), ps0);
           return { row: i, part: it, slot: sl, type: VMODS.types[t] || "Part", name: optName(it), shared, options: shared ? [] : ps.filter((p) => p >>> 0 !== it && KIT_OF.has(p >>> 0) && !have.has(p >>> 0)).map((p) => ({ part: p >>> 0, name: optName(p), group: optGroup(p) })) }; })
           .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-        out.push({ rec, row, n: v ? v.n : -1, name: v && v.car ? (v.special ? v.special.name : v.car.name) : ITEM_MODEL[Number(T.vitem[row]) >>> 0] || hex8(Number(T.vitem[row])), plate: v ? v.plate.trim() : "", fitted, empty: slotTemplates(T, row), parts: ch.length });
+        const empty = slotTemplates(T, row), mid = v && v.car ? v.car.id : "";
+        /* Rims and paint on a car that has neither row (a stock or swapped-in car): game-written cars keep them at
+           slotid_vmod_<model>_base_rims and _base_manufacturer_paint, flag false, on every model seen (23 and 28 rows
+           in StarOcean101's and other players' saves), so those two slots can be filled from the full lists. */
+        if (mid) for (const [suffix, type] of [["rims", "Rims"], ["manufacturer_paint", "Respray"]]) {
+          const sl = joaat(`slotid_vmod_${mid}_base_${suffix}`) >>> 0;
+          if (ch.some((i) => Number(T.slot[i]) >>> 0 === sl) || empty.some((e) => e.slot === sl)) continue;
+          if (fittedTypes(ch, T).has(type)) continue;
+          const choices = VMODS.kits.filter(([t]) => VMODS.types[t] === type).flatMap(([, x]) => x).filter((p) => KIT_OF.has(p >>> 0)).map((p) => ({ part: p >>> 0, name: optName(p), group: optGroup(p) }));
+          if (choices.length) empty.push({ slot: sl, type, flag: false, choices, generic: true }); }
+        out.push({ rec, row, n: v ? v.n : -1, name: v && v.car ? (v.special ? v.special.name : v.car.name) : ITEM_MODEL[Number(T.vitem[row]) >>> 0] || hex8(Number(T.vitem[row])), plate: v ? v.plate.trim() : "", fitted, empty, parts: ch.length });
       }); }
     return out;
   }
@@ -1437,7 +1448,7 @@ const G6 = (() => {
     return { from: optName(cur), to: optName(part), record };
   }
   function addVehicleMod(js, rec, row, slot, part) {
-    const T = modTable(js, rec), t = slotTemplates(T, row).find((x) => x.slot === slot >>> 0);
+    const T = modTable(js, rec), m = vehicleMods(js).find((x) => x.rec === rec && x.row === row), t = m && m.empty.find((x) => x.slot === slot >>> 0);
     if (!t || !t.choices.some((c) => c.part === part >>> 0)) throw new Error("that part can't go in that slot");
     const v = invRaw(js, rec); v.addRow(v.parentIndex(T.vg[row]), part >>> 0, slot >>> 0, 1, t.flag); v.save();
     return { type: t.type, name: optName(part) };
