@@ -843,6 +843,57 @@ const G6 = (() => {
       if (!inv.kidsOfGuid(String(guid)).some((r) => inv.slot(r) === sl)) { inv.addRow(pi, item, sl, 1, false); n++; } }
     inv.save(); return n;
   }
+  /* Jason's Ganado from Chapter 1 (ported from aayy-dev/gta6-save-editor, a GPL-3.0 fork of this editor, 6 Dec). After
+     the story takes it, the car stays in the save but hidden: its owned-list row is in slot slotid_vehicle_13 under a
+     container of its own, with no owner, so the phone doesn't list it. A side quest with no map marker gives it back.
+     Read from a game-written save before and after that quest: the row moves to slot slotid_vehicle_3 under the
+     container the other My Vehicles cars share, owner Jason, flags + 0x810; story flag 0x646d3e96 is set; the McClane
+     Garage (0x54b80379) goes to unlock state 15. Writing only those brought it back on the PC build (listed in the
+     phone, delivers, garage usable); the game adds the quest's own story steps on its next save. Not tested on a PS5. */
+  const GANADO = { flag: "0x646d3e96", garage: 0x54b80379, slot: joaat("slotid_vehicle_3") >>> 0, hidden: joaat("slotid_vehicle_13") >>> 0, bits: 0x810 };
+  const ganadoBools = (js) => { const S = js.doc().ScriptSaveBlocks || [], i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0xc5c89169);
+    const a = i < 0 ? null : ((S[i].$0x24d043f2.$0xc5c89169.$0x45a134ec || {}).$0x7e28a2a9); return Array.isArray(a) ? { i, a, path: ["ScriptSaveBlocks", i, "$0x24d043f2", "$0xc5c89169", "$0x45a134ec", "$0x7e28a2a9"] } : null; };
+  /* The game never leaves a ParentGuids entry with nothing under it (every game-written save; Save Garage's invrepair
+     calls one a broken rule and closes its inventory features for that character). Moving a row out of the only
+     container it was in would leave one, so the entry goes and every row's parent index above it moves down. */
+  const INV_LISTS = ["$0xfc8f2620", "$0x6ebbccb1", "$0xc500ddf4", "$0x9098d12e", "$0x1085013f"];
+  function dropUnusedParent(js, rec, p) {
+    const k = js.codeIndex(K.PED_BLOCK), R = js.block(K.PED_BLOCK)[K.PEDS][rec], base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec];
+    const lists = INV_LISTS.filter((L) => R[L] && R[L].$0xc5730137);
+    if (lists.some((L) => arr(R[L].$0xc5730137).some((x) => Number(x) === p))) return false;
+    const pp = base.concat("$0xd558e4da", "$data"), parents = js.tokens(pp); if (p < 0 || p >= parents.length) return false;
+    for (const L of lists) { const path = base.concat(L, "$0xc5730137", "$data"), t = js.tokens(path); let ch = false;
+      const nt = t.map((x) => { const v = Number(x); if (v > p) { ch = true; return String(v - 1); } return x; }); if (ch) js.setTokens(path, nt); }
+    parents.splice(p, 1); js.setTokens(pp, parents); return true; }
+  function ganadoState(js) {
+    const L = ownedLinks(js), V = vehicles(js), cand = V.filter((v) => v.car && v.car.id === "ganado");
+    const pick = cand.find((v) => { const l = L.find((o) => o.id === v.id); if (!l) return false; const c = js.block(K.PED_BLOCK)[K.PEDS][l.rec][OWNED]; return (arr(c.$0x12ae4287)[l.i] >>> 0) === GANADO.hidden; }) || cand[0];
+    if (!pick) return null; const n = pick.n, link = L.find((o) => o.id === pick.id); if (!link) return { n, id: pick.id, hidden: false, canRestore: false };
+    const c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED], slot = (arr(c.$0x12ae4287)[link.i] || 0) >>> 0, B = ganadoBools(js);
+    const hidden = slot === GANADO.hidden && !(link.who >>> 0);
+    return { n, id: pick.id, hidden, canRestore: hidden && !!B };
+  }
+  function restoreGanado(js) {
+    const s = ganadoState(js); if (!s) throw new Error("this save has no Ganado record");
+    if (!s.canRestore) throw new Error(s.hidden ? "this save has no story-flag list to mark it in" : "the Ganado isn't hidden in this save");
+    const link = ownedLinks(js).find((o) => o.id === s.id), k = js.codeIndex(K.PED_BLOCK), c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED];
+    const P = (col) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, col, "$data"];
+    const par = arr(c.$0xc5730137).map(Number), props = arr(c.$0xb4ca9f4d), cnt = new Map();
+    par.forEach((p, i) => { if (i !== link.i && !(props[i] >>> 0)) cnt.set(p, (cnt.get(p) || 0) + 1); });
+    const mine = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0]; if (!mine) throw new Error("no other car parked outside to share a container with");
+    const bits = (Number(arr(c.$0x28ce0fff)[link.i]) | GANADO.bits) >>> 0, oldParent = par[link.i];
+    for (const [col, val] of [["$0x12ae4287", GANADO.slot], ["$0xc5730137", mine[0]], ["$0xfb1eff6a", JASON >>> 0], ["$0x28ce0fff", bits]]) {
+      const t = js.tokens(P(col)); if (t[link.i] === undefined) throw new Error("the Ganado's owned-list row is missing a column");
+      t[link.i] = String(t[link.i].startsWith("-") ? val | 0 : val >>> 0); js.setTokens(P(col), t); }
+    dropUnusedParent(js, link.rec, oldParent);
+    const B = ganadoBools(js), at = B.a.findIndex((x) => x && x.$0x6098a50e && String(x.$0x6098a50e.$data).toLowerCase() === GANADO.flag), entry = `{"$0x6098a50e":{"$data":"${GANADO.flag}"},"$0xf4e53011":true}`;
+    if (at >= 0) { const [kk, a, z] = js.span(B.path.concat(at, "$0xf4e53011")); js.replaceSpan(kk, a, z, enc.encode("true")); }
+    else if (B.a.length) { const [kk, , z] = js.span(B.path.concat(B.a.length - 1)); js.replaceSpan(kk, z, z, enc.encode("," + entry)); }
+    else { const [kk, a, z] = js.span(B.path); js.replaceSpan(kk, a, z, enc.encode(`[${entry}]`)); }
+    let garage = "not in this save's unlock lists"; const u = unlockStates(js).get(GANADO.garage);
+    if (u) { const t = js.tokens(u.path); garage = Number(t[u.i]) === 15 ? "already unlocked" : "unlocked"; t[u.i] = "15"; js.setTokens(u.path, t); }
+    return { name: "Vapid Ganado '70", garage };
+  }
   function registerVehicle(js, n, seed = Date.now(), place = "outside") {
     const v = vehicles(js)[n];
     if (!v) throw new Error("no such vehicle");
@@ -919,6 +970,18 @@ const G6 = (() => {
   function setPoliceVariants(d) { POLICE_V = (d && d.variants) || [];
     if (POLICE_V.some((v) => v.model === "coquette4") && !BUILDS.builds.coquette4) BUILDS.builds.coquette4 = { ...COQ, hash: joaat("coquette4") >>> 0, spec: joaat("coquette4_base_spec") >>> 0, item: joaat("vehiclespec_coquette4_base_spec_item") >>> 0, lookOnly: true }; }
   const policeVariants = (mid) => POLICE_V.filter((v) => v.model === mid);
+  /* Standout looks (Save Garage 1.54.0 engine/standoutdata.py and docs/standout.md; pull request #92 by DKSus17, from
+     the standout research collection, SaveRift's native catalogue and XenoKing's library): 54 standouts of ordinary
+     cars with their real part lists, spec, item and the rows under the car, tracker words and rows taken out. PS5
+     (DKSus17, firmware 14.40, Save Garage 1.44.0-1.45.0 writers): all 55 loaded, worked and stayed after saving and
+     reloading; 54 looked like the real car (the Firebug Dominator came out grey with its hood shut). They replace this
+     editor's own learned look of the same standout where both exist, and bring the rows a car like the Tempesta needs. */
+  function setStandoutRecipes(d) {
+    const R = (d && d.specials) || []; if (!R.length) return; BUILDS.specials = BUILDS.specials || [];
+    for (const r of R) { if (!r.model) continue;
+      if (!BUILDS.builds[r.model]) { const c = car(joaat(r.model) >>> 0); if (!c) continue; BUILDS.builds[r.model] = { hash: joaat(r.model) >>> 0, spec: r.spec >>> 0, item: r.item >>> 0, cls: c.cls, name: c.name, air: false, sure: false, preset: 0, config: 0, parts: [], lookOnly: true }; }
+      const i = BUILDS.specials.findIndex((x) => x.model === r.model && x.preset >>> 0 === r.preset >>> 0), rec = { ...r, recipe: true };
+      if (i >= 0) BUILDS.specials[i] = rec; else BUILDS.specials.push(rec); } }
   const LAW_ORDER = () => new Set(POLICE_V.filter((v) => v.preset).map((v) => v.preset >>> 0));
   function vehicleSource(mid) {
     const T = TEMPLATES[mid];
@@ -940,10 +1003,10 @@ const G6 = (() => {
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
     policeVariants(mid).forEach((v) => out.push({ id: `pv:${v.key >>> 0}`, name: `${v.label}${v.slicktop ? "" : ""}${v.ps5 ? " (worked on a PS5)" : " (not tested)"}`, about: `${v.kind === "police" ? "Police" : v.kind === "fire" ? "Fire" : "Ambulance"} look from the game's own ${v.preset ? "Law & Order standout" : `configuration ${v.config}`}${v.slicktop ? ", a slicktop with no roof light bar" : ""}. Written as Save Garage 1.50.0 writes it: base spec, the look's own parts, no tracker.` }));
-    if (B.lookOnly || (BUILDS.modrows || {})[mid]) return out;
+    if (B.lookOnly || (BUILDS.modrows || {})[mid]) { (BUILDS.specials || []).filter((x) => x.model === mid && x.recipe).forEach((x) => out.push({ id: `special:${x.preset}`, name: `${x.name} (its real look, worked on a PS5)`, about: "Standout look from Save Garage 1.54.0's tested recipes: the car's own parts and rows." })); return out; }
     (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
-    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + (x.recipe ? " (its real look, worked on a PS5)" : " (with its parts)"), about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0) && !LAW_ORDER().has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
     paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.` }));
     return out;
@@ -1015,7 +1078,8 @@ const G6 = (() => {
     } else if (look && look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
-      B = { ...B0, parts: sp.parts, name: sp.name || `${B0.name} (special version)` }; preset = sp.preset;
+      B = { ...B0, parts: sp.parts, name: sp.name || `${B0.name} (special version)`, ...(sp.spec ? { spec: sp.spec >>> 0 } : {}), ...(sp.item ? { item: sp.item >>> 0 } : {}) }; preset = sp.preset;
+      if (sp.kids && sp.kids.length) pvRows = sp.kids.filter(([it, sl]) => !TRACKER_ITEMS.has(it >>> 0) && sl >>> 0 !== joaat(`slotid_vmod_${mid}_base_tracker`) >>> 0);
     }
     const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
     if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has a ${B.name}`);
@@ -1050,7 +1114,8 @@ const G6 = (() => {
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
     if (look && look.startsWith("preset:") && LAW_ORDER().has(Number(look.slice(7)) >>> 0)) look = `pv:${Number(look.slice(7)) >>> 0}`;
-    const src = look && look.startsWith("pv:") ? (BUILDS.builds[mid] ? "build" : null) : copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] && !BUILDS.builds[mid].lookOnly ? "build" : null) : vehicleSource(mid) === "build" && BUILDS.builds[mid] && (BUILDS.builds[mid].lookOnly || (BUILDS.modrows || {})[mid]) ? null : vehicleSource(mid);
+    const recipeLook = look && look.startsWith("special:") && (BUILDS.specials || []).some((x) => x.model === mid && x.recipe && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
+    const src = (look && look.startsWith("pv:")) || recipeLook ? (BUILDS.builds[mid] ? "build" : null) : copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] && !BUILDS.builds[mid].lookOnly ? "build" : null) : vehicleSource(mid) === "build" && BUILDS.builds[mid] && (BUILDS.builds[mid].lookOnly || (BUILDS.modrows || {})[mid]) ? null : vehicleSource(mid);
     if (!src) throw new Error(policeVariants(mid).length && !look ? "only this model's police looks can be added: pick one of its versions" : "that vehicle can't be added yet");
     const b0 = js.block(K.VEH_BLOCK);
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -2034,13 +2099,39 @@ const G6 = (() => {
   const CAPS = [["healthmax", "Health"], ["staminamax", "Stamina"], ["meleestaminamax", "Melee stamina"], ["specialabilitymax", "Focus"]];
   const CHARS = [["lucia", "Lucia"], ["jason", "Jason"]];
   // Levels (levels.py): ScriptCharacterPhysique records and currentlevel stats.
-  const LV = { muscle: ["$0x2c4379f2", "$0x6d5fdcac", 4, "Strength"], cardio: ["$0x381bd0ae", "$0xbbacaf36", 3, "Cardio"], focus: ["$0xd3de8c6b", "$0x168792d9", 3, "Focus"] };
+  const LV = { muscle: ["$0x2c4379f2", "$0x6d5fdcac", 4, "Strength"], cardio: ["$0x381bd0ae", "$0xbbacaf36", 3, "Cardio"], focus: ["$0xd3de8c6b", "$0x168792d9", 3, "Focus"], weight: ["$0x1f03ac22", "$0x08afad69", 3, "Weight"] };
   const LV_REC = { lucia: "$0x149f1b42", jason: "$0x6e3c5198" };
   /* Strength (Save Garage 1.49.0 levels.py, NotHGM, GPL-3.0): Jason's stops at 3 (level 4 on the page). A 4 written by an
      editor left him stuck at level 5 with low muscle and gym bugs (Discord, Jonaaa20); no game save shows Jason at 4,
-     while Lucia's 4 is written by the story. $0x98a91935 is strength progress in quarter levels: level = floor(value / 4)
-     in every game-written record, so a strength change outside it writes 4 x the level. */
+     while Lucia's 4 is written by the story.
+     The body (Save Garage 1.52.0-1.54.0 levels.py THE BODY, BODY STUCK, THE LOOK; Vice Editor 1.48): $0x98a91935 is
+     the body value, 4 x strength + weight (weight 0-3), the stats page's Body Shape, in every game-written record (197
+     of 210). Earlier versions here read it as strength progress and a strength edit wrote 4 x strength, dropping the
+     weight; players then found the character couldn't gain or lose muscle or fat (PS5, Save Garage's Discord), since
+     the game only moves the body value when a level moves. PlayerCharacter's attribute slots 29 (muscle look) and 14
+     (BodyWeight) follow it in every game-written save: slot 29 = MUSCLE_LOOK[body / 4], slot 14 = WEIGHT_LOOK[body % 4].
+     Every strength or weight write now writes all three, and Repair body puts a save edited before back in step. */
   const STR_PROG = "$0x98a91935";
+  const MUSCLE_LOOK = { lucia: [40, 60, 80, 90, 100], jason: [40, 60, 80, 100] }, WEIGHT_LOOK = [40, 60, 80, 100];
+  function bodyState(js, who) {
+    const pp = physPath(js); if (!pp) return null; const rec = getAt(js.doc(), pp.concat(LV_REC[who])); if (!rec || rec[STR_PROG] == null) return null;
+    const s = Number(rec[LV.muscle[0]]), w = rec[LV.weight[0]] == null ? null : Number(rec[LV.weight[0]]), body = Number(rec[STR_PROG]);
+    const want = 4 * Math.min(s, MUSCLE_LOOK[who].length - 1) + Math.min(Math.max(w || 0, 0), 3);
+    const pc = js.block(0x22a87829), e = ((pc && pc.$0xdad204f6) || []).find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
+    const slots = a.length > 29 && Number.isInteger(Number(a[29])) && Number.isInteger(Number(a[14])) ? [Number(a[29]), Number(a[14])] : null;
+    const look = [MUSCLE_LOOK[who][Math.floor(want / 4)], WEIGHT_LOOK[want % 4]];
+    return { strength: s, weight: w, body, want, slots, look, ok: body === want && (!slots || (slots[0] === look[0] && slots[1] === look[1])) }; }
+  function writeBody(js, who) {
+    const b = bodyState(js, who); if (!b) return false; const base = physPath(js).concat(LV_REC[who]);
+    if (b.body !== b.want) { const [kk, s, z] = js.span(base.concat(STR_PROG)); js.replaceSpan(kk, s, z, enc.encode(String(b.want))); }
+    if (b.slots && (b.slots[0] !== b.look[0] || b.slots[1] !== b.look[1])) {
+      const k = js.codeIndex(0x22a87829), i = js.block(0x22a87829).$0xdad204f6.findIndex((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0);
+      const P = ["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xdad204f6", i, "$0x749dbb9e", "$data"], toks = js.tokens(P);
+      toks[29] = String(b.look[0]); toks[14] = String(b.look[1]); js.setTokens(P, toks); }
+    return true; }
+  function repairBody(js, who) { const b = bodyState(js, who); if (!b) throw new Error("this save holds no body value"); if (b.ok) return false;
+    if (b.weight != null && (b.weight < 0 || b.weight > 3)) setLevel(js, who, "weight", Math.min(Math.max(b.weight, 0), 3));
+    if (who === "jason" && b.strength > 3) setLevel(js, "jason", "muscle", 3); writeBody(js, who); return true; }
   const lvMax = (who, key) => (who === "jason" && key === "muscle" ? 3 : LV[key][2]);
   function physPath(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0x46f14889); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x46f14889", "$0x45a134ec"]; }
   function characters(js) {
@@ -2049,10 +2140,10 @@ const G6 = (() => {
       const e = ents.find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
       const caps = CAPS.map(([q, l], i) => ({ key: q, label: l, value: a[i] == null ? null : Number(a[i]), ok: a.length >= 34 && se.has("points", q, "char" + who) && se.has("rank", q, "char" + who) }));
       const rec = pp ? getAt(js.doc(), pp.concat(LV_REC[who])) : null;
-      const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max: lvMax(who, k), ok: !!rec && se.has("currentlevel", k, "char" + who) }));
+      const levels = Object.entries(LV).filter(([k, [lk]]) => k !== "weight" || (rec && rec[lk] != null)).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max: lvMax(who, k), ok: !!rec && se.has("currentlevel", k, "char" + who) }));
       const prog = rec ? Number(rec[STR_PROG]) : null, sv = rec ? Number(rec[LV.muscle[0]]) : null, sp = rec ? Number(rec[LV.muscle[1]]) : null;
       const strengthBroken = who === "jason" && !!rec && (sv > 3 || Number(se.get("currentlevel", "muscle", "charjason", 0)) > 3 || (prog >= 16));
-      return { key: who, label, caps, levels, strengthBroken };
+      return { key: who, label, caps, levels, strengthBroken, body: bodyState(js, who) };
     });
   }
   function setCapacity(js, who, q, v) {
@@ -2072,12 +2163,11 @@ const G6 = (() => {
       let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
       [kk, s, z] = js.span(base.concat(pk)); js.replaceSpan(kk, s, z, enc.encode("0"));
     }
-    if (key === "muscle") { const rec = getAt(js.doc(), base); if (rec && rec[STR_PROG] != null && Math.floor(Number(rec[STR_PROG]) / 4) !== v) {
-      const [kk, s, z] = js.span(base.concat(STR_PROG)); js.replaceSpan(kk, s, z, enc.encode(String(4 * v))); } }
     const se = new StatEdit(js), o = "char" + who;
     se.put("currentlevel", key, o, v);
     if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
     se.commit();
+    if (key === "muscle" || key === "weight") writeBody(js, who);
   }
   /* Repair: Jason's strength above 3 (either copy) or progress past level 3 goes back to the consistent level 3 state,
      the same write as choosing level 3 (Save Garage's repair()). */
@@ -2749,7 +2839,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

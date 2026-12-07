@@ -139,3 +139,9 @@ Police and emergency looks (data/police_variants.json) and the story-garment and
 from NotHGM's Save Garage 1.50.0-1.51.0 (engine/garagepolicevariants.py, engine/itemcatalog.py), GPL-3.0 with its NOTICE
 terms, built on someasshole's research and the game's vehicle data. Outfit-hiding pieces: Save Garage (equip.HIDES) and
 synthetixvoicemedia-hub/G6SE (GPL-3.0). Tracker findings: someasshole, via Save Garage 1.50.0.
+
+Standout looks (data/standout_recipes.json): Save Garage 1.54.0 engine/standoutdata.py (NotHGM, GPL-3.0 with its NOTICE
+terms), recipes from pull request #92 by DKSus17, the standout research collection, SaveRift's native catalogue and
+XenoKing's library. Body value and look slots: Save Garage levels.py and Vice Editor 1.48 (I-Forgot-To-Save). Mod-shop
+part and slot names: NotHGM's gta6-hash-database (game-files names). Jason's Ganado recovery: aayy-dev/gta6-save-editor
+(GPL-3.0). Super Jump's unlock id: Save Garage cheatdata.py.
