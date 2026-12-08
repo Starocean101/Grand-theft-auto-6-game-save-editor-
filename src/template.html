@@ -918,6 +918,10 @@ function vchosen(box, sel) { // the picked vehicle's icon beside the list
 }
 function swapOpts() { return vehOpts("swap"); }
 function addOpts() { return vehOpts("add"); }
+function serialBanner(js) {
+  let D = []; try { D = G6.standoutSerials(js); } catch (e) { return ""; } if (!D.length) return "";
+  return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} car${D.length === 1 ? " is" : "s are"} registered under a standout's preset ID.</b> An older build of the editor did this when it swapped or registered a car. The game then rebuilds the car as that standout on every load, with its tracker, extra parts and finish (a story Slamvan comes back as the rusty Rocket Slamvan). Fix gives each one a serial of its own.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixserials">Fix ${D.length}</button></div></div>`;
+}
 function dupBanner(js) {
   let D = []; try { D = G6.duplicateGuids(js); } catch (e) { return ""; } if (!D.length) return "";
   return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} item${D.length === 1 ? "" : "s"} share an ID with another record's item.</b> The game keeps only one of each pair, so the other vanishes in game (that's why tools, Adrenaline and throwable ammo added by the editor before 2 December didn't show up). Fix gives each one an ID of its own; then load the save again.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixguids">Fix ${D.length} duplicate ID${D.length === 1 ? "" : "s"}</button></div></div>`;
@@ -1053,7 +1057,7 @@ ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHas
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
     return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
 ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vcat("add", `park-${g.hash}`)}<select id="park-${g.hash}" class="lazy" data-opts="add" aria-label="Vehicle to park in ${esc(g.name)}"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
-  return `<div class="vsearch"><input id="vq" type="search" placeholder="Search your cars: name, plate, garage, Jason or Lucia" aria-label="Search your cars" value="${esc(S.vq)}"><span id="vqcount" class="dim"></span></div>${dupBanner(js)}${primCard}
+  return `<div class="vsearch"><input id="vq" type="search" placeholder="Search your cars: name, plate, garage, Jason or Lucia" aria-label="Search your cars" value="${esc(S.vq)}"><span id="vqcount" class="dim"></span></div>${dupBanner(js)}${serialBanner(js)}${primCard}
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
 <details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><select id="park-who" aria-label="Registered to"><option value="outside">for Jason</option><option value="outside:lucia">for Lucia</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
@@ -1228,6 +1232,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "shoppick") { S.shop.pick = t.dataset.opt; render(); }
   else if (t.dataset.act === "shopcancel") { S.shop.pick = ""; render(); }
   else if (t.dataset.act === "shopfit") shopFit();
+  else if (t.dataset.act === "fixserials") { edit(S.file, (js) => { const r = G6.fixStandoutSerials(js); return `${r.length} serial${r.length === 1 ? "" : "s"} fixed`; }); }
   else if (t.dataset.act === "untrack") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.removeTracker(js, n); return `Tracker removed (${r.kind})`; }); }
   else if (t.dataset.act === "paintjob") { const n = Number(t.dataset.n), id = $(`#pj-${n}`).value; edit(S.file, (js) => `Paint job → ${G6.setPaintJob(js, n, id)}`); }
   else if (t.dataset.act === "vreset") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, n); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }

@@ -870,6 +870,16 @@ const G6 = (() => {
   let TEMPLATES = {};
   const JASON_CARS = 0x9d966c16;
   const LUCIA = joaat("player_lucia");
+  /* A car's serial (the owned list's $0x851442d9) must be its own number. 18 of the 194 builds carry a standout's preset
+     id there because they were read from a standout's record (the Slamvan's is the Rocket Slamvan's, 0x0302bd72). On
+     StarOcean101's PS5 a story Slamvan written with that serial came back with the Rocket's tracker, 15 more parts and
+     its rust finish every time it loaded, and removing the tracker from the record didn't help. Our reading (not yet
+     confirmed in game): the game rebuilds the car as the standout its serial names. Save Garage found no game-written row using a configuration or preset hash
+     as its serial (0 of 69). So such a serial is replaced by a fresh one. */
+  function isStandoutId(x) { x >>>= 0; if (!x) return false; if ((BUILDS.presets || {})[hex8(x).slice(2)]) return true;
+    if ((BUILDS.specials || []).some((s) => s.preset >>> 0 === x)) return true; return false; }
+  function freshSerial(js, salt) { const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], used = new Set(arr(O && O.$0x851442d9 || []).map((x) => x >>> 0));
+    let s = joaat(`serial:${salt}`) >>> 0; while (!s || used.has(s) || isStandoutId(s)) s = (s + 0x9e3779b9) >>> 0; return s | 0; }
   function addOwnedRow(js, v, mid, place, seed, ex = {}) {
     const owner = place === "outside:lucia" ? LUCIA : JASON; if (String(place).startsWith("outside")) place = "outside";
     const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
@@ -994,7 +1004,7 @@ const G6 = (() => {
     if (v.owned) throw new Error("this vehicle is already registered");
     if (!canRegister(v)) throw new Error("registering this model isn't supported yet");
     const id = v.car.id, B = BUILDS.builds[id], ex = {};
-    if (!(ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined)) { ex.item = B.item >>> 0; ex.cfg = B.config | 0; }
+    if (!(ITEM_OF_MODEL[id] && CONFIG_OF_MODEL[id] !== undefined)) { ex.item = B.item >>> 0; ex.cfg = isStandoutId(B.config) ? freshSerial(js, `${v.id}:${id}`) : B.config | 0; }
     const amb = ambientOf(js, v.id); let special = "";
     if (amb) { ex.cfg = amb.SerialNumber | 0; const pv = (BUILDS.presets || {})[hex8(amb.VehicleSpec >>> 0).slice(2)]; if (pv) { ex.preset = amb.VehicleSpec | 0; special = pv[1]; } }
     addOwnedRow(js, v, id, place, seed, ex);
@@ -1395,7 +1405,7 @@ const G6 = (() => {
       src = "build"; }
     if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
-    const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
+    const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg0 = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0, cfg = isStandoutId(cfg0) && !(fromRec && fromRec.preset) ? freshSerial(js, `${v.id}:${mid}:${Date.now()}`) : cfg0;
     if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
@@ -1580,6 +1590,26 @@ const G6 = (() => {
     const O = js.block(K.PED_BLOCK)[K.PEDS][o.rec][OWNED]; if (O.$0xfb1eff6a && O.$0xfb1eff6a.$data) path.push("$data");
     const t = js.tokens(path), val = who === "lucia" ? LUCIA : JASON; t[o.i] = String(t[o.i].startsWith("-") ? val | 0 : val >>> 0); js.setTokens(path, t);
     return who === "lucia" ? "Lucia" : "Jason"; }
+  /* Cars whose serial is a standout's preset id while they aren't that standout (written by an older build): give each
+     a fresh serial, moving anything that points at the old one (as a swap does). Returns the rows changed. */
+  function standoutSerials(js) {
+    const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED]; if (!O) return [];
+    const ser = arr(O.$0x851442d9), pre = arr(O.$0xcba9e511), out = [];
+    ser.forEach((x, i) => { const v = x >>> 0; if (isStandoutId(v) && (pre[i] >>> 0) !== v) out.push({ row: i, serial: hex8(v) }); });
+    return out; }
+  function fixStandoutSerials(js) {
+    const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0, OWNED];
+    const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED]; if (!O) return [];
+    const P = (c) => (O[c] && O[c].$data ? [...base, c, "$data"] : [...base, c]);
+    const ser = js.tokens(P("$0x851442d9")), pre = arr(O.$0xcba9e511), out = [];
+    ser.forEach((x, i) => { const v = Number(x) >>> 0; if (isStandoutId(v) && (pre[i] >>> 0) !== v) { const nv = freshSerial(js, `fix:${i}:${v}`); ser[i] = String(x.startsWith("-") ? nv | 0 : nv >>> 0); out.push({ row: i, from: hex8(v), to: hex8(nv >>> 0) }); } });
+    if (out.length) js.setTokens(P("$0x851442d9"), ser);
+    for (const o of out) { const from = parseInt(o.from, 16) | 0, to = parseInt(o.to, 16) | 0, root = trackingRoot(js); o.tracking = 0; if (!root) continue;
+      const walk = (obj, path) => { if (!obj || typeof obj !== "object") return; for (const [key, val] of Object.entries(obj)) {
+        if (typeof val === "number" && (val | 0) === from && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(val < 0 ? to : to >>> 0))); o.tracking++; }
+        else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(obj) ? Number(key) : key)); } };
+      walk(root.reduce((x, y) => x[y], js.doc()), root); }
+    return out; }
   /* Outside cars that share a slotid_vehicle_<n> with another car of the same owner (what the editor wrote before 8 Dec
      2026): the game keeps one equipped and unequips the other. This gives each outside car of an owner its own number
      (0-3, lowest free), equipped, keeping the numbers the game already gave. Garage cars aren't touched. */
@@ -3012,7 +3042,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
