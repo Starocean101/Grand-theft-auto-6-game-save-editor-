@@ -941,6 +941,87 @@ const G6 = (() => {
   let HLABELS = { labels: {}, screen: {} };
   function setHashLabels(L) { HLABELS = L || HLABELS; }
   const glabel = (h) => (h == null ? "" : HLABELS.labels[hex8(h).slice(2)] || "");
+
+  /* The game's own Stats menu (PAUSE / STATS / GENERAL), section by section, with the game's wording and order, read
+     from StarOcean101's screenshots of a save (Building a Life, Dec 2026) and matched to the save's stat rows by their
+     screen titles. Values: money in $, distances stored in metres, times in ms. "Total spent" lines aren't stored: the
+     game adds up the lines under them (checked: 5,384 + 26,692 + 1,728 + 320 + 1,788 = 35,912 on that save). A line with
+     a progress row shows "n / total"; the total is worked out from the game's own percentage where it's above 0. */
+  const GS_TOTALS = { "OPTIONAL TASKS COMPLETED": 100, "GANG OPERATIONS CLEARED": 39, "BANK JOBS FULLY COMPLETED": 22, "PAYDAY LOAN JOBS FULLY COMPLETED": 7,
+    "SMASH 'N' GRABS FULLY COMPLETED": 34, "STICK UPS FULLY COMPLETED": 50, "NARCOTICS FENCED": 100000, "JEWELRY FENCED": 100000, "MARKED BILLS FENCED": 250000,
+    "STANDOUT VEHICLES FOUND": 267, "UNIQUE WEAPON VARIANTS FOUND": 127, "GYM MEMBERSHIPS PURCHASED": 8 };
+  const GS_MONEY = /SPENT|COSTS|PAID FOR|TIPS|FENCED$|EARNED|REWARDS|TAKE$|SOLD$|FOUND IN WORLD|DEPOSITS|INTEREST|^WEAPONS$|^WEAPON MODS$|GAS & RECHARGES|MISC SPENDING|CASH LOST|FUNDS LOST|^LOST ON|MADE FROM|ROAD TOLLS/;
+  const GS_PAGES = [
+    ["Completion", [["TOTAL PROGRESS", ["100% COMPLETION"]], ["STORY & TASKS", ["STORY COMPLETION", "OPTIONAL TASKS COMPLETED", "GANG OPERATIONS CLEARED", "BANK JOBS FULLY COMPLETED", "PAYDAY LOAN JOBS FULLY COMPLETED", "SMASH 'N' GRABS FULLY COMPLETED", "STICK UPS FULLY COMPLETED", "NARCOTICS FENCED", "JEWELRY FENCED", "MARKED BILLS FENCED"]],
+      ["COLLECTING & ACTIVITIES", ["BASE MODEL VEHICLES", "STANDARD ISSUE WEAPONS", "CHALLENGES COMPLETED", "MAGAZINES, BOOKS & COMICS FOUND", "VIDEO GAMES PLAYED", "WAiNK LOCATIONS SCANNED", "STUNTS COMPLETED"]]]],
+    ["Jason & Lucia", [["PARTNER PROGRESS", ["STORY COMPLETION", "TIME PLAYED", "TIME PLAYED AS JASON", "TIME PLAYED AS LUCIA", "STANDOUT VEHICLES FOUND", "UNIQUE WEAPON VARIANTS FOUND", "GYM MEMBERSHIPS PURCHASED"]],
+      ["WELLBEING", ["HEALTH BUFFS", "HEALTH OVERPOWERS", "STAMINA BUFFS", "STAMINA OVERPOWERS", "FOCUS BUFFS", "FOCUS OVERPOWERS", "MEDITATIONS", "GYM EXERCISES COMPLETED"]],
+      ["VEHICLES", ["VEHICLES RESPRAYED AT PAY 'N' SPRAYS", "DESTROYED VEHICLES REPAIRED", "VEHICLES RENTED", "TOTAL VEHICLES REGISTERED", "GARAGES OWNED"]],
+      ["DISTANCE TRAVELED", ["BY WALKING", "BY RUNNING", "BY SWIMMING", "UNDERWATER", "BY PARACHUTE", "BY LAND VEHICLE", "BY WATERCRAFT", "BY AIRCRAFT"]],
+      ["DRUGS, FOOD & AMMO", ["ZOMBIX TAKEN", "ADRENALINE TAKEN", "ARMOR EQUIPPED", "FOOD EATEN", "DRINKS CONSUMED", "ALCOHOLIC DRINKS CONSUMED", "CIGARETTES SMOKED", "CIGARS SMOKED", "WEED SMOKED", "VAPES USED", "SHOTS FIRED"]]]],
+    ["Spending", [["FINANCES", ["=TOTAL SPENT", "BUCKME FAMILY SAVINGS ACCOUNT DEPOSITS"]],
+      ["WEAPONS", ["=TOTAL SPENT ON WEAPONS & EQUIPMENT", "WEAPONS", "WEAPON MODS", "SPENT ON AMMO", "SPENT ON MELEE WEAPONS", "SPENT ON EXPLOSIVES", "SPENT ON BODY ARMOR", "SPENT ON PARACHUTES"]],
+      ["VEHICLES", ["=TOTAL SPENT ON VEHICLES", "SPENT ON VEHICLE MODS", "VEHICLE REPAIR AND MAINTENANCE COSTS", "VEHICLE RECOVERY COSTS", "GAS & RECHARGES"]],
+      ["COSMETICS", ["=TOTAL SPENT ON COSMETICS", "SPENT ON CLOTHING", "SPENT ON HAIR & FACIAL HAIR", "SPENT ON MAKEUP", "SPENT ON NAIL SERVICES", "SPENT ON PIERCINGS", "SPENT ON GRILLZ", "SPENT ON TATTOOS"]],
+      ["SERVICES", ["@TOTAL SPENT ON SERVICES", "SPENT ON ACTIVITIES", "TIPS PAID", "BAR & WAITSTAFF TIPS", "HOTEL STAFF TIPS", "TAXI RIDES PAID FOR", "RYDEME TRIPS PAID FOR", "PUBLIC TRANSPORT PAID FOR", "ROAD TOLLS PAID", "SPENT ON ATTRACTION TICKETS"]],
+      ["RETAIL", ["=TOTAL SPENT ON RETAIL", "SPENT ON ZOMBIX", "SPENT ON FOOD", "SPENT ON SNACKS", "SPENT ON FAST FOOD", "SPENT ON DRINKS", "SPENT ON ALCOHOL", "MISC SPENDING"]]]],
+    ["Money Made", [["MONEY MADE", ["TOTAL EARNED", "TASK REWARDS", "NARCOTICS FENCED", "JEWELRY FENCED", "MARKED BILLS FENCED", "TOTAL ROBBERY TAKE", "VEHICLES FENCED", "COLLECTIBLES SOLD", "FOUND IN WORLD", "BUCKME FAMILY SAVINGS ACCOUNT INTEREST", "LOCKBOXES ROBBED", "SAFES ROBBED", "MADE FROM LOOTING", "MADE FROM MUGGINGS"]]]],
+    ["Wanted & Heat", [["WANTED", ["CRIMES REPORTED", "TIMES WANTED", "TOTAL WANTED STARS GAINED", "1-STAR WANTED LEVELS EVADED", "2-STAR WANTED LEVELS EVADED", "3-STAR WANTED LEVELS EVADED", "4-STAR WANTED LEVELS EVADED", "5-STAR WANTED LEVELS EVADED", "LONGEST WANTED DURATION", "TIME SPENT WITH A 6-STAR WANTED LEVEL", "LONGEST TIME WITH 6-STAR WANTED LEVEL", "WANTED STARS LOST", "ESCAPED FROM COPS", "K9 UNITS EVADED", "WANTED EVADED IN LAND VEHICLE", "WANTED EVADED IN WATERCRAFT", "WANTED EVADED IN AIRCRAFT", "WANTED EVADED ON FOOT"]],
+      ["FAILURES", ["TOTAL ARRESTS", "DEATHS WHILE WANTED", "1-STAR WANTED LEVEL FAILURES", "2-STAR WANTED LEVEL FAILURES", "3-STAR WANTED LEVEL FAILURES", "4-STAR WANTED LEVEL FAILURES", "5-STAR WANTED LEVEL FAILURES", "6-STAR WANTED LEVEL FAILURES"]],
+      ["HEAT", ["HEAT AREAS CLEARED", "TIME SPENT IN HEAT AREAS"]]]],
+    ["Vehicle Theft & Combat", [["VEHICLE THEFT", ["CARS STOLEN", "MOTORCYCLES STOLEN", "BICYCLES STOLEN", "ATVS STOLEN", "WATERCRAFT STOLEN", "HELICOPTERS STOLEN", "PLANES STOLEN", "COP VEHICLES STOLEN", "CARS JACKED", "VEHICLES STOLEN BY BREAKING IN", "KEYS CLONED", "VEHICLES HOTWIRED"]],
+      ["COMBAT", ["CIVILIANS KILLED", "CIVILIANS INCAPACITATED", "ENEMIES KILLED", "ENEMIES INCAPACITATED", "COPS KILLED", "COPS INCAPACITATED", "NOOSE AGENTS KILLED", "NOOSE AGENTS INCAPACITATED", "MILITARY KILLED", "MILITARY INCAPACITATED", "WEAPON KILLS", "WEAPON INCAPACITATIONS", "STEALTH TAKEDOWNS", "HIT & RUN KILLS", "DRIVE-BY KILLS", "WEAPONIZED VEHICLE KILLS", "VEHICLES INCAPACITATED", "LAND VEHICLES DESTROYED", "WATERCRAFT DESTROYED", "AIRCRAFT DESTROYED"]]]],
+    ["Deaths & Losses", [["DEATHS", ["TOTAL DEATHS", "DEATHS BY COMBAT", "DEATHS BY TRAFFIC", "DEATHS BY FALLING", "DEATHS BY DROWNING", "DEATHS BY EXPLOSION", "DEATHS BY FIRE"]],
+      ["LOSSES", ["LOST ON DEATH", "LOST ON ARREST", "TOTAL POCKET CASH LOST", "TOTAL BUCKME FUNDS LOST", "OWNED VEHICLES DESTROYED", "VEHICLES IMPOUNDED"]]]]];
+  // Trophies whose target is a stat in the save. Treat Yo Self: the "Money spent at shops" rows (by shop type); it
+  // unlocked on load at $99,999 there, so the game counts something more as well (StarOcean101, Dec 2026).
+  const GS_TROPHIES = [["Dime on the Dollar", "Launder $250,000 in Marked Bills", "MARKED BILLS FENCED", 250000], ["Treat Yo Self", "Spend $100,000 across all shops", "#shops", 100000]];
+  function gsRows(S) { const by = new Map(); for (const r of S) if (r.title) for (const t of r.title.split(" | ")) { if (!by.has(t)) by.set(t, []); by.get(t).push(r); }
+    const sv = S.filter((r) => r.cat === "lifetimemoneyspent" && r.field === "0xae655e02"); if (sv.length) by.set("TOTAL SPENT ON SERVICES", sv); return by; }
+  function gsPick(rows) { if (!rows) return {}; const gen = rows.filter((r) => r.sub === "story000" || r.subH === 0 || r.sub == null);
+    const L = gen.length ? gen : rows; const pct = L.find((r) => r.cat === "totalprogressmade"); const val = L.find((r) => r.cat !== "totalprogressmade") || null; return { val, pct }; }
+  function gsFormat(title, r) { const v = Number(r.value);
+    if (r.cat === "dist") return v >= 1609.344 ? `${(v / 1609.344).toFixed(2)} mi` : `${Math.round(v * 3.28084)} ft`;
+    if (r.cat === "totalplayingtimems" || (/^TIME |DURATION|^LONGEST TIME/.test(title) && !/^TIMES /.test(title))) { const s = Math.floor(v / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
+    if (GS_MONEY.test(title) && r.cat !== "totalprogressmade" && !/ROBBED$/.test(title)) return `$${Math.round(v).toLocaleString("en-US")}`;
+    return Math.round(v).toLocaleString("en-US"); }
+  function gameStats(js) {
+    const S = stats(js), by = gsRows(S), shops = S.filter((r) => r.cat === hex8(0xd5a6fb7a) || r.catH === 0xd5a6fb7a).reduce((a, r) => a + Number(r.value || 0), 0);
+    const line = (t) => {
+      if (t[0] === "=") return { label: t.slice(1), computed: true };
+      const title = t[0] === "@" ? t.slice(1) : t, { val, pct } = gsPick(by.get(title)), out = { label: title, title };
+      if (!val && !pct) return { label: title, missing: true };
+      if (val) { out.value = Number(val.value); out.text = gsFormat(title, val); out.row = val; out.editable = val.type !== "float" || val.cat === "dist"; }
+      if (!pct && val && GS_TOTALS[title]) { out.total = GS_TOTALS[title]; out.text = `${gsFormat(title, val)} / ${GS_TOTALS[title].toLocaleString("en-US")}`; }
+      if (pct) { out.pct = Number(pct.value); out.pctRow = pct;
+        const tot = GS_TOTALS[title] || (val && out.pct > 0 ? Math.round(Number(val.value) * 100 / out.pct) : 0);
+        if (tot) { out.total = tot; out.text = `${val ? gsFormat(title, val) : Math.round(out.pct * tot / 100)} / ${GS_MONEY.test(title) ? "$" + tot.toLocaleString("en-US") : tot.toLocaleString("en-US")}`; }
+        else if (!val) out.text = `${(Math.round(out.pct * 10) / 10).toFixed(1)} %`; }
+      return out; };
+    const pages = GS_PAGES.map(([page, secs]) => ({ page, sections: secs.map(([head, items]) => {
+      const lines = items.map(line), sum = lines.filter((l) => !l.computed && !/^BAR & WAITSTAFF|^HOTEL STAFF/.test(l.label) && l.value != null).reduce((a, l) => a + l.value, 0);
+      lines.forEach((l) => { if (l.computed && l.label !== "TOTAL SPENT") { l.value = sum; l.text = `$${sum.toLocaleString("en-US")}`; } });
+      return { head, lines }; }) }));
+    const sp = pages.find((p) => p.page === "Spending"), tot = sp.sections.slice(1).reduce((a, s) => a + (s.lines[0].value || 0), 0), ts = sp.sections[0].lines[0];
+    ts.value = tot; ts.text = `$${tot.toLocaleString("en-US")}`;
+    const trophies = GS_TROPHIES.map(([name, how, src, target]) => { const v = src === "#shops" ? shops : ((gsPick(by.get(src)).val || {}).value || 0);
+      return { name, how, value: Number(v), target, done: Number(v) >= target }; });
+    return { pages, trophies, shops }; }
+  /* Set one line of the game's Stats menu: its value row (story000), and for a line with a progress row (fenced money,
+     stick ups...) the progress percentage too, so the Completion page and 100% stay in step (the game works 100% out
+     from these on load: 11.97% -> 13.9% after Marked Bills went 2.4% -> 99.9996%). Money fenced also moves Total
+     Earned by the same amount, as the game does. Per-character copies (Jason/Lucia) aren't changed. */
+  function setGameStat(js, title, value) {
+    const S = stats(js), by = gsRows(S), { val, pct } = gsPick(by.get(title)); if (!val) throw new Error(`no stat for ${title}`);
+    let v = Number(value); if (!Number.isFinite(v) || v < 0) throw new Error("enter a number of 0 or more");
+    if (val.cat === "dist") v = v * 1609.344;
+    if (val.type !== "float") v = Math.round(v);
+    const put = (r, x) => { const p = r.path.slice(0, -1), i = r.path[r.path.length - 1], t = js.tokens(p); t[i] = r.type === "float" ? Number(x).toFixed(6) : String(x); js.setTokens(p, t); };
+    const old = Number(val.value); put(val, v);
+    if (pct) { const tot = GS_TOTALS[title] || (Number(pct.value) > 0 ? Math.round(old * 100 / Number(pct.value)) : 0); if (tot) put(pct, Math.min(100, (v / tot) * 100)); }
+    if (/FENCED$/.test(title) && val.cat === "lifetimemoneyearned") { const te = gsPick(by.get("TOTAL EARNED")).val; if (te) put(te, Math.max(0, Number(te.value) + (v - old))); }
+    return gsFormat(title, Object.assign({}, val, { value: v })); }
   function stats(js) {
     const k = js.codeIndex(K.STATS_BLOCK);
     if (k < 0) return [];
@@ -3229,7 +3310,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -3276,7 +3357,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
 const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
-const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], undo: [], shop: null, vq: "" };
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], gsPage: "", undo: [], shop: null, vq: "" };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
 if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
@@ -3471,8 +3552,19 @@ function pAmmo(js) {
   return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js) + variantCard(js) + finishCard(js);
 }
 
+function pGameStats() {
+  let g; try { g = G6.gameStats(cur()); } catch (e) { return `<p class="hint">The game's stats menu can't be read from this save: ${esc(e.message)}</p>`; }
+  const pg = g.pages.find((p) => p.page === S.gsPage) || g.pages[0];
+  const tabs = g.pages.map((p) => `<button type="button" class="btn small${p === pg ? " primary" : ""}" data-act="gspage" data-page="${esc(p.page)}">${esc(p.page)}</button>`).join("");
+  const tro = g.trophies.map((t) => `<li><b>${esc(t.name)}</b>: ${esc(t.how)}. Save has $${t.value.toLocaleString("en-US")} of $${t.target.toLocaleString("en-US")}${t.done ? " (reached)" : ` ($${(t.target - t.value).toLocaleString("en-US")} to go)`}.</li>`).join("");
+  const sec = pg.sections.map((s) => `<h3 style="font-size:18px;margin:16px 0 6px">${esc(s.head)}</h3><div class="scroll"><table><tbody>${s.lines.map((l) => `<tr${l.computed ? ' class="dim"' : ""}><td>${esc(l.label)}${l.computed ? ' <span class="hint">(added up by the game)</span>' : ""}${l.label === "100% COMPLETION" ? ' <span class="hint">(the game works this out again when it loads)</span>' : ""}</td>
+<td class="num">${l.missing ? '<span class="dim">not in this save</span>' : l.editable && !l.computed ? `<input class="q" style="width:120px;min-width:0" data-act="gsset" data-title="${esc(l.title)}" value="${esc(l.row.cat === "dist" ? (l.value / 1609.344).toFixed(2) : String(Math.round(l.value)))}" inputmode="decimal" aria-label="${esc(l.label)}"${l.row.cat === "dist" ? ' title="miles"' : ""}> <span class="dim">${esc(l.text)}</span>` : esc(l.text || "")}</td></tr>`).join("")}</tbody></table></div>`).join("");
+  return `<section class="card"><h2>Stats as the game shows them</h2><p class="hint">The game's own pages (Pause › Stats › General), with its wording and order, matched to this save. Change a number and press Enter. Fenced money also moves its Completion percentage and Total Earned, as the game does. Totals marked "added up by the game" aren't stored: change the lines under them.</p>
+<div class="row" style="flex-wrap:wrap;gap:6px">${tabs}</div>${sec}
+<h3 style="font-size:18px;margin:16px 0 6px">Money trophies</h3><ul>${tro}</ul><p class="hint">Trophies are checked when a save loads: Treat Yo Self unlocked on load with the shop rows at $99,999, so the game counts a little more than these rows. Leave a target $1 short to earn it yourself in game.</p></section>`;
+}
 function pStats() {
-  return `<div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
+  return `${pGameStats()}<h2 style="margin-top:22px">Every stat in the save</h2><div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
 }
 const OWNER_NAME = { story000: "Story total", charjason: "Jason", charlucia: "Lucia" };
 function statUnit(s) { const v = Number(s.value); if (!v || typeof s.value === "boolean") return "";
@@ -4098,6 +4190,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
   else if (t.dataset.act === "storyfix") { const k = t.dataset.key; edit(S.file, (js) => G6.applyStoryFix(js, k)); }
   else if (t.dataset.act === "ganado") { edit(S.file, (js) => { const r = G6.restoreGanado(js); return `${r.name} is Jason's again (McClane Garage ${r.garage})`; }); }
+  else if (t.dataset.act === "gspage") { S.gsPage = t.dataset.page; render(); }
   else if (t.dataset.act === "shop") { S.shop = { n: Number(t.dataset.n), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
   else if (t.dataset.act === "shopback") { S.shop = null; render(); }
   else if (t.dataset.act === "shopslot") { S.shop.key = t.dataset.key; S.shop.pick = ""; S.shop.q = ""; render(); if (window.innerWidth < 760 && $(".shoppanel")) $(".shoppanel").scrollIntoView({ block: "start" }); }
@@ -4157,6 +4250,7 @@ document.addEventListener("change", (ev) => {
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "gsset") { const title = t.dataset.title, v = t.value.replace(/[$,\s]|mi$/gi, ""); edit(S.file, (js) => `${title.charAt(0) + title.slice(1).toLowerCase()} → ${G6.setGameStat(js, title, v)}`); }
   else if (a === "owner") { const n = Number(t.dataset.n); edit(S.file, (js) => `${carShort(js, n)}: registered to ${G6.setOwner(js, n, t.value)}`); }
   else if (a === "shopcar") { S.shop = { n: Number(t.value), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }

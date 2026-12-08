@@ -388,7 +388,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
 const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
-const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], undo: [], shop: null, vq: "" };
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], gsPage: "", undo: [], shop: null, vq: "" };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
 if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
@@ -583,8 +583,19 @@ function pAmmo(js) {
   return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js) + variantCard(js) + finishCard(js);
 }
 
+function pGameStats() {
+  let g; try { g = G6.gameStats(cur()); } catch (e) { return `<p class="hint">The game's stats menu can't be read from this save: ${esc(e.message)}</p>`; }
+  const pg = g.pages.find((p) => p.page === S.gsPage) || g.pages[0];
+  const tabs = g.pages.map((p) => `<button type="button" class="btn small${p === pg ? " primary" : ""}" data-act="gspage" data-page="${esc(p.page)}">${esc(p.page)}</button>`).join("");
+  const tro = g.trophies.map((t) => `<li><b>${esc(t.name)}</b>: ${esc(t.how)}. Save has $${t.value.toLocaleString("en-US")} of $${t.target.toLocaleString("en-US")}${t.done ? " (reached)" : ` ($${(t.target - t.value).toLocaleString("en-US")} to go)`}.</li>`).join("");
+  const sec = pg.sections.map((s) => `<h3 style="font-size:18px;margin:16px 0 6px">${esc(s.head)}</h3><div class="scroll"><table><tbody>${s.lines.map((l) => `<tr${l.computed ? ' class="dim"' : ""}><td>${esc(l.label)}${l.computed ? ' <span class="hint">(added up by the game)</span>' : ""}${l.label === "100% COMPLETION" ? ' <span class="hint">(the game works this out again when it loads)</span>' : ""}</td>
+<td class="num">${l.missing ? '<span class="dim">not in this save</span>' : l.editable && !l.computed ? `<input class="q" style="width:120px;min-width:0" data-act="gsset" data-title="${esc(l.title)}" value="${esc(l.row.cat === "dist" ? (l.value / 1609.344).toFixed(2) : String(Math.round(l.value)))}" inputmode="decimal" aria-label="${esc(l.label)}"${l.row.cat === "dist" ? ' title="miles"' : ""}> <span class="dim">${esc(l.text)}</span>` : esc(l.text || "")}</td></tr>`).join("")}</tbody></table></div>`).join("");
+  return `<section class="card"><h2>Stats as the game shows them</h2><p class="hint">The game's own pages (Pause › Stats › General), with its wording and order, matched to this save. Change a number and press Enter. Fenced money also moves its Completion percentage and Total Earned, as the game does. Totals marked "added up by the game" aren't stored: change the lines under them.</p>
+<div class="row" style="flex-wrap:wrap;gap:6px">${tabs}</div>${sec}
+<h3 style="font-size:18px;margin:16px 0 6px">Money trophies</h3><ul>${tro}</ul><p class="hint">Trophies are checked when a save loads: Treat Yo Self unlocked on load with the shop rows at $99,999, so the game counts a little more than these rows. Leave a target $1 short to earn it yourself in game.</p></section>`;
+}
 function pStats() {
-  return `<div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
+  return `${pGameStats()}<h2 style="margin-top:22px">Every stat in the save</h2><div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
 }
 const OWNER_NAME = { story000: "Story total", charjason: "Jason", charlucia: "Lucia" };
 function statUnit(s) { const v = Number(s.value); if (!v || typeof s.value === "boolean") return "";
@@ -1210,6 +1221,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
   else if (t.dataset.act === "storyfix") { const k = t.dataset.key; edit(S.file, (js) => G6.applyStoryFix(js, k)); }
   else if (t.dataset.act === "ganado") { edit(S.file, (js) => { const r = G6.restoreGanado(js); return `${r.name} is Jason's again (McClane Garage ${r.garage})`; }); }
+  else if (t.dataset.act === "gspage") { S.gsPage = t.dataset.page; render(); }
   else if (t.dataset.act === "shop") { S.shop = { n: Number(t.dataset.n), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
   else if (t.dataset.act === "shopback") { S.shop = null; render(); }
   else if (t.dataset.act === "shopslot") { S.shop.key = t.dataset.key; S.shop.pick = ""; S.shop.q = ""; render(); if (window.innerWidth < 760 && $(".shoppanel")) $(".shoppanel").scrollIntoView({ block: "start" }); }
@@ -1269,6 +1281,7 @@ document.addEventListener("change", (ev) => {
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "gsset") { const title = t.dataset.title, v = t.value.replace(/[$,\s]|mi$/gi, ""); edit(S.file, (js) => `${title.charAt(0) + title.slice(1).toLowerCase()} → ${G6.setGameStat(js, title, v)}`); }
   else if (a === "owner") { const n = Number(t.dataset.n); edit(S.file, (js) => `${carShort(js, n)}: registered to ${G6.setOwner(js, n, t.value)}`); }
   else if (a === "shopcar") { S.shop = { n: Number(t.value), key: "", pick: "", q: "" }; render(); window.scrollTo(0, 0); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }
