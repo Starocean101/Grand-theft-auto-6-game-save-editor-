@@ -1,13 +1,13 @@
 {
-  "checked": "2026-12-07",
+  "checked": "2026-12-08",
   "heads": {
     "CoreyLyu76/gta6-save-editor": "ae577a5ae6168e04953594868f4ee1d0e3042287",
     "Cuebert/gta6-save-editor": "c3d0f2c3d4f6780156377154fa7cb78673d19f27",
     "Eizovoid/GTA-VI-61-CheatCodes-Unlocker": "f85d6662009ed0c5e2fda4c2ea88251e9da3a18c",
-    "Gabaniasty/sidesave": "9c539fde11f3c2a63e988409ed99d3c17e791f8c",
-    "HelloMoon-1/save-garage": "faa81b10993784b90d3f16fb285ddfd6df71cecd",
+    "Gabaniasty/sidesave": "55eb2adebb72cfca65870a0df7a83b698c09646a",
+    "HelloMoon-1/save-garage": "64836870008b58694b577f37b9b3e528b4b70b92",
     "I-Forgot-To-Save/Vice-Editor": "ce302c9a85f38e52eddacbff03d1f67cabd4aaa1",
-    "Joshhooger/twist-it-gta": "22e47c1f964dffb5889fe8e11f3b14d61f8c814b",
+    "Joshhooger/twist-it-gta": "dae14342d881139a368d60adf113e08776805adc",
     "Light02d/GTA-VI-Save-Transfer": "7164acb3c0d6577249c7cebd68745bdaf293ef0b",
     "LilBigJP/ztrx-ps5-save-import": "b9b5593169a6c47b30afb0739e7a655f7c42db65",
     "NeonTideVI/neon-tide": "1c6c1c8e08edb1f26becac5f93bcd91f05cdabd5",
@@ -20,8 +20,8 @@
     "aayy-dev/gta6-save-editor": "2e1e8529d23d5df46ec79c392151058c5f29948e",
     "appdoze/gta6-save-cli": "f5a8819d5097a4ff4a8737c7a89a6a174b970bc7",
     "hjl030622-blip/gta6-save-funds": "94c93c6ce2716ca6bc889548b112ebcb3c554345",
-    "htsecurity/GTA-VI-Save-Lab": "fbc64e3afe67f8d6676dc43af6490146d44f523a",
-    "jazzbuzz/astraxo-gta6-save-editor": "3398d3f5ed2162dd57fa56b221b76196ed5759a6",
+    "htsecurity/GTA-VI-Save-Lab": "a9d7d5ad35401927ce447ed1e5918c2d481f038a",
+    "jazzbuzz/astraxo-gta6-save-editor": "1b60cc71dfc54dd8aeebb6dce8c950bd24a48b71",
     "jessy-lua/gta_vi_save_editor": "68fa682fb6f14ad959b9ca55cb6b9e1530750f78",
     "marcleon07/GTA6-SaveEditor": "c82d11a23c6a4d0d2334a041b26a5da486f75f1d",
     "spk-c/ViceHex": "d122c85844764ba5f3dc2895e74489691af6c92a",
@@ -29,6 +29,8 @@
     "tarekmania/gta6-namehash": "c84d675d06d2932f97a9639f695668187ee5cd5a",
     "DKSus17/mvk-save-editor": "36daa479736c2f699eb41d7e9254c4ec6cddc990",
     "meek72911/Gta6-savelab-android": "aa33f21d5eb9367add870644e1ae424702e44fdb",
-    "Daykeras/GTAVI-Guide-Tracker": "eecd25b90c86f2c7f73b54d9d0cce1805a72c261"
+    "Daykeras/GTAVI-Guide-Tracker": "5e4cc19f4c9f1a72067213ab6033ad09455b111c",
+    "luvycharm/matrix-GTA-IV-story-mode-editor": "9e2c6a79bdf0fae2cbce513b43fbbf97856d36e3",
+    "Calvin600k/wysprit-mod-menu": "43ae2de600888e8c1192a9f8b9fccff66c55d953"
   }
 }
