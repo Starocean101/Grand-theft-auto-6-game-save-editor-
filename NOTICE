@@ -127,6 +127,13 @@ engine/outfits.py (NotHGM, GPL-3.0 with its NOTICE terms): outfits from two fini
 slaysohard), a community save, the Leonida mod menu captures and Outfit Studio builds tested on the Save Garage owner's
 PS5, and 389 story looks built from the game's own outfits.
 
+More from Save Garage 1.56.0 engine/itemcatalog.py (NotHGM, GPL-3.0 with its NOTICE terms), added 9 Dec 2026:
+2,158 garments and piercings (data/wardrobe.json after the first 2,699 entries, tagged game, edited or itemdb), 44 more
+story and luxury-watch garments (data/story_garments.json), 29 melee weapons and the Molotov's thrown recipe
+(data/weapon_builds.json, keys "#<hash>" where the name isn't recovered, and thrownExtra), and 7,878 gun part and camo
+options (the mods lists; the 122 any-gun camos among them). Names for the Journey, Guardian TX2 and Dump: Save Garage's
+garagedata.py MODELS.
+
 SAVE GARAGE MATERIAL
 Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
 This editor contains material ported from Save Garage (the modules and data named above). It is not the official Save

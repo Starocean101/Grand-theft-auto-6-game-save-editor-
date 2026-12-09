@@ -2478,7 +2478,7 @@ const G6 = (() => {
       try { par = js.tokens(P(MONEY.PARENTS, "$data")); cat = js.tokens(P(K.INV, K.CAT, "$data")); it = js.tokens(P(K.INV, K.ITEM, "$data")); sl = js.tokens(P(K.INV, K.OWNER, "$data"));
         fl = js.tokens(P(K.INV, K.FLAGS)); gd = js.tokens(P(K.INV, K.ID, "$data")); wg = js.tokens(P("$0xc500ddf4", K.ID, "$data")); wi = js.tokens(P("$0xc500ddf4", K.ITEM, "$data")); ws = js.tokens(P("$0xc500ddf4", K.OWNER, "$data")); } catch (e) { continue; }
       const kids = (g) => { const pi = par.indexOf(g), o = []; if (pi < 0) return o; cat.forEach((c, i) => { if (Number(c) === pi) o.push(i); }); return o; };
-      const byHash = new Map(Object.keys(WEAP.mods).map((sp) => [joaat(sp) >>> 0, sp]));
+      const byHash = new Map(Object.keys(WEAP.mods).map((sp) => [SH(sp), sp]));
       wi.forEach((x, w) => {
         const spec = byHash.get(Number(x) >>> 0); if (!spec || Number(ws[w]) >>> 0 !== joaat("slotid_owned_weapons_0") >>> 0) return;
         const ks = kids(wg[w]); if (!ks.length) return;
@@ -2593,7 +2593,14 @@ const G6 = (() => {
   GUN_DATA.thrown.weaponspec_thrown_flashbang_default = ["ammo_thrown_flashbang", 5];
   GUN_DATA.labels.weaponspec_thrown_flashbang_default = "Flash Grenade";
   for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes("weaponspec_thrown_flashbang_default")) GUN_DATA[who].push("weaponspec_thrown_flashbang_default");
+  /* A spec named "#<8 hex>" is a gun known only by its hash (Save Garage 1.56.0's catalogue, whose names aren't recovered). */
+  const SH = (x) => (typeof x === "number" ? x >>> 0 : x.charAt(0) === "#" ? parseInt(x.slice(1), 16) >>> 0 : joaat(x) >>> 0);
   function setWeapons(W) { WEAP = W;
+    for (const [spec, [ammo, n, label, seen]] of Object.entries(W.thrownExtra || {})) {
+      if (GUN_DATA.thrown[spec]) continue;
+      GUN_DATA.thrown[spec] = [ammo, n]; GUN_DATA.labels[spec] = label; if (!seen) GUN_UNSEEN.add(spec);
+      for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(spec)) GUN_DATA[who].push(spec);
+    }
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
       if (GUN_DATA.recipes[spec] || GUN_DATA.thrown[spec]) continue;
@@ -2607,7 +2614,7 @@ const G6 = (() => {
     const invs = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(GUN_INV).map(([who, [nth]]) => {
       const inv = invs[nth], have = new Set(arr(inv && inv.$0xc500ddf4 && inv.$0xc500ddf4.$0xbe8e255c).map((x) => Number(x) >>> 0));
-      return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(joaat(s) >>> 0), tested: !GUN_UNSEEN.has(s) })) };
+      return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(SH(s)), tested: !GUN_UNSEEN.has(s) })) };
     });
   }
   function addGuns(js, who, specs = "all") {
@@ -2615,7 +2622,7 @@ const G6 = (() => {
     if (!inv || (inv.$0x3e226822 >>> 0) !== invId) throw new Error("unexpected inventory layout");
     const W = inv.$0xc500ddf4; if (!W || Object.keys(W).join() !== WCOLS.join()) throw new Error("unexpected weapons list layout");
     const have = new Set(arr(W.$0xbe8e255c).map((x) => Number(x) >>> 0));
-    const list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(joaat(s) >>> 0));
+    const list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(SH(s)));
     if (!list.length) return [];
     const v = invRaw(js, nth), cl = inv.$0x1085013f;
     const ri = arr(cl.$0xbe8e255c).findIndex((x, i) => Number(x) >>> 0 === joaat("character") >>> 0 && Number(arr(cl.$0x12ae4287)[i]) >>> 0 === joaat(`slotid_character_${nth}`) >>> 0);
@@ -2629,15 +2636,15 @@ const G6 = (() => {
     const hist = [], added = [];
     for (const s of list) {
       const thrown = GUN_DATA.thrown[s], g = v.freshGuid(), row = cols[0].length;
-      const vals = [g, cidx, joaat(s) >>> 0, joaat(thrown ? "slotid_unowned_weapons_0" : "slotid_owned_weapons_0") >>> 0, 1, "false", 0, 0xffffffff, 0, thrown ? invId : 0, thrown ? 0 : invId, "true", "true", "false"];
+      const vals = [g, cidx, SH(s), joaat(thrown ? "slotid_unowned_weapons_0" : "slotid_owned_weapons_0") >>> 0, 1, "false", 0, 0xffffffff, 0, thrown ? invId : 0, thrown ? 0 : invId, "true", "true", "false"];
       vals.forEach((x, i) => cols[i].push(String(x)));
       v.addItem(row * 16 + 3);
-      if (thrown) { v.addRow(v.parentIndex(rootG), joaat(thrown[0]), joaat("slotid_ammo"), thrown[1]); }
+      if (thrown) { v.addRow(v.parentIndex(rootG), SH(thrown[0]), joaat("slotid_ammo"), thrown[1]); }
       else {
         const [kit, kitSlot, mods] = GUN_DATA.recipes[s];
         if (kit) { const kr = v.addRow(v.parentIndex(g), HH(kit), HH(kitSlot), 1, true);
           if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, HH(m), HH(ms), 1, true); } }
-        hist.push(joaat(s) >>> 0);
+        hist.push(SH(s));
       }
       added.push(GUN_DATA.labels[s] || s);
     }
@@ -2649,7 +2656,7 @@ const G6 = (() => {
     hist.forEach((h) => H.add(h));
     const [kk, s, z] = js.span(HP); js.replaceSpan(kk, s, z, enc.encode(`[${[...H].sort((a, b) => a - b).map((h) => `{"$data":"${hex8(h)}"}`).join(",")}]`));
     // compendium: every owned weapon is discovered
-    const listed = compListed(js, 5), miss = list.filter((s) => !KITLESS[s]).map((s) => joaat(s) >>> 0).filter((h) => !listed.has(h));
+    const listed = compListed(js, 5), miss = list.filter((s) => !KITLESS[s]).map((s) => SH(s)).filter((h) => !listed.has(h));
     if (miss.length) {
       compAppend(js, 5, miss, 1);
       const se = new StatEdit(js), kind = new Map(COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c]));
@@ -2672,8 +2679,11 @@ const G6 = (() => {
   function garmentLabel(item) {
     const g = WARDROBE.byItem && WARDROBE.byItem.get(item >>> 0);
     if (!g) return null;
+    const tier = g[3] || "game", cat = g[5] ? g[5].charAt(0).toUpperCase() + g[5].slice(1) : "Other";
+    if (!g[2]) return { name: `${cat} piece (no name known)`, group: WARDROBE.slots[hex8(g[1]).slice(2)] || cat, who: g[4] || "lucia", tier,
+      detail: hex8(g[0]).slice(2), slot: g[1] >>> 0, item: g[0] >>> 0, code: "" };
     const [kind, body, style, colour] = g[2].split("_"), cut = WARDROBE.details[g[2].slice(0, -4)];
-    return { name: WARDROBE.types[kind] || kind, group: WARDROBE.slots[hex8(g[1]).slice(2)] || "Other", who: body === "mr1" ? "jason" : "lucia",
+    return { name: WARDROBE.types[kind] || kind, group: WARDROBE.slots[hex8(g[1]).slice(2)] || (g[5] ? cat : "Other"), who: g[4] || (body === "mr1" ? "jason" : "lucia"), tier,
       detail: `${cut ? cut + " · " : ""}style ${Number(style)} · colour ${Number(colour)}`, slot: g[1] >>> 0, item: g[0] >>> 0, code: g[2] };
   }
   function setWardrobe(W) { W.presets = W.presets.filter((p) => p.name !== "Naked").concat(W.presets.filter((p) => p.name === "Naked")); WARDROBE = W; WARDROBE.byItem = new Map(W.garments.map((g) => [g[0] >>> 0, g])); }
@@ -2694,10 +2704,11 @@ const G6 = (() => {
     const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(WHO_INV).map(([who, nth]) => {
       const t = peds[nth] && peds[nth][CLOTH], have = new Set(t ? arr(t[K.ITEM]).map((x) => x >>> 0) : []);
-      const offered = WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who), groups = {};
+      const all = WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who), offered = all.filter((g) => garmentLabel(g[0]).tier === "game"), groups = {};
+      const tierMissing = (t) => all.filter((g) => garmentLabel(g[0]).tier === t && !have.has(g[0] >>> 0) && !isStoryGarment(g[0])).length;
       for (const g of offered) { const l = garmentLabel(g[0]); const x = (groups[l.group] = groups[l.group] || { group: l.group, total: 0, owned: 0 }); x.total++; if (have.has(g[0] >>> 0)) x.owned++; }
       const miss = offered.filter((g) => !have.has(g[0] >>> 0)), storyMissing = miss.filter((g) => isStoryGarment(g[0])).length;
-      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: miss.length - storyMissing, storyMissing, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
+      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: miss.length - storyMissing, storyMissing, editedMissing: tierMissing("edited"), itemdbMissing: tierMissing("itemdb"), groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
     });
   }
   function addGarments(js, who, group = "all", withStory = false) {
@@ -2715,7 +2726,10 @@ const G6 = (() => {
     let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
-    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : (group === "all" || group === "story" || l.group === group) && (group === "story" ? isStoryGarment(g[0]) : withStory || !isStoryGarment(g[0]))); });
+    /* group "edited" / "itemdb": Save Garage's garments only seen in edited saves, or only in the game's item database
+       (not tested; the game may drop them). Every other group offers only the game-kept ones. */
+    const tierOf = (l) => (group === "edited" || group === "itemdb" ? l.tier === group : l.tier === "game");
+    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : tierOf(l) && (group === "all" || group === "story" || group === "edited" || group === "itemdb" || l.group === group) && (group === "story" ? isStoryGarment(g[0]) : withStory || !isStoryGarment(g[0]))); });
     if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
