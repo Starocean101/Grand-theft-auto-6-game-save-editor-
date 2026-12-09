@@ -873,8 +873,9 @@ const G6 = (() => {
   /* A car's serial (the owned list's $0x851442d9) must be its own number. 18 of the 194 builds carry a standout's preset
      id there because they were read from a standout's record (the Slamvan's is the Rocket Slamvan's, 0x0302bd72). On
      StarOcean101's PS5 a story Slamvan written with that serial came back with the Rocket's tracker, 15 more parts and
-     its rust finish every time it loaded, and removing the tracker from the record didn't help. Our reading (not yet
-     confirmed in game): the game rebuilds the car as the standout its serial names. Save Garage found no game-written row using a configuration or preset hash
+     its rust finish every time it loaded, and removing the tracker from the record didn't help. The game rebuilds the car as
+     the standout its serial names. PS5 (StarOcean101, 9 Dec 2026): with a fresh serial and the tracker word removed, the
+     Slamvan loaded with no tracker. Save Garage found no game-written row using a configuration or preset hash
      as its serial (0 of 69). So such a serial is replaced by a fresh one. */
   function isStandoutId(x) { x >>>= 0; if (!x) return false; if ((BUILDS.presets || {})[hex8(x).slice(2)]) return true;
     if ((BUILDS.specials || []).some((s) => s.preset >>> 0 === x)) return true; return false; }
