@@ -2885,13 +2885,18 @@ const G6 = (() => {
     const o = O.list.find((x) => x.key === outfitKey >>> 0); if (!o) throw new Error("that outfit slot isn't in this save");
     if (!o.listed) throw new Error(outfitKey >>> 0 === HIDDEN_OUTFIT ? "the game doesn't list that outfit slot, so an outfit there wouldn't show" : "that record is a look, not a saved-outfit slot");
     const P = READY.outfits[n]; if (!P || P.who !== who) throw new Error("that outfit isn't for this character");
+    /* Save Garage writes an outfit's catalogue garments into the character's wardrobe first: at a load the game empties a
+       saved outfit holding a piece the character doesn't own or can't wear (its label stays, the kits go). */
+    const mine = new Set(WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who).map((g) => g[0] >>> 0));
+    const need = P.kits.map(([g]) => parseInt(g, 16) >>> 0).filter((id) => mine.has(id));
+    const owned = need.length ? addGarments(js, who, need, true) : 0;
     const kits = P.kits.map(([g, st]) => `{"$0x65121749":{"$data":"0x${g}"},"$0x3eaddcd7":{"$data":"0x${st}"}}`).join(",");
     const text = `{"$key":"${hex8(outfitKey)}","$0xfb5bb20d":[${kits}],"$0x890aca98":[],"$0xce95106e":{"$data":"0x${P.label}"},"$0xd690d968":${P.flag | 0}}`;
     const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
     let [kk, a, z] = js.span(base.concat(OUTFITS, o.i)); js.replaceSpan(kk, a, z, enc.encode(text));
     if (wear) for (const f of [ACTIVE, PREFERRED]) { const L = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci]; if (!L[f]) continue;
       [kk, a, z] = js.span(base.concat(f)); js.replaceSpan(kk, a, z, enc.encode(`{"$data":"${hex8(outfitKey)}"}`)); }
-    return { kits: P.kits.length, name: (P.name || P.title || "Outfit") + (P.variant ? ` (${P.variant.replace(/_/g, " ")})` : ""), tested: readyTested(P) };
+    return { kits: P.kits.length, owned, notCatalogue: P.kits.length - need.length, name: (P.name || P.title || "Outfit") + (P.variant ? ` (${P.variant.replace(/_/g, " ")})` : ""), tested: readyTested(P) };
   }
   // House stash (box 0xf03af3b9 under property_storage, a cash row in slotid_currency_cash_20000, up to $20,000).
   // Located by Vice Editor (iforgottosave) and ViceHex; written here the same way as the wallet.
