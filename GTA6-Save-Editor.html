@@ -4031,7 +4031,7 @@ function swapOpts() { return vehOpts("swap"); }
 function addOpts() { return vehOpts("add"); }
 function serialBanner(js) {
   let D = []; try { D = G6.standoutSerials(js); } catch (e) { return ""; } if (!D.length) return "";
-  return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} car${D.length === 1 ? " is" : "s are"} registered under a standout's preset ID.</b> An older build of the editor did this when it swapped or registered a car. The game then rebuilds the car as that standout on every load, with its tracker, extra parts and finish (a story Slamvan comes back as the rusty Rocket Slamvan). Fix gives each one a serial of its own.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixserials">Fix ${D.length}</button></div></div>`;
+  return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} car${D.length === 1 ? " is" : "s are"} registered under a standout's preset ID.</b> An older build of the editor did this when it swapped or registered a car. The game then rebuilds the car as that standout on every load, with its tracker, extra parts and finish (a story Slamvan comes back as the rusty Rocket Slamvan). Fix gives each one a serial of its own (tested on a PS5: the story Slamvan lost its tracker).<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixserials">Fix ${D.length}</button></div></div>`;
 }
 function dupBanner(js) {
   let D = []; try { D = G6.duplicateGuids(js); } catch (e) { return ""; } if (!D.length) return "";
