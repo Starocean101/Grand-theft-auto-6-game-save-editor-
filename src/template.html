@@ -310,6 +310,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
   </div>
 </section>
 <main class="band"><div class="wrap" id="panel"></div></main>
+<footer class="band" style="padding:10px 0 90px"><div class="wrap hint" style="font-size:13px">Created by StarOcean101. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener">support Save Garage</a>. Parts of this editor are ported from Save Garage; it isn't Save Garage, and NotHGM doesn't make, check or support it. GPL-3.0.</div></footer>
 </div>
 </div>
 
@@ -335,6 +336,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="wardrobedata">/*WARDROBE*/</script>
 <script type="application/json" id="vmoddata">/*VMODS*/</script>
 <script type="application/json" id="rimdata">/*RIMS*/</script>
+<script type="application/json" id="readyoutfits">/*READYOUTFITS*/</script>
 <script type="application/json" id="vstatdata">/*VSTATS*/</script>
 <script type="application/json" id="itemdata">/*ITEMS*/</script>
 <script type="application/json" id="gvardata">/*GVAR*/</script>
@@ -363,7 +365,7 @@ try { G6.setPoliceVariants(JSON.parse($("#policevariants").textContent)); } catc
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
 G6.setWeapons(JSON.parse($("#weapondata").textContent));
 G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
-G6.setVehicleMods(JSON.parse($("#vmoddata").textContent)); try { G6.setRims(JSON.parse($("#rimdata").textContent)); } catch (e) {}
+G6.setVehicleMods(JSON.parse($("#vmoddata").textContent)); try { G6.setRims(JSON.parse($("#rimdata").textContent)); } catch (e) {} try { G6.setReadyOutfits(JSON.parse($("#readyoutfits").textContent)); } catch (e) {}
 let VPERF = {}; try { VPERF = JSON.parse($("#vstatdata").textContent).v; } catch (e) {}
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
@@ -732,6 +734,17 @@ ${L.editable ? `<div class="row"><label class="check">x <input class="q" id="loc
 ${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
 <div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
 }
+function readyRow(o) {
+  const R = G6.readyOutfits(o.who); if (!R.length) return "";
+  const grp = [["Tested on a PS5", (x) => x.tested], ["From finished players' saves", (x) => !x.tested && (x.src === "both" || x.src === "mega")], ["Modded (made by another editor, no name in game)", (x) => !x.tested && x.src === "modded"], ["Story looks, built from the game's own outfits (not tested)", (x) => !x.tested && x.src === "game"]];
+  const opt = (x) => `<option value="${x.n}">${esc(x.name)}${x.variant ? " · " + esc(x.variant) : ""}${x.src === "game" && x.group && x.group !== x.name ? " · " + esc(x.group) : ""}${x.words.length ? " – " + esc(x.words.join(", ")) : ""} (${x.kits})${x.story ? ` · ${x.story} story piece${x.story === 1 ? "" : "s"}` : ""}</option>`;
+  const slots = o.list.filter((x) => x.listed).sort((a, b) => a.slot - b.slot);
+  return `<div style="margin-top:14px"><p><b>Ready-made outfits</b> <span class="dim">· ${R.length} from Save Garage by NotHGM</span></p>
+<div class="row"><select id="roslot-${o.who}" aria-label="Outfit slot">${slots.map((x) => `<option value="${x.key}">Outfit ${x.slot} of 10 · ${x.kits ? `${x.kits} pieces (replaced)` : "empty"}</option>`).join("")}</select>
+<select id="ro-${o.who}" aria-label="Ready-made outfit">${grp.map(([g, f]) => { const L = R.filter(f); return L.length ? `<optgroup label="${esc(g)} (${L.length})">${L.map(opt).join("")}</optgroup>` : ""; }).join("")}</select>
+<label class="check"><input type="checkbox" id="rowear-${o.who}"> wear it</label><button class="btn" type="button" data-act="readyoutfit" data-who="${o.who}">Put it in</button></div>
+<p class="hint">The whole saved outfit is written with the game's own name for it, so it shows in the wardrobe under that name. The game lists 10 saved outfits, and hides one if any piece in it is one it rejects for that character. Outfits carry no hair. Tested ones were listed and wearable on Save Garage's owner's PS5; the rest aren't tested.</p></div>`;
+}
 function wardrobeCard(js) {
   let C, O; try { C = G6.clothes(js); O = G6.outfits(js); } catch (e) { return ""; }
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
@@ -742,6 +755,7 @@ ${c.storyMissing ? `<p class="hint">${c.storyMissing} story clothes and luxury w
   const of = O.filter((o) => o.readable).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.filter((x) => x.listed).sort((a, b) => a.slot - b.slot).map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Outfit ${x.slot} of 10${x.active ? " (worn)" : ""} · ${x.kits ? `${x.kits} pieces` : "empty"}</option>`).join("")}</select>
 <select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})${p.story ? ` · ${p.story} story piece${p.story === 1 ? "" : "s"}: safest after Bird in the Hand` : ""}${p.hides.length ? ` · without its ${p.hides.join(", ")} (they make the game hide the outfit)` : ""}</option>`).join("")}</select>
 <label class="check"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div>
+${readyRow(o)}
 ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="margin-top:10px">${n ? `<button class="btn" type="button" data-act="barechest" data-who="${o.who}">Bare chest (take off ${n} top piece${n === 1 ? "" : "s"})</button>` : '<span class="dim">Bare chest: nothing on top in the worn outfit.</span>'}</div>`; })()}</section>`).join("");
   const nm2 = (w) => (w === "lucia" ? "Lucia" : "Jason");
   const piece = (who, which, P, label) => `<div style="margin-top:10px"><p><b>${label}:</b> ${P.on.length ? P.on.map((x) => `<span class="chip t">${esc(x.name)}</span> <span class="dim">${esc(x.detail)}</span>`).join(" ") : '<span class="dim">nothing</span>'}</p>
@@ -1120,7 +1134,8 @@ function pCredits() {
 <p style="font:400 30px/1.2 'Kaushan Script',cursive;color:#ff5fa8;margin:6px 0 4px">Created by StarOcean101</p>
 <p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
 <section class="card" style="margin-top:18px"><h3>Built with work from</h3><div class="hint">
-<p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
+<p>Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener">savegarage.dev/support</a>. This editor contains material ported from Save Garage and is not the official Save Garage; NotHGM doesn't make, check or support it. Save Garage's additional licence terms are kept in this project's NOTICE.</p>
+<p><b>Save Garage</b> by NotHGM (GPL-3.0 with its NOTICE terms): ready-made saved outfits (outfitdata.py, 441 outfits), the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
 <p><b>gta6-save-editor</b> by CoreyLyu76 (GPL-3.0): the first published money-box and Items registration findings.</p>
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
 <p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
@@ -1250,6 +1265,8 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "locpreset") { const [x, y, z] = t.dataset.xyz.split(","); $("#locx").value = x; $("#locy").value = y; $("#locz").value = z; }
   else if (t.dataset.act === "takeoff") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: took off ${G6.takeOff(js, who, it)}`); }
   else if (t.dataset.act === "barechest") { const who = t.dataset.who; edit(S.file, (js) => { const n = G6.bareChest(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: bare chest, took ${n} top piece${n === 1 ? "" : "s"} off the worn outfit`; }); }
+  else if (t.dataset.act === "readyoutfit") { const who = t.dataset.who, key = Number($(`#roslot-${who}`).value), n = Number($(`#ro-${who}`).value), w = $(`#rowear-${who}`).checked;
+    edit(S.file, (js) => { const r = G6.setReadyOutfit(js, who, key, n, w); return `${who === "lucia" ? "Lucia" : "Jason"}: saved outfit ${r.name} (${r.kits} pieces)${r.tested ? ", PS5-tested" : ", not tested yet"}${w ? ", worn" : ""}`; }); }
   else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
     edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${r.dropped.length ? `, left out: ${r.dropped.join(", ")}, which make the game hide an outfit` : ""}${w ? ", worn" : ""}`; }); }
   else if (t.dataset.act === "addgun1") { const { who, spec } = t.dataset; edit(S.file, (js) => { const a = G6.addGuns(js, who, [spec]); let am = []; try { am = G6.addMissingAmmo(js, who); } catch (e) {} return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}${am.length ? `, with ammo (${am.join(", ")})` : ""}`; }); }

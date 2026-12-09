@@ -2852,6 +2852,33 @@ const G6 = (() => {
       [kk, a, z] = js.span(base.concat(f)); js.replaceSpan(kk, a, z, enc.encode(`{"$data":"${hex8(outfitKey)}"}`)); }
     return { kits: kits.length, name: P.name || "unnamed outfit", dropped };
   }
+  /* Ready-made saved outfits (Save Garage 1.54.0 engine/outfits.py and outfitdata.py, NotHGM, GPL-3.0 with its NOTICE
+     terms). A record is written whole, as the game writes one: the kits, KitPedDefinitions [], WardrobeName (the
+     game's own text label, so the wardrobe shows its name; cbe62f7c is the game's "Outfit") and the flag; the slot key
+     stays. Only the 10 listed outfit slots (never a1205245). PS5 (Save Garage owner, 3-5 Dec): the 'leonida' outfits,
+     the bundled ones marked tested and three built from the game's own outfits were listed and wearable. */
+  let READY = { outfits: [] };
+  function setReadyOutfits(d) { READY = d && d.outfits ? d : { outfits: [] }; }
+  const readyTested = (o) => !!o.tested || o.src === "leonida";
+  function readyOutfits(who) {
+    return READY.outfits.map((o, n) => ({ n, ...o })).filter((o) => o.who === who).map((o) => ({ n: o.n, id: o.id, name: o.name || o.title || "Outfit",
+      variant: o.variant ? o.variant.replace(/_/g, " ") : "", src: o.src, tested: readyTested(o), kits: o.kits.length, notes: o.notes || [], group: o.group || "",
+      chapter: o.chapter == null ? "" : String(o.chapter), words: (o.descWords || []).slice(0, 3), story: o.kits.filter(([g]) => isStoryGarment(parseInt(g, 16) >>> 0)).length }));
+  }
+  function setReadyOutfit(js, who, outfitKey, n, wear = false) {
+    const O = outfits(js).find((x) => x.who === who);
+    if (!O || !O.readable) throw new Error("this character's outfits can't be read");
+    const o = O.list.find((x) => x.key === outfitKey >>> 0); if (!o) throw new Error("that outfit slot isn't in this save");
+    if (!o.listed) throw new Error(outfitKey >>> 0 === HIDDEN_OUTFIT ? "the game doesn't list that outfit slot, so an outfit there wouldn't show" : "that record is a look, not a saved-outfit slot");
+    const P = READY.outfits[n]; if (!P || P.who !== who) throw new Error("that outfit isn't for this character");
+    const kits = P.kits.map(([g, st]) => `{"$0x65121749":{"$data":"0x${g}"},"$0x3eaddcd7":{"$data":"0x${st}"}}`).join(",");
+    const text = `{"$key":"${hex8(outfitKey)}","$0xfb5bb20d":[${kits}],"$0x890aca98":[],"$0xce95106e":{"$data":"0x${P.label}"},"$0xd690d968":${P.flag | 0}}`;
+    const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
+    let [kk, a, z] = js.span(base.concat(OUTFITS, o.i)); js.replaceSpan(kk, a, z, enc.encode(text));
+    if (wear) for (const f of [ACTIVE, PREFERRED]) { const L = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci]; if (!L[f]) continue;
+      [kk, a, z] = js.span(base.concat(f)); js.replaceSpan(kk, a, z, enc.encode(`{"$data":"${hex8(outfitKey)}"}`)); }
+    return { kits: P.kits.length, name: (P.name || P.title || "Outfit") + (P.variant ? ` (${P.variant.replace(/_/g, " ")})` : ""), tested: readyTested(P) };
+  }
   // House stash (box 0xf03af3b9 under property_storage, a cash row in slotid_currency_cash_20000, up to $20,000).
   // Located by Vice Editor (iforgottosave) and ViceHex; written here the same way as the wallet.
   const STASH_BOX = 0xf03af3b9, STASH_CAP = 20000;
@@ -3042,7 +3069,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
