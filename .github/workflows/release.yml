@@ -17,7 +17,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(date -u +%Y.%m.%d)-$(git rev-parse --short HEAD)"
+          # the editor's own version (stamped by build.py) is the tag, so its "Check for updates" button can compare
+          ver=$(grep -o 'EDITOR_VERSION = "[0-9.]*"' GTA6-Save-Editor.html | head -1 | cut -d'"' -f2)
+          tag="v${ver:-$(date -u +%Y.%m.%d.%H%M)}"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "release $tag already exists"; exit 0; fi
+          subject=$(git log -1 --format=%s)
           gh release create "$tag" GTA6-Save-Editor.html \
             --title "GTA 6 Save Editor ($(date -u +'%-d %B %Y'))" \
-            --notes "Download **GTA6-Save-Editor.html** below and open it in any browser on your phone, tablet or computer. Nothing to install; it works offline. Changes: see the commits since the last release. Edits are experimental: always keep your original zip."
+            --notes "Download **GTA6-Save-Editor.html** below and open it in any browser on your phone, tablet or computer. Nothing to install; it works offline. Changes: ${subject}. Full list: the commits since the last release. Edits are experimental: always keep your original zip."

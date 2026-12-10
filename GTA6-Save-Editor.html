@@ -310,7 +310,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
   </div>
 </section>
 <main class="band"><div class="wrap" id="panel"></div></main>
-<footer class="band" style="padding:10px 0 90px"><div class="wrap hint" style="font-size:13px">Created by StarOcean101. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener">support Save Garage</a>. Parts of this editor are ported from Save Garage; it isn't Save Garage, and NotHGM doesn't make, check or support it. GPL-3.0.</div></footer>
+<footer class="band" style="padding:10px 0 90px"><div class="wrap hint" style="font-size:13px">Created by StarOcean101. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener">support Save Garage</a>. Parts of this editor are ported from Save Garage; it isn't Save Garage, and NotHGM doesn't make, check or support it. GPL-3.0.<div class="row" style="margin-top:8px;align-items:center;gap:10px"><span>Version <b id="edver"></b></span><button class="btn small" type="button" id="updbtn">Check for updates</button><span id="updmsg" aria-live="polite"></span></div></div></footer>
 </div>
 </div>
 
@@ -4299,6 +4299,28 @@ async function download() {
 const OPTS = {}; // big vehicle lists are filled in when their menu opens
 document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open || !d.querySelectorAll) return;
   d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || vehOpts(k); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
+/* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
+   v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
+   newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
+const EDITOR_VERSION = "2026.12.10.0248", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
+const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
+$("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);
+$("#updbtn").addEventListener("click", async () => {
+  const msg = $("#updmsg"), btn = $("#updbtn");
+  if (EDITOR_VERSION.startsWith("private")) { msg.textContent = "Updates are off in this build."; return; }
+  btn.disabled = true; msg.textContent = "Checking GitHub…";
+  try {
+    const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status === 403 ? "GitHub is limiting checks right now; try again later" : `GitHub answered ${r.status}`);
+    const R = await r.json(), latest = verKey(R.tag_name), mine = verKey(EDITOR_VERSION);
+    const asset = (R.assets || []).find((a) => a.name === "GTA6-Save-Editor.html");
+    if (!latest || !mine || latest <= mine) { msg.textContent = `You have the latest version (checked ${new Date().toLocaleString()}).`; return; }
+    const note = String(R.body || "").split("\n").map((x) => x.trim()).find((x) => x.startsWith("Changes:"));
+    msg.innerHTML = `<b>${esc(verText(R.tag_name))} is out.</b> ${asset ? `<a class="btn small primary" href="${esc(asset.browser_download_url)}" download>Download the new editor</a>` : ""} <a href="${esc(R.html_url)}" target="_blank" rel="noopener">What changed</a>${note ? ` <span class="dim">${esc(note.slice(0, 200))}</span>` : ""}<br><span class="dim">Save it over this file (or next to it) and open the new one. Your saves aren't affected.</span>`;
+  } catch (e) { msg.textContent = `Couldn't check: ${e.message || e}. You can always get the newest editor from github.com/${UPDATE_REPO}/releases/latest`; }
+  finally { btn.disabled = false; }
+});
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button,[data-rec]");
   if (!t) return;
