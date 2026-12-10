@@ -1827,7 +1827,7 @@ const G6 = (() => {
     VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss" }; // named from StarOcean101's saves (Ganado repainted in the mod shop)
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop)
   function optName(p) { p >>>= 0; if (RIM_NAME.has(p)) return RIM_NAME.get(p); if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
@@ -1893,6 +1893,8 @@ const G6 = (() => {
     0xaf1ff4a3: [0x191948e6, 0x939111cd, 0x642d30a9, 0xdc0eb309, 0xc3f51c6f, 0xc924c733],
     0xe0c022f4: [0x9c98a383, 0xc0eda767, 0x9a9c4d0b, 0x568573de, 0x7fac3bfc, 0x33c7a201],
     0x2874c359: [0x0df67031, 0x9b930fad, 0x5ba4fda9, 0x03f3a447, 0x714da3b8, 0x97864bb9],
+    0xfdcbf908: [0xee0cef10, 0xcd08af46, 0xc2106162, 0x4743baec, 0xf1e9828f, 0xcf2bf0d9], // Nocturnal (Slamvan, 10 Dec)
+    0xe1637d9f: [0x708f9750, 0x78e052f7, 0x6195724a, 0x570a7a77, 0xfc95a6c3, 0x66f6011a], // Berry (Slamvan, 10 Dec)
   };
   function repaintRecord(js, rec, row, from, to) {
     const A = PAINT_SETS[from >>> 0], Bs = PAINT_SETS[to >>> 0]; if (!A || !Bs) return false;
@@ -4096,7 +4098,7 @@ ${sl.options.length > 12 ? `<input id="shopq" class="shopq" type="search" placeh
 <div class="shopbar"><span class="shoplbl">In this slot</span><span>${esc(sl.now)}</span>${pick ? `<span class="arrow" aria-hidden="true">→</span><b>${esc(pick.name)}</b>` : '<span class="dim">pick an option</span>'}
 <span class="grow"></span><button class="btn" type="button" data-act="shopcancel"${pick ? "" : " disabled"}>Cancel</button><button class="btn primary" type="button" data-act="shopfit"${pick ? "" : " disabled"}>Fit it</button></div>` : ""}
 </div></div>` : '<p class="hint">No mod-shop slot on this car can be changed yet. Cars bought or built in the mod shop show their parts here.</p>'}
-<p class="hint">Only slots this car has and lists the editor knows are shown. Interior colours (seats, dash, stitching) are named in the game's data but can't be changed yet: we haven't seen how a save stores them. Paint: the colour is changed on the car; where both colours' record parts are known (your Ganado's original, Seafoam Gloss and Skydive Blue Gloss) the car's own record changes too, as the game does. Rims: lists from GTA VI Explorer (six.mics.dev). Experimental: keep your original zip.</p>
+<p class="hint">Only slots this car has and lists the editor knows are shown. Interior colours (seats, dash, stitching) are named in the game's data but can't be changed yet: we haven't seen how a save stores them. Paint: the colour is changed on the car; where both colours' record parts are known (your Ganado's original, Seafoam Gloss, Skydive Blue Gloss, and the Slamvan's Nocturnal and Berry) the car's own record changes too, as the game does. Rims: lists from GTA VI Explorer (six.mics.dev). Experimental: keep your original zip.</p>
 </section>`;
 }
 function shopFit() {
@@ -4244,7 +4246,7 @@ function pCredits() {
 <p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
 <p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
 <p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
-<p><b>StarOcean101's saves</b>: the Seafoam Gloss and Skydive Blue Gloss repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
+<p><b>StarOcean101's saves</b>: the Seafoam Gloss, Skydive Blue Gloss, Nocturnal and Berry repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
 <p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
 <p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
 <p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
@@ -4302,7 +4304,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
    v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
    newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
-const EDITOR_VERSION = "2026.12.10.0248", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const EDITOR_VERSION = "2026.12.10.0612", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
 const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
 const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
 $("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);

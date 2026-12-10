@@ -1477,7 +1477,7 @@ const G6 = (() => {
     VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss" }; // named from StarOcean101's saves (Ganado repainted in the mod shop)
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop)
   function optName(p) { p >>>= 0; if (RIM_NAME.has(p)) return RIM_NAME.get(p); if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
@@ -1543,6 +1543,8 @@ const G6 = (() => {
     0xaf1ff4a3: [0x191948e6, 0x939111cd, 0x642d30a9, 0xdc0eb309, 0xc3f51c6f, 0xc924c733],
     0xe0c022f4: [0x9c98a383, 0xc0eda767, 0x9a9c4d0b, 0x568573de, 0x7fac3bfc, 0x33c7a201],
     0x2874c359: [0x0df67031, 0x9b930fad, 0x5ba4fda9, 0x03f3a447, 0x714da3b8, 0x97864bb9],
+    0xfdcbf908: [0xee0cef10, 0xcd08af46, 0xc2106162, 0x4743baec, 0xf1e9828f, 0xcf2bf0d9], // Nocturnal (Slamvan, 10 Dec)
+    0xe1637d9f: [0x708f9750, 0x78e052f7, 0x6195724a, 0x570a7a77, 0xfc95a6c3, 0x66f6011a], // Berry (Slamvan, 10 Dec)
   };
   function repaintRecord(js, rec, row, from, to) {
     const A = PAINT_SETS[from >>> 0], Bs = PAINT_SETS[to >>> 0]; if (!A || !Bs) return false;
