@@ -86,6 +86,15 @@ select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line
 .presets button:hover{background:rgba(255,255,255,.12)}
 .check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:400}
 .check input{width:18px;height:18px;accent-color:var(--pink)}
+.mtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0 16px}
+.mtile{border:2px solid var(--line);background:var(--panel);padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;border-radius:10px}
+.mtile b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;line-height:1}.mtile .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.mtile .bar i{display:block;height:6px;background:var(--pink)}
+.mtile.unn{border-style:dashed;border-color:var(--pink)}
+details.mch{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;background:var(--panel)}details.mch>summary{cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;list-style:none;min-height:24px}
+details.mch>summary::-webkit-details-marker{display:none}details.mch>summary::before{content:"▸";color:var(--pink)}details.mch[open]>summary::before{content:"▾"}
+details.mch>summary .t{flex:1;font-weight:600}.mlist{list-style:none;margin:0;padding:0 14px 10px}.mlist li{display:flex;gap:10px;align-items:center;min-height:40px;border-top:1px solid var(--line)}
+.mlist .nm{flex:1}.mlist .st{font-size:13px;font-weight:600;white-space:nowrap}.st.done{color:light-dark(#1e7a45,#6fd39a)}.st.no,.st.unk{color:var(--dim)}.mlist .who{font-size:12px;color:var(--dim)}
+
 .msg{margin:10px 0 0;font-size:15px;min-height:1.5em;color:#fff}
 .msg.bad{color:#ffd0df}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding-top:6px;scrollbar-width:thin}
@@ -347,6 +356,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="storygarments">/*STORYG*/</script>
 <script type="application/json" id="paintjobs">/*PAINTJOBS*/</script>
 <script type="application/json" id="policevariants">/*POLICEV*/</script>
+<script type="application/json" id="missionsdata">/*MISSIONS*/</script>
 <script type="application/json" id="standouts">/*STANDOUTS*/</script>
 <script>/*ENGINE*/</script>
 <script>
@@ -362,6 +372,7 @@ G6.setTemplates(JSON.parse($("#cartpl").textContent));
 G6.setCheats(JSON.parse($("#cheatdata").textContent));
 G6.setBuilds(JSON.parse($("#builddata").textContent));
 try { G6.setPoliceVariants(JSON.parse($("#policevariants").textContent)); } catch (e) {}
+try { G6.setMissions(JSON.parse($("#missionsdata").textContent)); } catch (e) {}
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
 G6.setWeapons(JSON.parse($("#weapondata").textContent));
 G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
@@ -389,7 +400,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["missions", "Missions"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], gsPage: "", undo: [], shop: null, vq: "" };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -398,6 +409,7 @@ if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ?
 function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.className = kind || ""; }
 
 async function load(files) {
+  S.mOpen = null;
   try {
     note("Reading…");
     const list = [...files];
@@ -642,6 +654,26 @@ function pCheats(js) {
 }
 const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
 const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
+function pMissions(js) {
+  const M = G6.missions(js);
+  if (!M) return `<section class="card"><h2>Missions</h2><p class="hint">This save has no mission list (a Player or settings file, not a story save).</p></section>`;
+  const T = M.totals, pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const ST = { done: ["done", "Done"], "done-chapter": ["done", "Done (chapter finished)"], notyet: ["no", "Not yet"], unknown: ["unk", "Can't tell"] };
+  const row = (m) => { const [c, l] = ST[m.state] || ST.unknown; const who = m.who ? (m.who === "J" ? "Jason" : m.who === "L" ? "Lucia" : "Jason & Lucia") : m.giver || "";
+    return `<li><span class="nm">${esc(m.title)}${who ? ` <span class="who">· ${esc(who)}</span>` : ""}${m.note ? `<br><span class="who">${esc(m.note)}</span>` : ""}</span><span class="st ${c}">${l}</span></li>`; };
+  const tile = (name, a, b, cls) => `<div class="mtile${cls ? " " + cls : ""}"><span style="font-weight:600">${name}</span><b>${a}${b != null ? `<span class="dim" style="font-size:18px">/${b}</span>` : ""}</b>${b != null ? `<span class="bar"><i style="width:${pct(a, b)}%"></i></span>` : `<span class="dim" style="font-size:13px">done, name not known yet</span>`}</div>`;
+  const open = S.mOpen || (S.mOpen = new Set(["c" + M.chapter]));
+  const det = (key, title, sub, body) => `<details class="mch" data-mkey="${key}"${open.has(key) ? " open" : ""}><summary><span class="t">${title}</span><span class="dim">${sub}</span></summary>${body}</details>`;
+  return `<section class="card"><h2>Missions</h2>
+<p class="hint">What this save has finished, from the game's own completion list (${M.entries} entries). Read-only: nothing here is changed. The save doesn't record the order missions were played in.</p>
+<div class="mtiles">${tile("Story", T.storyDone, T.story)}${tile("Optional", T.optionalDone, T.optional)}${tile("Side missions", T.sideDone, T.side)}${tile("Unnamed", T.unnamed, null, "unn")}</div>
+${M.chapters.map((c) => det("c" + c.n, `Chapter ${c.n}: ${esc(c.name)}${c.current ? ' <span class="chip t">You are here</span>' : ""}`, `${c.done} / ${c.list.length}`, `<ul class="mlist">${c.list.map(row).join("")}</ul>`)).join("")}
+${M.unplaced.length ? det("u", "Story entries not placed in a chapter yet", `${M.unplaced.filter((m) => m.state === "done").length} / ${M.unplaced.length}`, `<ul class="mlist">${M.unplaced.map(row).join("")}</ul>`) : ""}
+${det("o", "Optional tasks and errands (named)", `${M.optional.length} done`, M.optional.length ? `<ul class="mlist">${M.optional.map((m) => row({ title: m.title, state: "done" })).join("")}</ul>` : '<p class="dim" style="padding:0 14px 12px">None of the named ones yet.</p>')}
+${det("s", "Side missions", `${T.sideDone} / ${T.side}`, `<ul class="mlist">${M.side.map(row).join("")}</ul><p class="dim" style="padding:0 14px 12px;font-size:13px">Some of these IDs are only a best guess, so "Not yet" may be wrong.</p>`)}
+${det("n", "Done but not named yet", `${M.unnamed.length}`, M.unnamed.length ? `<p class="hint" style="padding:0 14px">Each is a finished mission or task whose name we don't know yet. Do one, save, and send the save, and its new entry gets the name (that's how Clock In was named).</p><ul class="mlist">${M.unnamed.map((m) => `<li><span class="nm mono">${m.id}</span><span class="st done">${m.type === 1 ? "Story" : m.type === 3 ? "Finale" : "Optional"}</span></li>`).join("")}</ul>` : '<p class="dim" style="padding:0 14px 12px">Every finished entry has a name.</p>')}
+<p class="dim" style="font-size:13px;margin-top:12px">Titles: NotHGM's gta6-hash-database and the game's text. Chapter lists: public GTA 6 mission guides. "Done (chapter finished)" means the guides list it in a chapter this save has finished, though its ID isn't known; "Can't tell" is a mission of the current chapter with no known ID.</p></section>`;
+}
 function pComplete(js) {
   const c = G6.completion(js), can = c.lines.filter((l) => l.can);
   const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
@@ -1162,7 +1194,7 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), missions: () => pMissions(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); if (S.tab === "vehicles") { filterCars(); filterShop(); } }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -1201,6 +1233,7 @@ async function download() {
 }
 
 const OPTS = {}; // big vehicle lists are filled in when their menu opens
+document.addEventListener("toggle", (ev) => { const d = ev.target; if (d && d.dataset && d.dataset.mkey) { S.mOpen = S.mOpen || new Set(); d.open ? S.mOpen.add(d.dataset.mkey) : S.mOpen.delete(d.dataset.mkey); } }, true);
 document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open || !d.querySelectorAll) return;
   d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || vehOpts(k); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release

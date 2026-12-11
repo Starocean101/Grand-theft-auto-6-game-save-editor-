@@ -1,0 +1,1416 @@
+{
+ "source": "Mission IDs: the completion lists of StarOcean101's saves, another player's untouched save and a 100% save from NextGenUpdate (28 Nov 2026). Titles: NotHGM's gta6-hash-database (missions_and_tasks.tsv and the game's text labels). Chapter lists: the public chapter-by-chapter mission lists in GTA 6 guides (TechNerdiness and others). Clock In named from StarOcean101's save.",
+ "chapterNames": {
+  "1": "Just Like Paradise",
+  "2": "Paradise Lost",
+  "3": "Tits Ass Drug Money",
+  "4": "Vice City, Baby",
+  "5": "Top of the World, Ma"
+ },
+ "chapters": [
+  {
+   "n": 1,
+   "name": "Just Like Paradise",
+   "missions": [
+    {
+     "t": "Prologue",
+     "who": "",
+     "ids": [
+      "62131f35",
+      "98c85f2a"
+     ]
+    },
+    {
+     "t": "Gone Fishing",
+     "who": "",
+     "ids": [
+      "03da4607"
+     ]
+    },
+    {
+     "t": "Gear Up",
+     "who": "",
+     "ids": [
+      "5cb7db5c"
+     ]
+    },
+    {
+     "t": "Lab Fees",
+     "who": "",
+     "ids": [
+      "2d7d2164"
+     ]
+    },
+    {
+     "t": "Just a Scratch",
+     "who": "",
+     "ids": [
+      "d244cb70",
+      "e48c934a"
+     ]
+    },
+    {
+     "t": "Unwanted Attention",
+     "who": "",
+     "ids": [
+      "5ae70594"
+     ]
+    },
+    {
+     "t": "Pipework",
+     "who": "",
+     "ids": [
+      "c8513199"
+     ]
+    },
+    {
+     "t": "Hey Arnold!",
+     "who": "",
+     "ids": [
+      "21d03e4f"
+     ]
+    },
+    {
+     "t": "Island Dreams",
+     "who": "",
+     "ids": [
+      "617a1865"
+     ]
+    },
+    {
+     "t": "Feng Shui",
+     "who": "",
+     "ids": [
+      "2f494854"
+     ]
+    },
+    {
+     "t": "Coming Home",
+     "who": "",
+     "ids": [
+      "e5a812fe"
+     ]
+    },
+    {
+     "t": "Buck Me",
+     "who": "",
+     "ids": [
+      "07560abe"
+     ]
+    },
+    {
+     "t": "Down to Earth",
+     "who": "",
+     "ids": [
+      "3aa96629"
+     ]
+    },
+    {
+     "t": "Day Release",
+     "who": "",
+     "ids": [
+      "a4f1724d"
+     ]
+    },
+    {
+     "t": "Clear Skies",
+     "who": "",
+     "ids": [
+      "fe5bfe97"
+     ]
+    },
+    {
+     "t": "Swamped",
+     "who": "",
+     "ids": [
+      "30f17e42"
+     ]
+    },
+    {
+     "t": "Don Gone",
+     "who": "",
+     "ids": [
+      "10be4c94"
+     ]
+    },
+    {
+     "t": "Recalibration",
+     "who": "",
+     "ids": [
+      "420623af"
+     ]
+    },
+    {
+     "t": "Tourist Trap",
+     "who": "",
+     "ids": [
+      "bbbbebf6"
+     ]
+    },
+    {
+     "t": "Home Sweet Home",
+     "who": "",
+     "ids": [
+      "1a05c1ab"
+     ]
+    },
+    {
+     "t": "Discharge Time",
+     "who": "",
+     "ids": [
+      "f59bc26a"
+     ]
+    },
+    {
+     "t": "Building a Life",
+     "who": "",
+     "ids": [
+      "69342474"
+     ],
+     "note": "not in the guides' list; chapter from the saves"
+    },
+    {
+     "t": "Donnie's Drop",
+     "who": "",
+     "ids": [
+      "0094c57a",
+      "eab842ac"
+     ],
+     "note": "not in the guides' list; chapter from the saves"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Paradise Lost",
+   "missions": [
+    {
+     "t": "What's in the Bag?",
+     "who": "",
+     "ids": [
+      "3c9b93b4"
+     ]
+    },
+    {
+     "t": "Just Moved In",
+     "who": "",
+     "ids": [
+      "145c5b23"
+     ]
+    },
+    {
+     "t": "Girls' Trip",
+     "who": "",
+     "ids": [
+      "80c53aad"
+     ]
+    },
+    {
+     "t": "Moses",
+     "who": "",
+     "ids": [
+      "6b92d0ba"
+     ]
+    },
+    {
+     "t": "Ambulance Chaser",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Slam Dunk",
+     "who": "",
+     "ids": [
+      "91e56ead"
+     ]
+    },
+    {
+     "t": "Daily Driver",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Breakfast Run",
+     "who": "",
+     "ids": [
+      "9b42c930"
+     ]
+    },
+    {
+     "t": "Coffee Break",
+     "who": "",
+     "ids": [
+      "2c9251ad"
+     ]
+    },
+    {
+     "t": "Afternoon Delight",
+     "who": "",
+     "ids": [
+      "f7fabd00"
+     ]
+    },
+    {
+     "t": "Checking Out",
+     "who": "",
+     "ids": [
+      "23bf8778"
+     ]
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "Tits Ass Drug Money",
+   "missions": [
+    {
+     "t": "Welcome to Vice City",
+     "who": "",
+     "ids": [
+      "44457a80"
+     ]
+    },
+    {
+     "t": "Dealer's Choice",
+     "who": "J",
+     "ids": [
+      "d1e3e73e"
+     ]
+    },
+    {
+     "t": "Dubious Provenance",
+     "who": "",
+     "ids": [
+      "3ad0562c",
+      "ae78970f",
+      "c90e04b5",
+      "f17f1279"
+     ]
+    },
+    {
+     "t": "Mami Knows Best",
+     "who": "L",
+     "ids": [
+      "07134551"
+     ]
+    },
+    {
+     "t": "Here, Kitty Kitty",
+     "who": "J",
+     "ids": [
+      "04914e8d"
+     ]
+    },
+    {
+     "t": "Encrypted Hard Drive",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Boobie Time",
+     "who": "J",
+     "ids": [
+      "ce6ef82c"
+     ]
+    },
+    {
+     "t": "Meet the Heders",
+     "who": "",
+     "ids": [
+      "b68ccbec"
+     ]
+    },
+    {
+     "t": "Yasmani's Jewelry Jobs",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Car Service",
+     "who": "L",
+     "ids": [
+      "2be94893"
+     ]
+    },
+    {
+     "t": "Top Billing",
+     "who": "",
+     "ids": [
+      "ff79e6ec"
+     ]
+    },
+    {
+     "t": "First Impressions",
+     "who": "",
+     "ids": [
+      "e0b68a56"
+     ]
+    },
+    {
+     "t": "Crosstown Traffic / Meet Karim",
+     "who": "JL",
+     "ids": [
+      "8d56c37d",
+      "d30cf4ae"
+     ]
+    },
+    {
+     "t": "Credit Check",
+     "who": "",
+     "ids": [
+      "75c603d9"
+     ]
+    },
+    {
+     "t": "Clonin' Keys, Makin' Gs",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Ride or Die",
+     "who": "J",
+     "ids": [
+      "73bfc775"
+     ]
+    },
+    {
+     "t": "Sinfrontera National Bank",
+     "who": "",
+     "ids": [
+      "1fb50a82"
+     ]
+    },
+    {
+     "t": "Security Expert",
+     "who": "",
+     "ids": [
+      "5288aa0f"
+     ]
+    },
+    {
+     "t": "Caught Slipping",
+     "who": "",
+     "ids": [
+      "5c5386eb"
+     ]
+    },
+    {
+     "t": "Company Property",
+     "who": "",
+     "ids": [
+      "ee41dcf6"
+     ]
+    },
+    {
+     "t": "Safe Word",
+     "who": "",
+     "ids": [
+      "2b2ca2c9"
+     ]
+    },
+    {
+     "t": "The Missing Link",
+     "who": "L",
+     "ids": [
+      "b9f57af0"
+     ]
+    },
+    {
+     "t": "Cooties",
+     "who": "",
+     "ids": [
+      "b5c5cbea"
+     ]
+    },
+    {
+     "t": "Hidden Charges",
+     "who": "",
+     "ids": [
+      "6bf5fc36"
+     ]
+    },
+    {
+     "t": "Bricked Up",
+     "who": "",
+     "ids": [
+      "ef2899ea"
+     ]
+    },
+    {
+     "t": "South Leonida Real Estate",
+     "who": "L",
+     "ids": [
+      "02a29f45"
+     ]
+    },
+    {
+     "t": "The Cartel Heist",
+     "who": "",
+     "ids": [
+      "e9816d77"
+     ]
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Vice City, Baby",
+   "missions": [
+    {
+     "t": "Ocean Beach",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Another Life",
+     "who": "",
+     "ids": [
+      "0044803f"
+     ]
+    },
+    {
+     "t": "Pool Day",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Company Cars",
+     "who": "",
+     "ids": [
+      "641c4974"
+     ]
+    },
+    {
+     "t": "Lawyer Up",
+     "who": "",
+     "ids": [
+      "41183694"
+     ]
+    },
+    {
+     "t": "It's a Date!",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Party Hard",
+     "who": "",
+     "ids": [
+      "f8869e20"
+     ]
+    },
+    {
+     "t": "Photo/Shoot",
+     "who": "",
+     "ids": [
+      "b8033a30"
+     ]
+    },
+    {
+     "t": "Making Gainz",
+     "who": "L",
+     "ids": [
+      "5184743f"
+     ]
+    },
+    {
+     "t": "Blood Sweat and Gear",
+     "who": "L",
+     "ids": [
+      "489055b6"
+     ]
+    },
+    {
+     "t": "Too Much Baggage",
+     "who": "J",
+     "ids": [
+      "c9bb6db9"
+     ]
+    },
+    {
+     "t": "Watch It",
+     "who": "J",
+     "ids": [
+      "d39f75a7"
+     ]
+    },
+    {
+     "t": "Amateur Hour",
+     "who": "L",
+     "ids": [
+      "6fb30a0f"
+     ]
+    },
+    {
+     "t": "Cash Injections",
+     "who": "L",
+     "ids": [
+      "1b5b1c56"
+     ]
+    },
+    {
+     "t": "Dirty Work",
+     "who": "",
+     "ids": [
+      "6f300b0f"
+     ]
+    },
+    {
+     "t": "Adventures in Babysitting",
+     "who": "J",
+     "ids": [
+      "87ea06e1"
+     ]
+    },
+    {
+     "t": "Fresh Evidence",
+     "who": "J",
+     "ids": [
+      "71431e6f"
+     ]
+    },
+    {
+     "t": "Child's Play",
+     "who": "",
+     "ids": [
+      "766ee092"
+     ]
+    },
+    {
+     "t": "Power Play",
+     "who": "L",
+     "ids": [
+      "404ec96f"
+     ]
+    },
+    {
+     "t": "Close Surveillance",
+     "who": "J",
+     "ids": [
+      "0a980553"
+     ]
+    },
+    {
+     "t": "Delivery Method",
+     "who": "J",
+     "ids": [
+      "3d819159"
+     ]
+    },
+    {
+     "t": "Team Building",
+     "who": "L",
+     "ids": [
+      "e3b184f3"
+     ]
+    },
+    {
+     "t": "Fully Catered",
+     "who": "",
+     "ids": [
+      "af46f8c6"
+     ]
+    },
+    {
+     "t": "Headliners",
+     "who": "",
+     "ids": [
+      "125aa80e"
+     ]
+    },
+    {
+     "t": "VCIA Takedown",
+     "who": "",
+     "ids": [
+      "360a9f27"
+     ]
+    },
+    {
+     "t": "Tie Up Loose Ends",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Sunset",
+     "who": "",
+     "ids": [
+      "10a6af1b"
+     ]
+    },
+    {
+     "t": "Starting From Zero",
+     "who": "",
+     "ids": [
+      "34a82283"
+     ]
+    },
+    {
+     "t": "Heavy Lifting",
+     "who": "",
+     "ids": [
+      "c78679a8"
+     ],
+     "note": "not in the guides' list; chapter from the saves"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Top of the World, Ma",
+   "missions": [
+    {
+     "t": "Bird in the Hand",
+     "who": "",
+     "ids": [
+      "5f04e6e1"
+     ]
+    },
+    {
+     "t": "Taking Liberties",
+     "who": "",
+     "ids": [
+      "74367573"
+     ]
+    },
+    {
+     "t": "Doggie Bag",
+     "who": "",
+     "ids": [
+      "58ca4532"
+     ]
+    },
+    {
+     "t": "VC Baby",
+     "who": "",
+     "ids": [
+      "dd0de1f0"
+     ]
+    },
+    {
+     "t": "Operation Savage Glory",
+     "who": "",
+     "ids": [
+      "050f6e37"
+     ]
+    },
+    {
+     "t": "Honest Abe",
+     "who": "",
+     "ids": [
+      "b55619a6"
+     ]
+    },
+    {
+     "t": "Unfinished Business",
+     "who": "",
+     "ids": []
+    },
+    {
+     "t": "Protective Custody",
+     "who": "",
+     "ids": [
+      "7acf21d1"
+     ]
+    },
+    {
+     "t": "The End of the Road",
+     "who": "",
+     "ids": [
+      "9530ab91",
+      "96f9a142",
+      "9fd04b65"
+     ]
+    }
+   ]
+  }
+ ],
+ "unplaced": [
+  {
+   "t": "Behind on Payments",
+   "ids": [
+    "cc9c15c2"
+   ],
+   "note": "seen in a Chapter 3 save, so Chapter 1, 2 or 3"
+  },
+  {
+   "t": "Overnight Charges",
+   "ids": [
+    "e5de4b4d"
+   ],
+   "note": "seen in a Chapter 3 save, so Chapter 1, 2 or 3"
+  },
+  {
+   "t": "Tyrone",
+   "ids": [
+    "4f235ee9"
+   ],
+   "note": "seen in a Chapter 3 save, so Chapter 1, 2 or 3"
+  },
+  {
+   "t": "Unnamed story entry",
+   "ids": [
+    "32367abd"
+   ],
+   "note": "chapter not known"
+  }
+ ],
+ "side": [
+  {
+   "t": "Climbing the Cellerichain (part 1)",
+   "ids": [
+    "5f4ae7b9"
+   ],
+   "giver": "Andy (Cellerica)"
+  },
+  {
+   "t": "Climbing the Cellerichain (part 2)",
+   "ids": [
+    "4d084334"
+   ],
+   "giver": "Andy (Cellerica)"
+  },
+  {
+   "t": "Climbing the Cellerichain (part 3)",
+   "ids": [
+    "0018a952"
+   ],
+   "giver": "Andy (Cellerica)"
+  },
+  {
+   "t": "Bring Out the Chimp",
+   "ids": [
+    "c14e510a"
+   ],
+   "giver": "Dodos Rising"
+  },
+  {
+   "t": "Dodo, Rise!",
+   "ids": [
+    "42c1fe07"
+   ],
+   "giver": "Dodos Rising"
+  },
+  {
+   "t": "Sisters of the Sea",
+   "ids": [
+    "dfdfe85f"
+   ],
+   "giver": "Dodos Rising"
+  },
+  {
+   "t": "Twin Flames",
+   "ids": [
+    "143ade4f"
+   ],
+   "giver": "Dodos Rising"
+  },
+  {
+   "t": "The Final Flush",
+   "ids": [
+    "d4f31cf4"
+   ],
+   "giver": "Dr. Merle (No Flushers)"
+  },
+  {
+   "t": "Maritime Disputes",
+   "ids": [
+    "8acced29"
+   ],
+   "giver": "Kenton (treasure hunting)"
+  },
+  {
+   "t": "Treasure Hunter - Rivals",
+   "ids": [
+    "8286bde8"
+   ],
+   "giver": "Kenton (treasure hunting)"
+  },
+  {
+   "t": "Advanced Skunk Apeonomics",
+   "ids": [
+    "cb69e1a3"
+   ],
+   "giver": "Kirk"
+  },
+  {
+   "t": "Skunk Apeology 101",
+   "ids": [
+    "cc35fe30"
+   ],
+   "giver": "Kirk"
+  },
+  {
+   "t": "Aerial Application",
+   "ids": [
+    "82c3e446"
+   ],
+   "giver": "Kyle"
+  },
+  {
+   "t": "Buddy...?",
+   "ids": [
+    "d1d619dd"
+   ],
+   "giver": "Kyle"
+  },
+  {
+   "t": "Hazardous Materials",
+   "ids": [
+    "8037df2a"
+   ],
+   "giver": "Kyle"
+  },
+  {
+   "t": "Catching a Whale",
+   "ids": [
+    "612225c1"
+   ],
+   "giver": "Papa Audacity"
+  },
+  {
+   "t": "Quit Your Job, Sell Your House",
+   "ids": [
+    "512baeb5"
+   ],
+   "giver": "Papa Audacity"
+  },
+  {
+   "t": "The AudaCity",
+   "ids": [
+    "45a85dea"
+   ],
+   "giver": "Papa Audacity"
+  },
+  {
+   "t": "Delivery Day",
+   "ids": [
+    "69804b7d"
+   ],
+   "giver": "Randy"
+  },
+  {
+   "t": "Mansion Thrax",
+   "ids": [
+    "e8e69f02"
+   ],
+   "giver": "Randy"
+  },
+  {
+   "t": "Spin on This",
+   "ids": [
+    "11609837"
+   ],
+   "giver": "Tyrone"
+  },
+  {
+   "t": "See You Again",
+   "ids": [
+    "1ad63200"
+   ],
+   "giver": "Yago"
+  }
+ ],
+ "titles": {
+  "98c85f2a": "Prologue",
+  "c8513199": "Pipework",
+  "d244cb70": "Just a Scratch",
+  "dd3cb651": "Go Home and Sleep",
+  "e5a812fe": "Coming Home",
+  "e77dd015": "If the Clothes Fit",
+  "f51ef13e": "Flowers For a Lady",
+  "0094c57a": "Donnie's Drop",
+  "03da4607": "Gone Fishing",
+  "07560abe": "Buck Me",
+  "21d03e4f": "Hey Arnold!",
+  "2d7d2164": "Lab Fees",
+  "2f494854": "Feng Shui",
+  "30d513e9": "Pick Up Groceries",
+  "55224cae": "Get the Chop",
+  "5ae70594": "Unwanted Attention",
+  "5cb7db5c": "Gear Up",
+  "62131f35": "Prologue",
+  "64957eea": "Keepsake",
+  "79e44764": "Find the Lost Drugs",
+  "b2ad7e36": "Recover Stashed Cocaine",
+  "fe5bfe97": "Clear Skies",
+  "3aa96629": "Down to Earth",
+  "69342474": "Building a Life",
+  "617a1865": "Island Dreams",
+  "8037df2a": "Hazardous Materials",
+  "80c53aad": "Girls' Trip",
+  "91e56ead": "Slam Dunk",
+  "9b42c930": "Breakfast Run",
+  "a4f1724d": "Day Release",
+  "b68ccbec": "Meet the Heders",
+  "bbbbebf6": "Tourist Trap",
+  "cc9c15c2": "Behind on Payments",
+  "d1e3e73e": "Dealer's Choice",
+  "e48c934a": "Just a Scratch",
+  "e5de4b4d": "Overnight Charges",
+  "eab842ac": "Donnie's Drop",
+  "f59bc26a": "Discharge Time",
+  "f618ee38": "Save for the Future",
+  "f7fabd00": "Afternoon Delight",
+  "04914e8d": "Here, Kitty Kitty",
+  "07134551": "Mami Knows Best",
+  "10be4c94": "Don Gone",
+  "145c5b23": "Just Moved In",
+  "1a05c1ab": "Home Sweet Home",
+  "23bf8778": "Checking Out",
+  "2be94893": "Car Service",
+  "2c9251ad": "Coffee Break",
+  "30f17e42": "Swamped",
+  "3ad0562c": "Dubious Provenance",
+  "3c9b93b4": "What's in the Bag?",
+  "420623af": "Recalibration",
+  "44457a80": "Welcome to Vice City",
+  "4f235ee9": "Tyrone",
+  "6b92d0ba": "Moses",
+  "8286bde8": "Treasure Hunter - Rivals",
+  "845ad609": "Mall Rats",
+  "87ea06e1": "Adventures in Babysitting",
+  "8acced29": "Maritime Disputes",
+  "8cfa0575": "Explore Capri Together",
+  "8d14cfe4": "The Last Mile: Stormy Weather",
+  "8d56c37d": "Crosstown Traffic",
+  "94e786df": "Twist Wrist, Smash, Grab",
+  "9530ab91": "The End of the Road",
+  "96f9a142": "The End of the Road",
+  "9d73bcef": "Save for the Future",
+  "9fd04b65": "The End of the Road",
+  "a3bc7019": "Veteran Hunted",
+  "ae78970f": "Dubious Provenance",
+  "af46f8c6": "Fully Catered",
+  "b16a68e5": "Puff Puff Pass",
+  "b55619a6": "Honest Abe",
+  "b5c5cbea": "Cooties",
+  "b8033a30": "Photo/Shoot",
+  "b9f57af0": "The Missing Link",
+  "c78679a8": "Heavy Lifting",
+  "c90e04b5": "Dubious Provenance",
+  "c9bb6db9": "Too Much Baggage",
+  "ce6ef82c": "Boobie Time",
+  "cef46b49": "Read the Label",
+  "d06a1205": "PEACH!",
+  "d1d619dd": "Buddy...?",
+  "d39f75a7": "Watch It",
+  "dd0de1f0": "VC Baby",
+  "e0b68a56": "First Impressions",
+  "e3b184f3": "Team Building",
+  "e3d0f7e5": "¡Dale Mamba!",
+  "e8e69f02": "Mansion Thrax",
+  "e9816d77": "The Cartel Heist",
+  "e9ced5a4": "Save for the Future",
+  "ee41dcf6": "Company Property",
+  "ee5fe964": "The Last Mile: Hostile Takeover",
+  "ef2899ea": "Bricked Up",
+  "f17f1279": "Dubious Provenance",
+  "f8869e20": "Party Hard",
+  "ff79e6ec": "Top Billing",
+  "ff9d7107": "It's a Date!",
+  "0044803f": "Another Life",
+  "028f9e1c": "Brother to Brother",
+  "02a29f45": "South Leonida Real Estate",
+  "03cdad54": "Thrillbillies",
+  "050f6e37": "Operation Savage Glory",
+  "0a980553": "Close Surveillance",
+  "10a6af1b": "Sunset",
+  "11609837": "Spin on This",
+  "125aa80e": "Headliners",
+  "1b5b1c56": "Cash Injections",
+  "1bb53970": "Save for the Future",
+  "1fb50a82": "Sinfrontera National Bank",
+  "2007429b": "Collect your '55 Vapid Stanier",
+  "2590efe8": "Collect your Dominator Buggy",
+  "2b2ca2c9": "Safe Word",
+  "34a82283": "Starting From Zero",
+  "360a9f27": "VCIA Takedown",
+  "3d819159": "Delivery Method",
+  "3d8b5d44": "Bumper to Bumper",
+  "404ec96f": "Power Play",
+  "408331e8": "The Impaler",
+  "41183694": "Lawyer Up",
+  "45a85dea": "The AudaCity",
+  "47dc640a": "Join a Street Race",
+  "489055b6": "Blood Sweat and Gear",
+  "4ac3eb03": "The Last Mile: Passing the Torch",
+  "5184743f": "Making Gainz",
+  "5288aa0f": "Security Expert",
+  "56fa677a": "That's Where The Money Is...",
+  "58ca4532": "Doggie Bag",
+  "5c5386eb": "Caught Slipping",
+  "5dcd3cd3": "Dre'Quan's Gift",
+  "5efd1f79": "Hometown Heroes",
+  "5f04e6e1": "Bird in the Hand",
+  "612225c1": "Catching a Whale",
+  "641c4974": "Company Cars",
+  "69804b7d": "Delivery Day",
+  "6bf5fc36": "Hidden Charges",
+  "6f300b0f": "Dirty Work",
+  "6fb30a0f": "Amateur Hour",
+  "71431e6f": "Fresh Evidence",
+  "73bfc775": "Ride or Die",
+  "74367573": "Taking Liberties",
+  "74ed2fe5": "The Last Mile: Over and Out",
+  "75c603d9": "Credit Check",
+  "766ee092": "Child's Play",
+  "7acf21d1": "Protective Custody",
+  "82c3e446": "Aerial Application",
+  "8c9379f4": "Collect your Venturas BLVD Elegy",
+  "0aabbf63": "Bad Driver!",
+  "abd9a24f": "Clock In",
+  "4d41c9ff": "Collect Felipe's Gift",
+  "5f4ae7b9": "Climbing the Cellerichain (part 1)",
+  "4d084334": "Climbing the Cellerichain (part 2)",
+  "0018a952": "Climbing the Cellerichain (part 3)",
+  "c14e510a": "Bring Out the Chimp",
+  "42c1fe07": "Dodo, Rise!",
+  "dfdfe85f": "Sisters of the Sea",
+  "143ade4f": "Twin Flames",
+  "d4f31cf4": "The Final Flush",
+  "cb69e1a3": "Advanced Skunk Apeonomics",
+  "cc35fe30": "Skunk Apeology 101",
+  "512baeb5": "Quit Your Job, Sell Your House",
+  "1ad63200": "See You Again",
+  "d30cf4ae": "Crosstown Traffic"
+ },
+ "kinds": {
+  "8913a1db": 2,
+  "98c85f2a": 1,
+  "c8513199": 1,
+  "caa30a1e": 2,
+  "d244cb70": 1,
+  "d6b633ab": 2,
+  "dd3cb651": 2,
+  "e5a812fe": 1,
+  "e77dd015": 2,
+  "f51ef13e": 2,
+  "f7806a93": 2,
+  "fe519aab": 2,
+  "0094c57a": 1,
+  "03da4607": 1,
+  "07560abe": 1,
+  "1a132d06": 2,
+  "21d03e4f": 1,
+  "2d7d2164": 1,
+  "2f494854": 1,
+  "30d513e9": 2,
+  "449725be": 2,
+  "55224cae": 2,
+  "5ae70594": 1,
+  "5cb7db5c": 1,
+  "62131f35": 1,
+  "64957eea": 2,
+  "666760c3": 2,
+  "72acea45": 2,
+  "779dd79b": 2,
+  "79e44764": 2,
+  "b2ad7e36": 2,
+  "fe5bfe97": 1,
+  "3aa96629": 1,
+  "69342474": 1,
+  "617a1865": 1,
+  "8037df2a": 2,
+  "80c53aad": 1,
+  "8729196d": 2,
+  "8d988d0c": 2,
+  "91e56ead": 1,
+  "9b42c930": 1,
+  "a4f1724d": 1,
+  "ad8c8a22": 2,
+  "b032b1ad": 2,
+  "b68ccbec": 1,
+  "bbbbebf6": 1,
+  "c655f1b7": 2,
+  "cc9c15c2": 1,
+  "d1e3e73e": 1,
+  "dfa27b73": 2,
+  "e48c934a": 1,
+  "e5de4b4d": 1,
+  "eab842ac": 1,
+  "f59bc26a": 1,
+  "f618ee38": 2,
+  "f7fabd00": 1,
+  "04914e8d": 1,
+  "07134551": 1,
+  "10be4c94": 1,
+  "145c5b23": 1,
+  "1a05c1ab": 1,
+  "1e92251a": 2,
+  "23bf8778": 1,
+  "2be94893": 1,
+  "2c9251ad": 1,
+  "30f17e42": 1,
+  "3ad0562c": 1,
+  "3c9b93b4": 1,
+  "420623af": 1,
+  "44457a80": 1,
+  "4f235ee9": 1,
+  "599547a1": 2,
+  "5e11feed": 2,
+  "5e14f15d": 2,
+  "6b92d0ba": 1,
+  "abd9a24f": 2,
+  "822e57a2": 2,
+  "8286bde8": 2,
+  "845ad609": 2,
+  "8565561c": 2,
+  "86e4d4e8": 2,
+  "87ea06e1": 1,
+  "88632bb4": 2,
+  "897e7590": 2,
+  "8acced29": 2,
+  "8b8f432d": 2,
+  "8bc5133b": 2,
+  "8cfa0575": 2,
+  "8d124c2a": 2,
+  "8d14cfe4": 2,
+  "8d56c37d": 1,
+  "8da04fdf": 2,
+  "8eac8c4d": 2,
+  "8ee40b3d": 2,
+  "8f059c6c": 2,
+  "900bf652": 2,
+  "916b0d74": 2,
+  "91c2cad4": 2,
+  "92cecf8d": 2,
+  "94e786df": 3,
+  "9530ab91": 1,
+  "95463fc5": 2,
+  "96765f4b": 2,
+  "96f9a142": 1,
+  "9d73bcef": 2,
+  "9ddb9029": 2,
+  "9f66e473": 2,
+  "9fd04b65": 1,
+  "a21f22b2": 2,
+  "a3bc7019": 2,
+  "a486f097": 2,
+  "a9bedeed": 2,
+  "ab1b9db3": 2,
+  "ac68011a": 2,
+  "ae396d9d": 2,
+  "ae78970f": 1,
+  "aeea021d": 2,
+  "af46f8c6": 1,
+  "b16a68e5": 2,
+  "b341c48b": 2,
+  "b55619a6": 1,
+  "b5c5cbea": 1,
+  "b71da82f": 2,
+  "b8033a30": 1,
+  "b8ac868a": 2,
+  "b9c704b2": 2,
+  "b9f57af0": 1,
+  "c1805a52": 2,
+  "c2343101": 2,
+  "c313872d": 2,
+  "c638c4cf": 2,
+  "c6a4785b": 2,
+  "c78679a8": 1,
+  "c7a4a8c4": 2,
+  "c8ba9f48": 2,
+  "c90e04b5": 1,
+  "c947d8fb": 2,
+  "c9b60901": 2,
+  "c9bb6db9": 1,
+  "cbc12cb3": 2,
+  "cc05398b": 2,
+  "cc55096c": 2,
+  "cd211559": 2,
+  "ce6ef82c": 1,
+  "cef46b49": 2,
+  "d06a1205": 2,
+  "d1d619dd": 2,
+  "d271b609": 2,
+  "d313bfa1": 2,
+  "d39f75a7": 1,
+  "d5836920": 2,
+  "d6fcdb62": 2,
+  "d96bef2a": 2,
+  "da9123e7": 2,
+  "daf120c1": 2,
+  "dd0de1f0": 1,
+  "e01768b1": 2,
+  "e0b68a56": 1,
+  "e2665bed": 2,
+  "e295b9c3": 2,
+  "e33d3464": 2,
+  "e344a48c": 2,
+  "e3a0dd4c": 2,
+  "e3b184f3": 1,
+  "e3d0f7e5": 2,
+  "e4ef6e2f": 2,
+  "e6f825a6": 2,
+  "e80be548": 2,
+  "e8e69f02": 2,
+  "e9816d77": 1,
+  "e9ced5a4": 2,
+  "ebc96712": 2,
+  "ec6ad8fd": 2,
+  "ed1441f7": 2,
+  "ee41dcf6": 1,
+  "ee5fe964": 2,
+  "ef2899ea": 1,
+  "f02a3848": 2,
+  "f0399f7a": 2,
+  "f10c61e4": 2,
+  "f17f1279": 1,
+  "f2045e41": 2,
+  "f71397dc": 2,
+  "f77b801c": 2,
+  "f8869e20": 1,
+  "fc713ce7": 2,
+  "ff4b8007": 2,
+  "ff79e6ec": 1,
+  "ff9d7107": 2,
+  "ffc7f852": 2,
+  "0044803f": 1,
+  "028f9e1c": 2,
+  "02a29f45": 1,
+  "03254783": 2,
+  "03cdad54": 3,
+  "03e164e7": 2,
+  "050f6e37": 1,
+  "05e84bf3": 2,
+  "07acfa38": 2,
+  "07d1d866": 2,
+  "091ae05f": 2,
+  "097c1c6b": 2,
+  "098d243f": 2,
+  "0a980553": 1,
+  "0ad0eaab": 2,
+  "0d1f3bb2": 2,
+  "0eefd7ab": 2,
+  "0fec2270": 2,
+  "0ff67528": 2,
+  "10a6af1b": 1,
+  "1138ca67": 2,
+  "11609837": 3,
+  "125aa80e": 1,
+  "174e9b2c": 2,
+  "19a16c3e": 2,
+  "1a82f38d": 2,
+  "1b32e06f": 2,
+  "1b5b1c56": 1,
+  "1bb53970": 2,
+  "1c4349ab": 2,
+  "1e386bf3": 2,
+  "1e7cf2cd": 2,
+  "1fb50a82": 1,
+  "2007429b": 2,
+  "209c39e5": 2,
+  "217ef147": 2,
+  "2590efe8": 2,
+  "289fcf0e": 2,
+  "290e33a6": 2,
+  "2a08cd77": 2,
+  "2b2ca2c9": 1,
+  "2e0fed44": 2,
+  "2e23d67a": 2,
+  "2e5ff1f3": 2,
+  "31263507": 2,
+  "32367abd": 1,
+  "34a82283": 1,
+  "360a9f27": 1,
+  "381a4ecf": 2,
+  "3ab5a176": 2,
+  "3b109e57": 2,
+  "3d64d46a": 2,
+  "3d819159": 1,
+  "3d8b5d44": 2,
+  "40253df7": 2,
+  "404ec96f": 1,
+  "408331e8": 2,
+  "41183694": 1,
+  "44531107": 2,
+  "45a85dea": 2,
+  "46951099": 2,
+  "47dc640a": 2,
+  "480b310b": 2,
+  "489055b6": 1,
+  "4929db58": 2,
+  "4ac3eb03": 2,
+  "4c7df6fd": 2,
+  "4ff06eed": 2,
+  "50c7efbc": 2,
+  "5184743f": 1,
+  "5288aa0f": 1,
+  "52c636b8": 2,
+  "5388ced9": 2,
+  "5683b21c": 2,
+  "56b7e1ba": 2,
+  "56fa677a": 2,
+  "570aea4d": 2,
+  "57b4d816": 2,
+  "58ca4532": 1,
+  "5a2b9258": 2,
+  "5b0fb82f": 2,
+  "5bcc93ee": 2,
+  "5c5386eb": 1,
+  "5c964afd": 2,
+  "5cfad5eb": 2,
+  "5dcd3cd3": 2,
+  "5efd1f79": 2,
+  "5f04e6e1": 1,
+  "60a1ba5e": 2,
+  "610ac10e": 2,
+  "612225c1": 2,
+  "64048fc1": 2,
+  "641c4974": 1,
+  "64715a0e": 2,
+  "64c2deb8": 2,
+  "65531245": 2,
+  "6599a934": 2,
+  "69804b7d": 3,
+  "6bf5fc36": 1,
+  "6c1c74f9": 2,
+  "6f300b0f": 1,
+  "6f54bf34": 2,
+  "6fb30a0f": 1,
+  "6fd436c1": 2,
+  "71431e6f": 1,
+  "7304820e": 2,
+  "73179d99": 2,
+  "73bfc775": 1,
+  "74367573": 1,
+  "7491d8e1": 2,
+  "74ed2fe5": 2,
+  "75c603d9": 1,
+  "766ee092": 1,
+  "78221f81": 2,
+  "78acbaf5": 2,
+  "78bbbfa1": 2,
+  "795a52f3": 2,
+  "7acf21d1": 1,
+  "7ad3b9c8": 2,
+  "7e622a74": 2,
+  "82c3e446": 2,
+  "83598d66": 2,
+  "873335fd": 2,
+  "8c9379f4": 2,
+  "a840adcc": 2,
+  "b85c52a4": 2,
+  "bdaaa2cf": 2,
+  "beee5b27": 2,
+  "d6626766": 2,
+  "da49a21c": 2,
+  "da61120c": 2,
+  "e39be3a9": 2,
+  "0a37f1b9": 2,
+  "0aabbf63": 2,
+  "21069d86": 2,
+  "2d34b0c8": 2,
+  "45376922": 2,
+  "4a4d3b03": 2,
+  "57079dae": 2,
+  "5cdf28ed": 2,
+  "5e0d9ae1": 2,
+  "5e20ff85": 2,
+  "5f2ef18a": 2,
+  "5fba7155": 2,
+  "63fbdba0": 2,
+  "67ea0c41": 2,
+  "7606c959": 2
+ }
+}

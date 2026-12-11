@@ -1343,6 +1343,37 @@ const G6 = (() => {
     const tags = new Set(L.map((x) => idOf(x && x.$0x964561c1))), cur = Object.keys(CHAP_TAGS).filter((h) => tags.has(Number(h) >>> 0)).map((h) => CHAP_TAGS[h]), done = Object.keys(CHAP_DONE).filter((h) => tags.has(Number(h) >>> 0)).map((h) => CHAP_DONE[h]);
     return !cur.length && !done.length ? null : { cur: cur.length ? Math.max(...cur) : null, done: done.length ? Math.max(...done) : 0 }; }
   function completionRecords(js) { const p = scriptPath(js, 0x5299e475); if (!p) return null; const d = p.reduce((o, k) => o[k], js.doc()); const L = d && d.$0x7ed0c5af; return Array.isArray(L) ? new Set(L.map((x) => idOf(x && x.$0xea0ddfb4))) : null; }
+  /* Missions (read-only). The game keeps one completion entry per finished mission or task in ScriptGameCompletion
+     (0x7ed0c5af: content id $0xea0ddfb4 and CompletionType $0x56a4ee91: 1 story, 2 optional, 3 a few strand finales),
+     sorted by id, so it says what's done but not in what order. MISSIONS (data/missions.json) gives titles, kinds and
+     the guides' chapter lists; a story mission with no known id is judged by the chapter the save is in. */
+  let MISSIONS = { chapters: [], unplaced: [], side: [], titles: {}, kinds: {}, chapterNames: {} };
+  function setMissions(d) { if (d && Array.isArray(d.chapters)) MISSIONS = d; }
+  function completionEntries(js) { const p = scriptPath(js, 0x5299e475); if (!p) return null; const d = p.reduce((o, k) => o[k], js.doc()); const L = d && d.$0x7ed0c5af;
+    return Array.isArray(L) ? L.map((x) => ({ id: idOf(x && x.$0xea0ddfb4), type: x ? x.$0x56a4ee91 | 0 : 0 })).filter((x) => x.id !== null) : null; }
+  function missions(js) {
+    const E = completionEntries(js); if (!E) return null;
+    const done = new Map(E.map((e) => [hex8(e.id).slice(2), e.type])), ch = storyChapter(js), cur = ch ? ch.cur : 0;
+    const title = (h) => MISSIONS.titles[h] || "";
+    const state = (m, n) => (m.ids || []).some((h) => done.has(h)) ? "done" : (m.ids || []).length ? "notyet"
+      : !cur ? "unknown" : n < cur ? "done-chapter" : n > cur ? "notyet" : "unknown";
+    const chapters = MISSIONS.chapters.map((c) => { const list = c.missions.map((m) => ({ title: m.t, who: m.who || "", ids: m.ids || [], note: m.note || "", state: state(m, c.n) }));
+      return { n: c.n, name: c.name, current: c.n === cur, list, done: list.filter((m) => m.state === "done" || m.state === "done-chapter").length }; });
+    const known = new Set(); MISSIONS.chapters.forEach((c) => c.missions.forEach((m) => (m.ids || []).forEach((h) => known.add(h))));
+    const unplaced = (MISSIONS.unplaced || []).map((m) => ({ title: m.t, ids: m.ids, note: m.note || "", state: m.ids.some((h) => done.has(h)) ? "done" : "notyet" }));
+    unplaced.forEach((m) => m.ids.forEach((h) => known.add(h)));
+    const side = (MISSIONS.side || []).map((m) => ({ title: m.t, giver: m.giver || "", ids: m.ids, state: m.ids.some((h) => done.has(h)) ? "done" : "notyet" }));
+    side.forEach((m) => m.ids.forEach((h) => known.add(h)));
+    const optional = [], unnamed = [];
+    for (const [h, type] of done) { if (known.has(h)) continue; const t = title(h); (t ? optional : unnamed).push({ id: h, title: t, type }); }
+    optional.sort((a, b) => a.title.localeCompare(b.title));
+    const story = chapters.reduce((a, c) => a + c.list.length, 0) + unplaced.length;
+    const storyDone = chapters.reduce((a, c) => a + c.done, 0) + unplaced.filter((m) => m.state === "done").length;
+    const optKnown = Object.entries(MISSIONS.kinds || {}).filter(([h, k]) => k === 2 && !known.has(h)).length;
+    return { chapter: cur, entries: E.length, chapters, unplaced, side, optional, unnamed,
+      totals: { story, storyDone, optional: Math.max(optKnown, optional.length + unnamed.length), optionalDone: optional.length + unnamed.length,
+        side: side.length, sideDone: side.filter((m) => m.state === "done").length, unnamed: unnamed.length } };
+  }
   function flowPath(js) { const p = scriptPath(js, 0xd9851844); return p ? p.concat("$0xb1c573d9") : null; }
   function storyFixes(js) {
     const fp = flowPath(js); if (!fp) return [];
@@ -3091,7 +3122,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
