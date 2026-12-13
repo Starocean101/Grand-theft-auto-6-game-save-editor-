@@ -865,7 +865,9 @@ const G6 = (() => {
     if (db.$0x74b31be3.some((v) => v.$0x1b60404d >>> 0 === e.$0x1b60404d >>> 0)) throw new Error("that vehicle is already in this save");
     const P = (x, k) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", ...x];
     appendToList(js, P([], js.codeIndex(K.VEH_BLOCK)), src.text(P([n], src.codeIndex(K.VEH_BLOCK))));
-    return js.block(K.VEH_BLOCK).$0x74b31be3.length - 1;
+    const m = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, { raw } = rawOf(js, m);
+    if (recNum(raw) && usedRecNums(js, m).has(recNum(raw))) writeRecord(js, m, withRecNum(raw, freeRecNum(js, recNum(raw), m)));
+    return m;
   }
   let TEMPLATES = {};
   const JASON_CARS = 0x9d966c16;
@@ -1021,6 +1023,26 @@ const G6 = (() => {
      unknown). Built records take Save Garage's rule, the record id's halves XORed (never 0); a replaced record keeps the
      number its old record had. */
   const recordNumber = (id) => ((((id >>> 16) ^ id) & 0xffff) || 1);
+  /* Save Garage 1.58.0 (NotHGM, GPL-3.0 with NOTICE terms): the number in bytes 24-25 is the car's own, kept with it,
+     and the game never writes it twice in one save. A copied donor's number clashed with a car the player already had,
+     and that car lost its plate when called (Discord report). So every record this editor adds, copies or builds gets
+     a nonzero number no record of the save holds; a replaced record keeps its old one; a donor holding 0 (the Rhino
+     Tank, as the game writes it) keeps 0. */
+  const recNum = (u8) => (u8 && u8.length > 26 ? u8[24] | (u8[25] << 8) : 0);
+  const withRecNum = (u8, num) => { if (!u8 || u8.length <= 26 || recNum(u8) === num) return u8; const o = Uint8Array.from(u8); o[24] = num & 255; o[25] = (num >>> 8) & 255; return o; };
+  function usedRecNums(js, skip = -1) { const b = js.block(K.VEH_BLOCK), L = (b && b.$0x74b31be3) || [], used = new Set();
+    L.forEach((r, i) => { if (i === skip) return; const d = arr(r.$0x08ccb621); if (d.length > 26) used.add((d[24] & 255) | ((d[25] & 255) << 8)); }); return used; }
+  function freeRecNum(js, pref, skip = -1, used = usedRecNums(js, skip)) { let n = pref & 0xffff;
+    for (let i = 0; !n || used.has(n); i++) { n = ((n || 1) * 40503 + 12345 + i) & 0xffff; if (i > 70000) throw new Error("no free record number"); } return n; }
+  const ZERO_NUM_MODELS = new Set(["rhino"]);
+  function recNumClashes(js) { const b = js.block(K.VEH_BLOCK), L = (b && b.$0x74b31be3) || [], V = vehicles(js), seen = new Map(), out = [];
+    L.forEach((r, i) => { const d = arr(r.$0x08ccb621); if (d.length <= 26) return; const n = (d[24] & 255) | ((d[25] & 255) << 8), v = V[i];
+      if (!n) { if (!(v && v.car && ZERO_NUM_MODELS.has(v.car.id))) out.push({ n: i, num: 0, name: v && v.car ? v.car.name : "a vehicle", why: "zero" }); return; }
+      if (seen.has(n)) out.push({ n: i, num: n, name: v && v.car ? v.car.name : "a vehicle", why: "clash", with: seen.get(n) }); else seen.set(n, v && v.car ? v.car.name : "a vehicle"); });
+    return out; }
+  /* Renumbers only the later record of each clash (cars this editor or another tool added sit after the game's own)
+     and records holding 0 that aren't the Rhino. Bytes 24-25 and the CRC only. Experimental, like Save Garage's. */
+  function fixRecNums(js) { const list = recNumClashes(js); for (const c of list) { const { raw } = rawOf(js, c.n); writeRecord(js, c.n, withRecNum(raw, freeRecNum(js, (c.num * 31 + c.n + 7) & 0xffff))); } return list.length; }
   /* Trackers (Save Garage 1.50.0, someasshole's findings, PS5-tested by both): a tracker is a word in the record's part
      list, advanced_tracker bcd8a25f or integrated_tracker 3a402c7e (the "standard tracker"), and on some cars a row
      under the car, vehiclemod_advanced_tracker 2650b00f or vehiclemod_integrated_tracker 24532939, at
@@ -1228,7 +1250,7 @@ const G6 = (() => {
     do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
     const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
     const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
-    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, recordNumber(id));
+    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, freeRecNum(js, recordNumber(id)));
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
@@ -1259,12 +1281,20 @@ const G6 = (() => {
     while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
     if (!String(place).startsWith("outside")) { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
-    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes = forAdd(bytes0);
+    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes1 = forAdd(bytes0);
+    const bytes = ZERO_NUM_MODELS.has(mid) && !recNum(bytes1) ? bytes1 : withRecNum(bytes1, freeRecNum(js, recNum(bytes1) || recordNumber(id)));
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${bytes === bytes0 ? T.u : crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
     addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : {});
-    return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
+    /* A copy carries its donor's plate; a second copy of the same car (or a car already holding that plate) gets a
+       plate of its own, made the way a built car's is. */
+    let plate = vehicles(js)[n].plate;
+    if (vehicles(js).some((x, i) => i !== n && x.plate === plate)) {
+      const plates = new Set(vehicles(js).map((x) => x.plate)), A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; let p2, q = id;
+      do { let t = ""; for (let i = 0, w = q; i < 4; i++, w = Math.floor(w / 36)) t = A[w % 36] + t; p2 = `VC${t[0]}  ${t.slice(1)}`; q = (q + 1) >>> 0; } while (plates.has(p2));
+      try { setPlateRaw(js, n, p2); plate = p2; } catch (e) {} }
+    return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate };
   }
   /* Items: every main-list row of a character's inventory (pocket, tools, ammo, safehouse storage, documents...) with the
      game's stack limit for its slot. Names and limits are Vice Editor's research (iforgottosave). Our code. */
@@ -1443,7 +1473,8 @@ const G6 = (() => {
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
-    let bytes = fromRec ? forAdd(fromRec.bytes) : src === "copy" ? forAdd(Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0))) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, (old.length > 26 && new DataView(old.buffer).getUint16(24, true)) || recordNumber(rec.$0x1b60404d >>> 0));
+    const keepNum = ZERO_NUM_MODELS.has(mid) ? 0 : recNum(old) && !usedRecNums(js, n).has(recNum(old)) ? recNum(old) : freeRecNum(js, recordNumber(rec.$0x1b60404d >>> 0), n);
+    let bytes = fromRec ? withRecNum(forAdd(fromRec.bytes), keepNum) : src === "copy" ? withRecNum(forAdd(Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0))), keepNum) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, keepNum);
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
@@ -2353,11 +2384,14 @@ const G6 = (() => {
   function bodyState(js, who) {
     const pp = physPath(js); if (!pp) return null; const rec = getAt(js.doc(), pp.concat(LV_REC[who])); if (!rec || rec[STR_PROG] == null) return null;
     const s = Number(rec[LV.muscle[0]]), w = rec[LV.weight[0]] == null ? null : Number(rec[LV.weight[0]]), body = Number(rec[STR_PROG]);
-    const want = 4 * Math.min(s, MUSCLE_LOOK[who].length - 1) + Math.min(Math.max(w || 0, 0), 3);
+    /* Save Garage 1.57.0 (NotHGM, GPL-3.0 with NOTICE terms; report blackcat0173): every game-written record at the top
+       strength holds weight 0 (Lucia body 16, Jason 12). Bodies 17-19 / 13-15 are in no game save and the game drew them
+       low: players stayed at low muscle however much they trained. So at the top strength the weight counts as 0. */
+    const top = MUSCLE_LOOK[who].length - 1, atTop = s >= top, want = 4 * Math.min(s, top) + (atTop ? 0 : Math.min(Math.max(w || 0, 0), 3));
     const pc = js.block(0x22a87829), e = ((pc && pc.$0xdad204f6) || []).find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
     const slots = a.length > 29 && Number.isInteger(Number(a[29])) && Number.isInteger(Number(a[14])) ? [Number(a[29]), Number(a[14])] : null;
     const look = [MUSCLE_LOOK[who][Math.floor(want / 4)], WEIGHT_LOOK[want % 4]];
-    return { strength: s, weight: w, body, want, slots, look, ok: body === want && (!slots || (slots[0] === look[0] && slots[1] === look[1])) }; }
+    return { strength: s, weight: w, body, want, slots, look, top, topWeight: atTop && (w || 0) > 0, ok: body === want && !(atTop && (w || 0) > 0) && (!slots || (slots[0] === look[0] && slots[1] === look[1])) }; }
   function writeBody(js, who) {
     const b = bodyState(js, who); if (!b) return false; const base = physPath(js).concat(LV_REC[who]);
     if (b.body !== b.want) { const [kk, s, z] = js.span(base.concat(STR_PROG)); js.replaceSpan(kk, s, z, enc.encode(String(b.want))); }
@@ -2368,7 +2402,8 @@ const G6 = (() => {
     return true; }
   function repairBody(js, who) { const b = bodyState(js, who); if (!b) throw new Error("this save holds no body value"); if (b.ok) return false;
     if (b.weight != null && (b.weight < 0 || b.weight > 3)) setLevel(js, who, "weight", Math.min(Math.max(b.weight, 0), 3));
-    if (who === "jason" && b.strength > 3) setLevel(js, "jason", "muscle", 3); writeBody(js, who); return true; }
+    if (who === "jason" && b.strength > 3) setLevel(js, "jason", "muscle", 3);
+    if (b.topWeight) setLevel(js, who, "weight", 0); writeBody(js, who); return true; }
   const lvMax = (who, key) => (who === "jason" && key === "muscle" ? 3 : LV[key][2]);
   function physPath(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0x46f14889); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x46f14889", "$0x45a134ec"]; }
   function characters(js) {
@@ -2395,6 +2430,8 @@ const G6 = (() => {
   function setLevel(js, who, key, v) {
     const [lk, pk] = LV[key], max = lvMax(who, key); v = Math.round(Number(v)); if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}${max < LV[key][2] ? ` (${who === "jason" ? "Jason's" : ""} strength above 3 broke a player's game)` : ""}`);
     const pp = physPath(js); if (!pp) throw new Error("no ScriptCharacterPhysique in this save");
+    const topS = MUSCLE_LOOK[who].length - 1, bs = bodyState(js, who);
+    if (key === "weight" && v > 0 && bs && bs.strength >= topS) throw new Error(`at the top strength (${topS}) the game always keeps weight 0; lower strength to ${topS - 1} first for a higher weight`);
     const base = pp.concat(LV_REC[who]), old = Number(js.text(base.concat(lk)));
     if (old !== v) {
       let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
@@ -2404,6 +2441,7 @@ const G6 = (() => {
     se.put("currentlevel", key, o, v);
     if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
     se.commit();
+    if (key === "muscle" && v >= topS && bs && (bs.weight || 0) > 0) { setLevel(js, who, "weight", 0); return; }
     if (key === "muscle" || key === "weight") writeBody(js, who);
   }
   /* Repair: Jason's strength above 3 (either copy) or progress past level 3 goes back to the consistent level 3 state,
@@ -2651,13 +2689,20 @@ const G6 = (() => {
       return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(SH(s)), tested: !GUN_UNSEEN.has(s) })) };
     });
   }
-  function addGuns(js, who, specs = "all") {
+  /* Gear Up (Save Garage 1.58.0 engine/storyblock.py, NotHGM, GPL-3.0 with NOTICE terms; PS5 report 93cu): its step
+     is "Purchase a longarm" at Chuck's. With every longarm already owned there was nothing to sell and the mission
+     couldn't go on. So until the save has Gear Up's completion record (5cb7db5c) a bulk add leaves out Jason's 32
+     shop longarms (the gun shop's stock less pistols, SMGs, melee, thrown and special weapons); picking one still adds it. */
+  const GEARUP_GUNS = new Set(["weaponspec_autorifle_assault_short", "weaponspec_sniper_country_default", "weaponspec_autorifle_bullpup_default", "weaponspec_launched_rpg_default", "weaponspec_shotgun_semiauto_short", "weaponspec_autorifle_carbine_default", "weaponspec_shotgun_semiauto_default", "weaponspec_sniper_service_default", "weaponspec_shotgun_sbs_default", "weaponspec_sniper_hunter_default", "weaponspec_tacrifle_sporting_default", "weaponspec_autorifle_assault_default", "weaponspec_shotgun_auto_default", "weaponspec_shotgun_double_default", "weaponspec_launched_grenade_default", "weaponspec_shotgun_pumpaction_short", "weaponspec_tacrifle_hunting_default", "weaponspec_shotgun_assault_default", "weaponspec_launched_compactgl_default", "weaponspec_shotgun_combat_default", "weaponspec_tacrifle_marksman_default", "weaponspec_autorifle_special_default", "weaponspec_sniper_hunter_adv", "weaponspec_tacrifle_marksman_adv", "weaponspec_heavy_combatmg_default", "weaponspec_autorifle_battle_default", "weaponspec_shotgun_double_short", "weaponspec_tacrifle_carbine_default", "weaponspec_shotgun_pumpaction_default", "weaponspec_heavy_gpmg_default", "weaponspec_shotgun_sbs_short", "weaponspec_sniper_heavy_default"].map((x) => joaat(x) >>> 0)); // Save Garage lists the shop guns by weapon hash; these are their specs (gunvariants.py)
+  function gearUpPending(js) { const E = completionEntries(js); return !!E && !E.some((e) => e.id >>> 0 === 0x5cb7db5c); }
+  function addGuns(js, who, specs = "all", bulk = specs === "all") {
     const [nth, invId] = GUN_INV[who], k = js.codeIndex(K.PED_BLOCK), inv = js.block(K.PED_BLOCK)[K.PEDS][nth];
     if (!inv || (inv.$0x3e226822 >>> 0) !== invId) throw new Error("unexpected inventory layout");
     const W = inv.$0xc500ddf4; if (!W || Object.keys(W).join() !== WCOLS.join()) throw new Error("unexpected weapons list layout");
     const have = new Set(arr(W.$0xbe8e255c).map((x) => Number(x) >>> 0));
-    const list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(SH(s)));
-    if (!list.length) return [];
+    let list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(SH(s))), held = [];
+    if (bulk && who === "jason" && gearUpPending(js)) { held = list.filter((s) => GEARUP_GUNS.has(SH(s))); list = list.filter((s) => !GEARUP_GUNS.has(SH(s))); }
+    if (!list.length) return Object.assign([], { held: held.length });
     const v = invRaw(js, nth), cl = inv.$0x1085013f;
     const ri = arr(cl.$0xbe8e255c).findIndex((x, i) => Number(x) >>> 0 === joaat("character") >>> 0 && Number(arr(cl.$0x12ae4287)[i]) >>> 0 === joaat(`slotid_character_${nth}`) >>> 0);
     if (ri < 0) throw new Error("character root not found");
@@ -2699,7 +2744,7 @@ const G6 = (() => {
       se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50));
       finishEdit(js, se);
     }
-    return added;
+    return Object.assign(added, { held: held.length });
   }
   /* Wardrobe: clothes and saved outfits. A garment is a row of the clothing table $0x9098d12e under the character's
      wardrobe row, registered as (row << 4) | 4. Saved outfits are PlayerAppearance > $0x32fe6867 > $0x05d6ce7c, each a
@@ -2734,6 +2779,15 @@ const G6 = (() => {
      Filling an outfit slot leaves them out, as Save Garage's outfit editor does. */
   const HIDES_OUTFIT = { jason: { 0xd63d6549: "sports gloves", 0xa66d06e4: "hiking boots", 0x03fc7fc1: "green vest" }, lucia: { 0x39fc8baa: "military vest", 0xe54125f5: "work boots" } };
   const hidesOutfit = (who, g) => (HIDES_OUTFIT[who] || {})[g >>> 0] || "";
+  /* Pieces only an owner can wear (Save Garage 1.57.0 outfits.OWNED_ONLY / items.VEST_GARMENTS, NotHGM, GPL-3.0 with
+     NOTICE terms; Xbox report elputoshars and a second player, GitHub #211): the gun shop's Body Armor vest
+     (garment_s01_armortorsomilitary_{fr1,mr1}_000_001-004, joaat) and two unnamed vests at its slot. Lucia's Cartel Heist,
+     Operation Savage Glory and Bird in the Hand hold her vest; for a Lucia who hasn't bought it the outfit never showed.
+     An outfit never gives one, so it's written only for a character who owns it. */
+  const VEST_GARMENTS = new Set([...["fr1", "mr1"].flatMap((g) => [1, 2, 3, 4].map((v) => joaat(`garment_s01_armortorsomilitary_${g}_000_00${v}`) >>> 0)), 0xc07229a3, 0x6ef3077f]);
+  function ownedGarments(js, who) { const nth = WHO_INV[who], peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], t = peds[nth] && peds[nth][CLOTH];
+    return t ? new Set(arr(t[K.ITEM]).map((x) => x >>> 0)) : null; }
+  const ownerOnlyMissing = (js, who, ids) => { const have = ownedGarments(js, who); return ids.filter((g) => VEST_GARMENTS.has(g >>> 0) && !(have && have.has(g >>> 0))); };
   function clothes(js) {
     const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(WHO_INV).map(([who, nth]) => {
@@ -2892,7 +2946,8 @@ const G6 = (() => {
     if (!o.listed) throw new Error(outfitKey >>> 0 === HIDDEN_OUTFIT ? "the game doesn't list that outfit slot, so an outfit there wouldn't show" : "that record is a look, not a saved-outfit slot");
     const P = WARDROBE.presets[preset]; if (!P || P.who !== who) throw new Error("that outfit isn't for this character");
     const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
-    const kits = P.kits.filter(([g]) => !hidesOutfit(who, g)), dropped = P.kits.filter(([g]) => hidesOutfit(who, g)).map(([g]) => hidesOutfit(who, g));
+    const noVest = new Set(ownerOnlyMissing(js, who, P.kits.map(([g]) => g >>> 0)));
+    const kits = P.kits.filter(([g]) => !hidesOutfit(who, g) && !noVest.has(g >>> 0)), dropped = P.kits.filter(([g]) => hidesOutfit(who, g)).map(([g]) => hidesOutfit(who, g)).concat(noVest.size ? ["body armour vest (not bought)"] : []);
     if (!kits.length) throw new Error("nothing would be left of that outfit");
     const text = `[${kits.map(([g, st]) => `{"$0x65121749":{"$data":"${hex8(g)}"},"$0x3eaddcd7":{"$data":"${hex8(st)}"}}`).join(",")}]`;
     let [kk, a, z] = js.span(base.concat(OUTFITS, o.i, KITS)); js.replaceSpan(kk, a, z, enc.encode(text));
@@ -2924,13 +2979,14 @@ const G6 = (() => {
     const mine = new Set(WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who).map((g) => g[0] >>> 0));
     const need = P.kits.map(([g]) => parseInt(g, 16) >>> 0).filter((id) => mine.has(id));
     const owned = need.length ? addGarments(js, who, need, true) : 0;
-    const kits = P.kits.map(([g, st]) => `{"$0x65121749":{"$data":"0x${g}"},"$0x3eaddcd7":{"$data":"0x${st}"}}`).join(",");
+    const noVest = new Set(ownerOnlyMissing(js, who, P.kits.map(([g]) => parseInt(g, 16) >>> 0)));
+    const kits = P.kits.filter(([g]) => !noVest.has(parseInt(g, 16) >>> 0)).map(([g, st]) => `{"$0x65121749":{"$data":"0x${g}"},"$0x3eaddcd7":{"$data":"0x${st}"}}`).join(",");
     const text = `{"$key":"${hex8(outfitKey)}","$0xfb5bb20d":[${kits}],"$0x890aca98":[],"$0xce95106e":{"$data":"0x${P.label}"},"$0xd690d968":${P.flag | 0}}`;
     const base = ["CodeSaveBlocks", js.codeIndex(K.LOOK_BLOCK), K.WRAP, `$${hex8(K.LOOK_BLOCK)}`, "$0x32fe6867", O.ci];
     let [kk, a, z] = js.span(base.concat(OUTFITS, o.i)); js.replaceSpan(kk, a, z, enc.encode(text));
     if (wear) for (const f of [ACTIVE, PREFERRED]) { const L = js.block(K.LOOK_BLOCK).$0x32fe6867[O.ci]; if (!L[f]) continue;
       [kk, a, z] = js.span(base.concat(f)); js.replaceSpan(kk, a, z, enc.encode(`{"$data":"${hex8(outfitKey)}"}`)); }
-    return { kits: P.kits.length, owned, notCatalogue: P.kits.length - need.length, name: (P.name || P.title || "Outfit") + (P.variant ? ` (${P.variant.replace(/_/g, " ")})` : ""), tested: readyTested(P) };
+    return { kits: P.kits.length - noVest.size, vestLeftOut: noVest.size > 0, owned, notCatalogue: P.kits.length - need.length, name: (P.name || P.title || "Outfit") + (P.variant ? ` (${P.variant.replace(/_/g, " ")})` : ""), tested: readyTested(P) };
   }
   // House stash (box 0xf03af3b9 under property_storage, a cash row in slotid_currency_cash_20000, up to $20,000).
   // Located by Vice Editor (iforgottosave) and ViceHex; written here the same way as the wallet.
@@ -3122,7 +3178,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    setMissions, missions, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
