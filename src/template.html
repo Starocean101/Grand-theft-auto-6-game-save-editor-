@@ -659,13 +659,21 @@ ${groups.map((g) => `<details style="margin-top:12px"><summary>${esc(g)} (${I.fi
   return dupBanner(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Pocket counters (Adrenaline, Zombix, first aid...) always show, even at 0: type an amount or tap Max (the game's stack limit, so Adrenaline tops out at 3). Tools: tap one to give it (Slim Jim, Key cloner...). Below them, every item row the save has: pocket items, tools, ammo and the safehouse storage, with the game's stack limit for each (from Vice Editor's research). Amounts above a limit are cut to it, as the game does. Add to pocket puts a full stack in, or tops up one already there. Experimental: keep your original zip.</p></section>
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
+function phoneAppsCard(js) {
+  let A = null; try { A = G6.phoneApps(js); } catch (e) {} if (!A || !A.length) return "";
+  const left = A.filter((x) => x.missing);
+  return `<section class="card"><h3>Phone apps</h3><p class="hint">Turns on every app bit seen in played saves on Jason's and Lucia's phones. It gave a Chapter 1 save the Scooter Bros app, where garage special vehicles like aircraft are called from (Twist It's finding, tested in game). It may unlock a few other apps early too.</p>
+<p>${A.map((x) => `${x.who === "lucia" ? "Lucia" : "Jason"}: ${x.missing ? `${countBits(x.missing)} app bit${countBits(x.missing) === 1 ? "" : "s"} still off` : "all known apps on"}`).join(" · ")}</p>
+${left.length ? '<button class="btn primary" type="button" data-act="phoneapps">Unlock phone apps</button>' : ""}</section>`;
+}
+const countBits = (v) => { let n = 0; for (v >>>= 0; v; v &= v - 1) n++; return n; };
 function pCheats(js) {
   const c = G6.cheats(js);
-  if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
+  if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>' + phoneAppsCard(js);
   const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
   return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Unlocked cheats work on StarOcean101's PS5 in a Chapter 1 save, so you don't need to finish the story first. Super Jump, the 62nd, uses an unlock id Save Garage recovered from the game's naming; it isn't tested on a PS5. Some codes aren't in the online guides yet (the Truffade Thrax and the Western Zombie Bobber among them): the buttons here are the game's own, from its cheat help texts. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
-<div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
+<div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>${phoneAppsCard(js)}`;
 }
 const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
 const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
@@ -1325,6 +1333,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "shoppick") { S.shop.pick = t.dataset.opt; render(); }
   else if (t.dataset.act === "shopcancel") { S.shop.pick = ""; render(); }
   else if (t.dataset.act === "shopfit") shopFit();
+  else if (t.dataset.act === "phoneapps") { edit(S.file, (js) => { const n = G6.unlockPhoneApps(js); return `Phone apps unlocked on ${n} phone${n === 1 ? "" : "s"}`; }); }
   else if (t.dataset.act === "fixrecnums") { edit(S.file, (js) => { const n = G6.fixRecNums(js); return `${n} car${n === 1 ? "" : "s"} given a record number of ${n === 1 ? "its" : "their"} own`; }); }
   else if (t.dataset.act === "fixserials") { edit(S.file, (js) => { const r = G6.fixStandoutSerials(js); return `${r.length} serial${r.length === 1 ? "" : "s"} fixed`; }); }
   else if (t.dataset.act === "untrack") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.removeTracker(js, n); return `Tracker removed (${r.kind})`; }); }
