@@ -8,6 +8,8 @@ import os
 root = os.path.dirname(os.path.abspath(__file__))
 names = json.load(open(os.path.join(root, "data", "names.json"), encoding="utf-8"))
 cars = json.load(open(os.path.join(root, "data", "cars.json"), encoding="utf-8"))
+codec = open(os.path.join(root, "src", "asav.js"), encoding="utf-8").read()
+assert "</script" not in codec.lower()
 tpl = open(os.path.join(root, "src", "template.html"), encoding="utf-8").read()
 engine = open(os.path.join(root, "src", "engine.js"), encoding="utf-8").read()
 assert "</script" not in engine.lower()
@@ -39,6 +41,6 @@ for k, v in extra.items():
 import datetime
 version = os.environ.get("EDITOR_VERSION") or datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d.%H%M")  # release tag is v<version>
 tpl = tpl.replace("/*VERSION*/", version, 1)
-out = tpl.replace("/*NAMES*/", blob, 1).replace("/*CARS*/", carblob, 1).replace("/*TEMPLATES*/", tpls, 1).replace("/*CHEATS*/", cheats, 1).replace("/*ENGINE*/", engine, 1)
+out = tpl.replace("/*NAMES*/", blob, 1).replace("/*CARS*/", carblob, 1).replace("/*TEMPLATES*/", tpls, 1).replace("/*CHEATS*/", cheats, 1).replace("/*ASAV*/", codec, 1).replace("/*ENGINE*/", engine, 1)
 open(os.path.join(root, "GTA6-Save-Editor.html"), "w", encoding="utf-8").write(out)
 print(f"GTA6-Save-Editor.html v{version}: {len(out.encode('utf-8')):,} bytes, {len(names)} names, {len(cars)} car models")

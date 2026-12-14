@@ -13,11 +13,11 @@ Open `GTA6-Save-Editor.html` in any browser. Nothing is uploaded anywhere: the z
 
 ## How to use
 
-1. Export your saves from the PS5 (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**.
-2. Open `GTA6-Save-Editor.html` and load the decrypted zip (`…_dec.zip`).
+1. Export your saves from the PS5 with Garlic Saves.
+2. Open `GTA6-Save-Editor.html` and load the zip.
 3. If the zip holds several saves, pick one on the **Files** tab (each shows its save picture, money and vehicles).
 4. Make your changes, then **Download edited zip**.
-5. Run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it.
+5. Put the edited zip back with Garlic Saves (and **Resign** if the save isn't from your account), fully close the game and load it.
 
 Always keep your original zip as a backup.
 
@@ -95,7 +95,7 @@ Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [suppo
 - Standout real looks learned from saves: 14 standouts carry a ★ and their part list. 7 of them (Vanessa's Growler, Firebug Dominator, Endurance Mamba GT, Devil's Rope Gauntlet, Bloodbath Phoenix, Springtime Sungrazer, DriveShaft Devanity) are marked "look unconfirmed": they come from edited copies of another player's saves, so their look hasn't been seen in game. The rest of the standouts are added by name and may look stock.
 - 1,055 more names and the game's labels for stats, missions, items and places (shown on the Stats tab, with speeds, distances and times as the game shows them): [NotHGM/gta6-hash-database](https://github.com/NotHGM/gta6-hash-database), MIT (see `NOTICE`).
 - Wallet and car badges: designs by @achagamestudio, used with permission.
-- Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
+- Garlic Saves handles the PS5 save container. The story-save format follows the documentation of [alfizari/GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) and earthonion.
 
 Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or Sony Interactive Entertainment.
 

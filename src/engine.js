@@ -3129,12 +3129,14 @@ const G6 = (() => {
   /* ---------------- ASAV & SFO ---------------- */
   function asav(u8) {
     if (magic(u8) !== "ASAV") return null;
+    if (u8.length < 0x170) throw new Error("Incomplete ASAV header");
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    const poff = dv.getUint32(16, true), hbase = dv.getUint32(20, true), stored = dv.getUint32(24, true);
-    const off = poff || hbase;
+    const flags = dv.getUint32(16, true), off = dv.getUint32(20, true);
+    const story = dv.getUint32(8, true) === 1;
+    const encrypted = story || !!(flags & 0x80);
     let nm = "";
-    for (let i = 0x28; i + 1 < off; i += 2) { const c = dv.getUint16(i, true); if (!c) break; nm += String.fromCharCode(c); }
-    return { name: nm, off, encrypted: stored !== 0, json: !stored && u8[off] === 123 };
+    for (let i = 0x28; i + 1 < 0x128; i += 2) { const c = dv.getUint16(i, true); if (!c) break; nm += String.fromCharCode(c); }
+    return { name: nm, off, encrypted, json: !encrypted && off >= 0x170 && u8[off] === 123 };
   }
   class Settings {
     constructor(u8) { const a = asav(u8); if (!a || !a.json) throw new Error("not a plaintext settings file"); this.off = a.off; this.buf = u8.slice(); this._doc = null; }
@@ -3176,8 +3178,26 @@ const G6 = (() => {
     return "other";
   }
 
+  function asavCodec() {
+    return typeof G6Asav !== "undefined" ? G6Asav : require("./asav.js");
+  }
+  async function openEntry(entry, progress) {
+    try {
+      const type = kind(entry.data);
+      if (type !== "locked") return { ...entry, kind: type };
+      const data = await asavCodec().decrypt(entry.data, progress);
+      verify(data);
+      return { ...entry, data, packed: entry.data, kind: "jsav" };
+    } catch (e) { throw new Error(entry.name + " — " + e.message); }
+  }
+  async function exportEntry(entry, work, progress) {
+    if (!work || !work.dirty) return entry.packed || entry.data;
+    const data = work.type === "jsav" ? work.obj.toBytes() : work.obj.buf;
+    if (work.type === "jsav") verify(data);
+    return entry.packed ? asavCodec().encrypt(data, entry.packed, progress) : data;
+  }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
     setMissions, missions, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };

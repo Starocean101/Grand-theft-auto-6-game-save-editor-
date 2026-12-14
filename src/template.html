@@ -358,6 +358,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="policevariants">/*POLICEV*/</script>
 <script type="application/json" id="missionsdata">/*MISSIONS*/</script>
 <script type="application/json" id="standouts">/*STANDOUTS*/</script>
+<script>/*ASAV*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -408,7 +409,17 @@ if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ?
 
 function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.className = kind || ""; }
 
+function busy(value) {
+  S.busy = value;
+  document.body.setAttribute("aria-busy", String(value));
+  document.querySelector("header").inert = value;
+  document.querySelector(".layout").inert = value;
+  $("#reset").disabled = value || !S.log.length; $("#undo").disabled = value || !S.undo.length;
+  $("#dl").disabled = value || !S.entries.length || dlState === "pending" || dlState === "none";
+}
 async function load(files) {
+  if (S.busy) return;
+  busy(true);
   S.mOpen = null;
   try {
     note("Reading…");
@@ -420,7 +431,10 @@ async function load(files) {
       else entries.push({ name: f.name, data: u8 });
     }
     if (!entries.length) throw new Error("Nothing to read in that file.");
-    entries.forEach((e) => { e.kind = G6.kind(e.data); });
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      entries[i] = await G6.openEntry(e, message => note(short(e.name) + " · " + message));
+    }
     S.info = {};
     entries.forEach((e) => { if (/param\.sfo$/i.test(e.name)) { const s = G6.sfo(e.data); if (s) S.info[folder(e.name)] = s; } });
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
@@ -432,10 +446,11 @@ async function load(files) {
     const locked = entries.some((e) => e.kind === "locked");
     if (js.length > 1) S.tab = "files";
     if (js.length) note(js.length > 1 ? `${js.length} saves in ${S.zip}. Pick one under Files.` : `Loaded ${entries.length} files from ${S.zip}.`, "good");
-    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : "No GTA 6 game save found in that file.", "bad");
+    else note(locked ? "This packed save format isn't supported." : "No GTA 6 story save found. Export the PS5 save's files with Garlic first.", "bad");
     $("#amount").value = "";
     render();
   } catch (e) { note(e.message, "bad"); }
+  finally { busy(false); }
 }
 
 function work(name) {
@@ -581,9 +596,9 @@ function tabs() {
 
 function intro() {
   return `<ol class="steps">
-<li>Get your save from Garlic Saves with the second layer decrypted. Inside the zip, <span class="mono">SARC0000</span> and <span class="mono">memory.dat</span> start with JSAV.</li>
+<li>Export your save with Garlic Saves and open the zip here. The editor opens packed story saves itself; saves already decoded to JSAV work too.</li>
 <li>Open that zip here. Set cash, checking and savings in the teal band; ammo, stats, cars and settings are in the tabs.</li>
-<li>Download the edited zip and run it through Garlic's Encrypt, then Resign if the save came from another account. Back up first and try a small change before a big one.</li>
+<li>Download the edited zip: each story save goes back in the form it came in. Put it back with Garlic, and Resign if the save came from another account. Back up first and try a small change before a big one.</li>
 <li>In the game, load the edited slot from <b>Load Game</b> by hand. <b>Continue</b> picks the save with the newest time, and an edited save can keep its old time, so Continue (and the next autosave) may skip it (Save Garage 1.52.0, Vice Editor 1.48).</li>
 </ol>`;
 }
@@ -1152,7 +1167,7 @@ function pSettings() {
 }
 
 function pFiles() {
-  const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Second layer still on", plain: "Profile stub", other: "" };
+  const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Packed save this editor can't open", plain: "Profile stub", other: "" };
   const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
   const card = (e) => {
     const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav";
@@ -1177,7 +1192,8 @@ function pCredits() {
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
 <p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
-<p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
+<p><b>alfizari and earthonion</b> documented the story-save encryption, compression and checksums the editor's built-in codec follows. <a href="https://github.com/alfizari/GTA-6-Save-decrypt">GTA-6-Save-decrypt</a></p>
+<p><b>Garlic Saves</b> handles the PS5 save container. Its car list and generator supplied the vehicle records sent in by StarOcean101.</p>
 <p><b>Basic Menu</b> by XeMo (github.com/OnlyMoisties/basic-menu-src), used with the author's permission: seven more vehicle model names (Annihilator, Jetmax, Dump, Journey, Guardian TX2 and two bus variants) and a check of the car list against the game's 254 spawnable models.</p>
 <p><b>Reusing this editor?</b> It's free under the GNU GPL v3.0 with one added term: credit StarOcean101 and link <a href="https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor-">the repository</a> in your notices and wherever you list your sources.</p>
 <p><b>GTA VI Explorer</b> (six.mics.dev), which reads the game's vehicle data: the list of every model's paint jobs (2,379 on 268 models) with their sticker counts and how often street cars wear them. Used as data, with credit.</p>
@@ -1216,24 +1232,26 @@ function bar() {
 function render() { header(); band(); tabs(); panel(); bar(); }
 
 async function download() {
+  if (S.busy) return;
+  busy(true);
   try {
     const out = [];
     for (const en of S.entries) {
       const w = S.work[en.name];
-      let data = en.data;
-      if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
+      const data = await G6.exportEntry(en, w, message => note(short(en.name) + " · " + message));
       out.push({ name: en.name, data, time: en.time, date: en.date });
     }
     note("Building zip…");
     const zip = await G6.writeZip(out, true);
     const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
     const blob = new Blob([zip], { type: "application/zip" });
-    if (dl) { await dl.save({ filename: fname, data: blob }); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
-    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    const message = `Saved ${fname}. Story saves keep the form they came in. Use Garlic to put them back in the PS5 save.`;
+    if (dl) { await dl.save({ filename: fname, data: blob }); note(message, "good"); }
+    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(message, "good"); }
   } catch (e) {
     const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
     note(m || (e && e.message) || "Couldn't save the file.", "bad");
-  }
+  } finally { busy(false); }
 }
 
 const OPTS = {}; // big vehicle lists are filled in when their menu opens
