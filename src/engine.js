@@ -1185,7 +1185,10 @@ const G6 = (() => {
      job is one entry of the record's part list; the record names the model's normal spec, as Save Garage 1.47.0 does)
      and the special versions read from players' saves (their parts, the row naming the version). */
   function versions(mid) {
-    const out = [], B = BUILDS.builds[mid]; if (!B) return out;
+    const out = [], B = BUILDS.builds[mid];
+    /* Other looks of a copied car, each a whole record the game wrote (car_templates.json "alts"). */
+    Object.entries((TEMPLATES[mid] && TEMPLATES[mid].alts) || {}).forEach(([k, a]) => out.push({ id: `tmpl:${k}`, name: `${a.name} (as the game saved it)`, about: a.src || "" }));
+    if (!B) return out;
     policeVariants(mid).forEach((v) => out.push({ id: `pv:${v.key >>> 0}`, name: `${v.label}${v.slicktop ? "" : ""}${v.ps5 ? " (worked on a PS5)" : " (not tested)"}`, about: `${v.kind === "police" ? "Police" : v.kind === "fire" ? "Fire" : "Ambulance"} look from the game's own ${v.preset ? "Law & Order standout" : `configuration ${v.config}`}${v.slicktop ? ", a slicktop with no roof light bar" : ""}. Written as Save Garage 1.50.0 writes it: base spec, the look's own parts, no tracker.` }));
     if (B.lookOnly || (BUILDS.modrows || {})[mid]) { (BUILDS.specials || []).filter((x) => x.model === mid && x.recipe).forEach((x) => out.push({ id: `special:${x.preset}`, name: `${x.name} (its real look, worked on a PS5)`, about: "Standout look from Save Garage 1.54.0's tested recipes: the car's own parts and rows." })); return out; }
     (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
@@ -1297,6 +1300,9 @@ const G6 = (() => {
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
+    const alt = look && look.startsWith("tmpl:") ? ((TEMPLATES[mid] && TEMPLATES[mid].alts) || {})[look.slice(5)] : null;
+    if (look && look.startsWith("tmpl:") && !alt) throw new Error("unknown version of that car");
+    if (alt) look = "";
     if (look && look.startsWith("preset:") && LAW_ORDER().has(Number(look.slice(7)) >>> 0)) look = `pv:${Number(look.slice(7)) >>> 0}`;
     const recipeLook = look && look.startsWith("special:") && (BUILDS.specials || []).some((x) => x.model === mid && x.recipe && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
     const src = (look && look.startsWith("pv:")) || recipeLook ? (BUILDS.builds[mid] ? "build" : null) : copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] && !BUILDS.builds[mid].lookOnly ? "build" : null) : vehicleSource(mid) === "build" && BUILDS.builds[mid] && (BUILDS.builds[mid].lookOnly || (BUILDS.modrows || {})[mid]) ? null : vehicleSource(mid);
@@ -1306,7 +1312,7 @@ const G6 = (() => {
     if (!String(place).startsWith("outside")) { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
     if (src === "build") return buildVehicle(js, mid, place, seed, look);
-    const T = TEMPLATES[mid];
+    const T = alt ? { ...TEMPLATES[mid], ...alt } : TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
     const b = js.block(K.VEH_BLOCK);
     if (!b || !Array.isArray(b.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -2220,14 +2226,19 @@ const G6 = (() => {
   // Stunts (savedit.stunt_edits): every stunt of each type in this save found and completed, with the unique counters.
   const STUNT_GROUPS = [[["011ee08f","01a33da4","08c932bb","0c502675","0c900c07","0e21e0eb","105e920c","125302be","13c25f39","16e21f8c","17ceb165","18823e2f","1b88834a","1fcc27aa","24f5ae57","25e2d344","2fbc25bc","2ff538ab","30f0e1b9","32417154","3504d25d","373d542f","377e2232","3c75f6cc","3f2ba53a","3f8f1b57","4166c660","41ed8b56","44dd4183","46f27850","48c74474","4a80ce4d","4b79e561","4d933cb0","52eb6f34","539f8131","54aa62be","559c7f38","55d2c2b4","58a4c853","593d7116","59595ae4","5a422dd7","5b7a79e4","5e763118","5e98869c","601d27c0","62850abd","6290d1bc","657ebfd1","691b8672","6d387e11","7118f4a5","7467d053","752a6268","75b418f5","788cb89d","78dd4c11","79bbbacb","7c7d34c6","7d8b886b","7e56e367","7f0ba314","85d18b51","88330501","8e053b2a","8ed57340","9040ae2e","9091783d","92ec799f","944b917c","958ea035","96ceebce","976ea50d","9c63a76d","9d4d1a7f","a17a84c9","a1d16713","a5aef8d8","a91d7c20","ab20f637","adfa3106","aec7c278","b0196546","b0b9812d","b31668b1","b3b0bab3","b5435cae","b60120ef","b626d016","b7a66c81","b85fd62e","ba78a15f","bd923a5b","be559d13","be61ac82","bf96c584","c4faeec7","c66fc8a4","c670813c","c6db2963","cb262fb4","ccac12a8","cf5fc9c5","d093870d","d14b81ab","d192446b","d1f3fab5","d1f68892","d4124e89","d4f5105d","d5cf9d99","d6b6df87","d935cb32","d9864cce","dc573b3e","dcc2b4ef","df13d6ac","e16e9528","e2244e3d","e24ba0d2","e98e410c","ebc5ec72","ee50908e","ef6c7c1e","f97f47ca","f9f87031","fa0ede68","fa94d6c5"], [["stuntjumps", 130]]], [["00d37f7e","2e659782","33660bdf","4b1f92f9","5fbc2528","6529959d","678823fa","74ca74bc","787ad1e0","80bedf2f","82a9d80c","83b4e4c6","9dd99902","9edfcc01","9fcfcdb7","a5b8dcbf","c3e3f933","c68b69bd","cd240fa5","d2cade3c","ed5a8256","f07b85e8","f5f2dfe7","f8008cf3","fec8e89f"], [["basejumps", 25]]], [["00f581fb","020b4d28","0213b8a7","025a1674","0344bfeb","0357a8e5","05dd9cac","0809c20f","08d436c0","09231bd7","0a47b971","0ac4d013","0af2fa79","0c13a8ff","0d96faf7","0eba434b","0f70a7e9","1129f71f","123bae9f","1723b89c","183096fe","18b1a6f8","1974a595","19f5f481","1c725b4b","1cb803c7","1ce0eb61","202d6e43","22eefdd9","23d52189","24382ad2","25019e77","2665216d","26c6218d","27b52345","28fd9ebd","2a284189","2aaa084e","2ab0c6a8","2bd33b2f","2cbc5b37","2d47c46f","2d4db59c","2dcdaca9","2df1c30e","2edbc51f","317ef7ce","320734e0","332ff582","337847bd","341a3c1a","35b31df8","3849dd79","38568a26","39221922","39b184a6","3cfdce23","3dc7522b","3f95d755","3ff345a5","40825258","41e1993b","41e70b9b","44757dac","471d5527","47206146","47d83d92","48821fc4","4ae5035f","4b9c7fd5","4f1173e1","50100729","5116b407","5116b582","51657300","51f1da72","523d21a6","53647e29","551d3097","5694f1b2","5816ea87","58cf2623","59950d80","59bca626","59d4ddb1","5c31e538","5c64ab57","5e401a88","5f9821b1","630c692b","6394c1a8","63b6cbda","643c81e5","686d7d0f","69cfd0d0","69d07a10","6bab5a75","6bcd32e7","6bfb171d","6d56f11b","6e327d08","7320d769","73f064af","742b8e43","744d5d3e","7495d600","74de4e70","76148139","767b1717","76905c13","77a71568","77b08bf5","78204b07","7ac3dff0","7aef4d19","7b0242d6","7b8de296","7bdc57ca","7be59364","7c030329","7d9cbdb3","7decaf49","7e808a37","7fe2862f","815ce5c6","81e91db5","82ba768a","82e4f979","838385b4","83f4ec0b","84d429ac","866a9e0c","868114d4","89b295d6","8a9336ac","8d977ebb","8e0d0bd2","8e6916f5","912b3d8f","93b474d6","93d47bc9","95953e01","95ae3114","973cc978","98100555","984d3e15","9a614ff8","9e2d607e","9e5cf14b","a2ee4924","a3a46531","a4c5cb84","a63c9cbe","a90176a3","a9d97c52","abaeb24c","abbc1708","ac9d92d1","aefb8ba2","af1c78ce","af5144f5","b027188a","b02e1560","b099e9cb","b0bf6723","b18664dc","b214522d","b2d352b0","b4266550","b4636c65","b65abcdc","b7bc87ce","b7c3d411","b7c47a8a","b8cca887","badb3347","bb95d6db","bc221e68","bce8b8d8","bd702c0a","be5c031b","bec111cb","bff78e0c","c02d017c","c257f96f","c275cc10","c5d926c6","c7d2f575","c8dc08fd","c96a728e","ca79e01f","caf0b658","cb0cdade","ccb3c3d9","cd300831","cd74a2d4","cf0e1445","cf858236","d1047324","d22a3a86","d37218a0","d482fd85","d56dbb7d","d62e9f2a","d70a17ed","d75e295d","d8e4c177","d92038c4","d93a081b","dcbcc23e","dd33fa48","dd7a21bf","dd92b1c5","de759e4a","de99b389","dfed72ca","e3842ff1","e3c3b1db","e41c3216","e7b926b1","eb2efa41","eb670059","ef0aedec","ef89c2af","f04e0f5c","f1e8faa4","f2756387","f3f80730","f426f69e","f4402009","f5bb8e22","f6d0e96e","f6dd8917","f6e4d4be","f7bc6981","fa30b568","fa3ff29b","fc00abce","fccf9242","fe2bd295","feef3372","ffa456e0"], [["underthebridge", 202], ["knifeflights", 40]]]];
   function doStunts(se) {
-    const uniq = {};
+    const uniq = {}; let other = 0;
     for (const [hashes, counters] of STUNT_GROUPS) {
-      const rows = hashes.map((h) => parseInt(h, 16) >>> 0).filter((h) => se.has("completionstate", h));
-      for (const h of rows) {
+      const all = hashes.map((h) => parseInt(h, 16) >>> 0).filter((h) => se.has("completionstate", h));
+      /* With a pick (ONLY), only the picked stunts are marked; the counters then count every stunt of the group the
+         save has completed, picked or done before. A group with nothing picked is left alone. */
+      const mark = all.filter((h) => pick(hex8(h).slice(2)));
+      if (ONLY && !mark.length) { other += counters.reduce((t, [q]) => t + (se.get("uniquestuntscompleted", q) || 0), 0); continue; }
+      for (const h of mark) {
         if (se.has("found", h)) se.put("found", h, ST_OWNER, true);
         if (!se.get("completionstate", h)) se.put("completionstate", h, ST_OWNER, 1);
         if (se.has("numtimescompleted", h) && !se.get("numtimescompleted", h)) se.put("numtimescompleted", h, ST_OWNER, 1);
       }
+      const rows = ONLY ? all.filter((h) => se.get("completionstate", h)) : all;
       const totals = counters.map((c) => c[1]), whole = totals.reduce((a, b) => a + b, 0), n = rows.length;
       let parts = counters.length === 1 ? [n] : n === whole ? totals : totals.map((t) => Math.floor((n * t) / whole));
       parts[0] += n - parts.reduce((a, b) => a + b, 0);
@@ -2238,7 +2249,7 @@ const G6 = (() => {
       if (se.has("numfound", q)) se.put("numfound", q, ST_OWNER, v);
       if (se.has("stuntscompleted", q)) se.put("stuntscompleted", q, ST_OWNER, Math.max(se.get("stuntscompleted", q), v));
     }
-    const total = Object.values(uniq).reduce((a, b) => a + b, 0);
+    const total = Object.values(uniq).reduce((a, b) => a + b, 0) + other;
     se.put("uniquestuntscompleted", "totalstunts", ST_OWNER, total);
     if (se.has("stuntscompleted", "totalstunts")) se.put("stuntscompleted", "totalstunts", ST_OWNER, Math.max(se.get("stuntscompleted", "totalstunts"), total));
     se.put(TP, "totalstunts", ST_OWNER, Math.round(Math.min(100, (total * 100) / 300) * 1e6) / 1e6);
@@ -2412,11 +2423,11 @@ const G6 = (() => {
     const places = PLACES.map(([h, bits, label]) => { const id = parseInt(h, 16) >>> 0; return { id: h, label, bits, done: done.has(id), found: done.has(id) ? bits : pop(recs.get(id)) }; });
     return { ok: !!list && F.$0x3521b964 === 9, regions: have.size, known: FOG_NAMED.length + FOG_CELLS.length, missing, total: FOG_TOTAL, places };
   }
-  function revealMap(js) {
+  function revealMap(js, only = null) {
     const k = js.codeIndex(0x6ac593ca), F = k < 0 ? null : js.block(0x6ac593ca);
     if (!F || F.$0x3521b964 !== 9 || !Array.isArray(F.$0x31bfd061)) throw new Error("this save's map data has an unexpected layout");
     const have = new Set(F.$0x31bfd061.map((e) => Number(e.$0xbf2c8a79) >>> 0));
-    const add = FOG_NAMED.map((i) => [i >>> 0, 2]).concat(FOG_CELLS.map((i) => [i >>> 0, 1])).filter(([i]) => !have.has(i));
+    const add = FOG_NAMED.map((i) => [i >>> 0, 2]).concat(FOG_CELLS.map((i) => [i >>> 0, 1])).filter(([i]) => !have.has(i) && (!only || only.has(i)));
     if (!add.length) return 0;
     appendToList(js, ["CodeSaveBlocks", k, K.WRAP, "$0x6ac593ca", "$0x31bfd061"], add.map(([i, t]) => `{"$0xbf2c8a79":${i},"$0x9e96c714":${t}}`).join(","));
     return add.length;
