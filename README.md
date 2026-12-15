@@ -32,7 +32,7 @@ Always keep your original zip as a backup.
 | **Location** | Moves the saved spawn point and the player's position together (experimental, as ViceHex does); presets from real saves. |
 | **Stats** | The game's own **Stats** pages with its names, order and totals (distances, times and money shown as the game shows them), editable; progress toward the money trophies; plus the raw stats tables. |
 | **Cheats** | Unlock the 62 story cheats (Super Jump's unlock isn't tested yet). Works on a PS5 in a Chapter 1 save. |
-| **Missions** | Read-only list of what the save has finished, from the game's completion list: story missions in a drop-down for each chapter, optional tasks, side missions, and finished entries we can't name yet. 100 of the 101 story entries are named. |
+| **Missions** | Read-only list of what the save has finished, from the game's completion list: story missions in a drop-down for each chapter, optional tasks, side missions, and finished entries we can't name yet. 100 of the 101 story entries are named. Also **brings back street encounters** the game has locked for good (experimental; tested with the VR guy on a PS5 and the Dumpster Lawyer on an Xbox). |
 | **Find & set** | Search any value in the save and change it, with type and range checks. |
 | **Settings** | The game's settings file. |
 
@@ -79,6 +79,8 @@ Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [suppo
 - **Fixes and additions from Save Garage 1.50.0–1.51.0 (NotHGM) and others' PS5 findings:**
   - **Save file ending:** saves now always end the way the game writes them, with 2 to 17 zero bytes after the data. Before, about one edit in sixteen ended with none, which a player reported as unreadable.
   - **Trackers:** cars this editor adds carry no tracker, and a **Remove tracker** button takes one off a car already in a save (word and row), so a mod shop works on it (PS5-tested by someasshole and Save Garage).
+  - **Bulletproof (experimental):** writes the game's armour parts into a car (glass, both run-flat tyre grades, body grades 03 and 04), with a button to take them out again. Based on Save Garage's bulletproof research (PR #397 LeeXDA21, PR #395 RH-J3).
+  - **Plates stick:** many stock builds carry a preset plate word the game shows instead of the record's plate. The editor now takes that word out whenever it writes a plate (add, swap, Set plate), so your plate is the one you see.
   - **Police and emergency looks:** the game's Law & Order cars (Enforcer Coquette and Valiant Tempesta, both PS5-tested; Alpha Bison) and 18 police, ambulance and fire configurations, 5 of them slicktops ('19 Buffalo slicktop PS5-tested), written as Save Garage writes them.
   - **Story clothes:** Add all now leaves out 147 story garments and the 26 luxury watches hideouts give (button to add them anyway).
   - **Outfits:** pieces that make the game hide a saved outfit (Jason's sports gloves, hiking boots and green vest; Lucia's military vest and work boots) are left out when filling a slot.
