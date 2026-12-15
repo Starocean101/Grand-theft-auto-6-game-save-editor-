@@ -1540,6 +1540,9 @@ const G6 = (() => {
       const amb = ambientOf(js, w.id), own = ownedLinks(js).find((o) => o.id === w.id);
       fromRec.preset = own && own.preset ? own.preset >>> 0 : amb && amb.VehicleSpec ? Number(amb.VehicleSpec) >>> 0 : 0;
       mid = w.car ? w.car.id : mid; look = ""; }
+    // look "tmpl:<key>": another whole record the game wrote for this model (car_templates.json "alts")
+    if (look && look.startsWith("tmpl:")) { const alt = ((TEMPLATES[mid] && TEMPLATES[mid].alts) || {})[look.slice(5)]; if (!alt) throw new Error("unknown version of that car");
+      fromRec = { m: -1, bytes: Uint8Array.from(atob(alt.b), (c) => c.charCodeAt(0)), preset: 0 }; look = ""; }
     let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
     let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "";
     if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
@@ -2300,7 +2303,7 @@ const G6 = (() => {
      item (the user's 3 too: Jason, slotid_pocket, the character's top level). This gives the item of every card at
      state 5 that no inventory holds; sold cards (state 7) and cards held are skipped, so running it again adds nothing. */
   let CARD_ITEMS = {};
-  function setCardItems(d) { CARD_ITEMS = (d && d.cards) || {}; }
+  function setCardItems(d) { CARD_ITEMS = (d && d.cards) || {}; CARD_TEAMS = (d && d.teams) || {}; CARD_SHOWN = (d && d.shown) || {}; }
   const POCKET = 0xdfb35a06; // joaat("slotid_pocket")
   function cardItemsMissing(js) {
     let T; try { T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe"]); } catch (e) { return []; }
@@ -2320,6 +2323,42 @@ const G6 = (() => {
     if (cat < 0) throw new Error("couldn't find where this character's pockets are");
     for (const item of want) v.addRow(cat, item, POCKET, 1);
     v.save(); return want.length; }
+  /* Reopen card sets (Save Garage 1.62.0 collectibles2.py CARDS BACK / CARD SETS, NotHGM, GPL-3.0 with NOTICE terms;
+     GitHub #121, #403). The game counts a set (numcollected.sportcardsetscompleted, which Don't Touch My Deck follows)
+     only when a pickup completes a set that was incomplete; a set marked all at once never counts. So per chosen set,
+     every card of one player that the bulk edit marked goes back to never found (all four columns 0, as for every card
+     the game never saw), its item comes out of the pockets if held, and the two pickup counters go down by as many.
+     Then the cards should be back on the map and picking them up completes the set. A player is only chosen when none
+     of their cards was found in play (the bulk stamp is the commonest pickup time). Tested on an Xbox for the cards a
+     sets-but-one edit left (#403: three sets and the trophy); this reset itself is not tested on a PS5. */
+  let CARD_TEAMS = {}, CARD_SHOWN = {};
+  function cardSetsPlan(js) {
+    const T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe", "$0x9607f9af"]);
+    const at = (k) => (T.pos.get(parseInt(k, 16) >>> 0) || []), st = (i) => [T.c.$0xa7cc5745[i], T.c.$0xcab27d5f[i], T.c.$0x69e24cfe[i], T.c.$0x9607f9af[i]].map(Number);
+    const stamps = new Map(); for (const k of CARDS) for (const i of at(k)) { const [t, s] = st(i); if (s === 5) stamps.set(t, (stamps.get(t) || 0) + 1); }
+    const bulk = [...stamps.entries()].sort((a, b) => b[1] - a[1])[0]; const BULK = bulk ? bulk[0] : null;
+    const teams = {}; for (const k of CARDS) { const c = CARD_ITEMS[k]; if (!c) continue; ((teams[c[1]] = teams[c[1]] || {})[c[2]] = teams[c[1]][c[2]] || []).push(k); }
+    const out = [];
+    for (const [team, players] of Object.entries(teams)) {
+      const kinds = Object.entries(players).map(([pl, ks]) => { const rows = ks.flatMap(at); const S = rows.map(st);
+        const zero = S.every((x) => x.every((y) => !y)), bulkOnly = S.length && S.every((x) => x[1] === 5 && x[2] === 1 && x[3] === 0 && x[0] === BULK);
+        return { player: pl, keys: ks, zero, bulkOnly, label: CARD_SHOWN[ks[0]] || (CARD_ITEMS[ks[0]] || [])[3] || pl }; });
+      if (kinds.some((p) => p.zero)) { out.push({ team, name: CARD_TEAMS[team] || team, state: "open" }); continue; }
+      const c = kinds.filter((p) => p.bulkOnly).sort((a, b) => a.keys.length - b.keys.length)[0];
+      out.push(c ? { team, name: CARD_TEAMS[team] || team, state: "ready", player: c.player, label: c.label, keys: c.keys } : { team, name: CARD_TEAMS[team] || team, state: "counted" }); }
+    return out.sort((a, b) => (a.state === "ready" ? a.keys.length : 99) - (b.state === "ready" ? b.keys.length : 99) || a.name.localeCompare(b.name)); }
+  function reopenCardSets(js, teams) {
+    const plan = cardSetsPlan(js).filter((p) => p.state === "ready" && teams.includes(p.team)); if (!plan.length) return [];
+    const T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe", "$0x9607f9af"]);
+    let found = 0; const items = new Set();
+    for (const p of plan) for (const k of p.keys) { items.add(parseInt(CARD_ITEMS[k][0], 16) >>> 0);
+      for (const i of T.pos.get(parseInt(k, 16) >>> 0) || []) { found += Number(T.c.$0x69e24cfe[i]) || 0; for (const col of ["$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe", "$0x9607f9af"]) T.c[col][i] = "0"; } }
+    T.save();
+    for (const r of [0, 1]) { try { const v = invRaw(js, r), del = []; for (let i = 0; i < v.n(); i++) if (items.has(v.item(i)) && v.slot(i) === POCKET && !v.isParent(i)) del.push(i); if (del.length) { v.removeRows(del); v.save(); } } catch (e) {} }
+    const se = new StatEdit(js);
+    for (const q of ["collectiblecards", "collectibles"]) if (se.has("numcollected", q)) se.put("numcollected", q, ST_OWNER, Math.max(0, (se.get("numcollected", q) || 0) - found));
+    finishEdit(js, se);
+    return plan.map((p) => ({ set: p.name, player: p.label, cards: p.keys.length })); }
   function doCards(se, js) {
     const T = collTable(js, "$0xa474d047", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f", "$0x69e24cfe"]);
     const n = markFound(T, CARDS.filter(pick).map((h) => parseInt(h, 16)), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5, $0x69e24cfe: 1 });
@@ -3330,7 +3369,7 @@ const G6 = (() => {
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    setMissions, missions, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
