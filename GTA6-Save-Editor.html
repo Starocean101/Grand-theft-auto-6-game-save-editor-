@@ -314,6 +314,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
         <button class="btn primary" id="applymoney" type="submit">Apply</button>
       </div>
       <div class="row presets" id="presets"></div>
+      <label class="check" style="font-size:13px"><input type="checkbox" id="bigbank"> Let BuckMe go up to $999,999,999 (about 666 money rows; usually 100, since many rows can make paying slow)</label>
       <p id="moneymsg" class="msg" role="status"></p>
       <p class="hint" style="font-size:13px;margin-top:6px"><b>Before Tourist Trap (end of Chapter 1):</b> the mission empties BuckMe completely and takes the cash you carry (seen on a PS5, Dec 2026; Family Savings stayed). Add money after it, not before.</p>
     </form>
@@ -1134,7 +1135,10 @@ const G6 = (() => {
     return { before: old, after: value, mirrors: shared ? [] : statMirror(js, STAT_CASH, old, value) };
   }
 
-  function setAccount(js, rec, kind, target) {
+  /* opts.big: allow up to $999,999,999 in BuckMe (about 666 rows of $1.5M). Above the usual 100-row cap, which keeps
+     paying quick; a player's own save held 665 rows and the game took it (PS5, Dec 2026). */
+  function setAccount(js, rec, kind, target, opts = {}) {
+    if (opts.big) { const keep = STACK.maxRows; STACK.maxRows = 667; try { return setAccount(js, rec, kind, target); } finally { STACK.maxRows = keep; } }
     const A = ACCOUNTS[kind];
     if (!A) throw new Error(`unknown account ${kind}`);
     const acct = money(js, rec).accounts[kind];
@@ -3889,6 +3893,9 @@ const G6 = (() => {
     return old;
   }
   function plateReverts(p) { return typeof p === "string" && p.length === 8 && p[7] === " "; }
+  /* Whether the game shows the plate written in a record. A record plate the editor would refuse to write (such as
+     "BOB  RU ", a right half of 2) isn't shown: on a PS5 the player never saw it and got another plate (Dec 2026). */
+  function plateShown(p) { try { plateLayout(String(p).replace(/\s+/g, " ").trim()); return true; } catch (e) { return false; } }
   function setPlate(js, n, text) {
     const plate = plateLayout(text), old = setPlateRaw(js, n, plate);
     return { old: old.trimEnd(), new: plate };
@@ -3996,7 +4003,7 @@ const G6 = (() => {
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    setMissions, missions, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -4181,7 +4188,7 @@ function preview() {
       S.preview = { kind: "cash", amount: v };
       msg.textContent = `Preview: cash ${usd(m.wallet.amount)} → ${usd(v)}. Apply to write it.`;
     } else {
-      const a = m.accounts[S.acct], plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
+      const big = S.acct === "checking" && $("#bigbank") && $("#bigbank").checked, a0 = m.accounts[S.acct], a = big && a0 && a0.stack !== undefined ? { ...a0, max: Math.max(a0.max, 999999999) } : a0, plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
       S.preview = { kind: S.acct, amount: v, plan };
       msg.textContent = `Preview: ${a.label} ${usd(a.total)} → ${usd(v)}${adds ? `, adding ${adds} money box${adds > 1 ? "es" : ""} (pink)` : ""}. Apply to write it.`;
     }
@@ -4702,7 +4709,7 @@ function pShop(js) {
     opts += `<button type="button" class="shopopt${o.v === S.shop.pick ? " on" : ""}" data-act="shoppick" data-opt="${esc(o.v)}" data-q="${esc((o.name + " " + o.group).toLowerCase())}">${esc(o.name)}</button>`; }); }
   return `<section class="shop">
 <div class="shophead"><button class="btn" type="button" data-act="shopback">‹ Back to garage</button>
-<div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span></h2>
+<div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span>${v.plate.trim() && !G6.plateShown(v.plate) ? ` <span class="dim" style="font-size:13px;font-weight:400">(not a plate the game shows; it shows another. Set plate to choose one)</span>` : ""}</h2>
 <div class="dim">${esc(where)}${v.special ? ` · ${esc(v.special.name)}` : ""}${perf ? ` · ${esc(perf[0])} · speed ${perf[2]}, accel. ${perf[3]}, handling ${perf[4]}, brakes ${perf[5]}${perf[7] ? ` · ${perf[7].toLocaleString()} kg` : ""}` : ""}</div></div>
 ${ownerCtl}
 <select data-act="shopcar" aria-label="Open another car">${cars.map((x) => `<option value="${x.n}"${x.n === v.n ? " selected" : ""}>${esc(carLabel(x))}</option>`).join("")}</select></div>
@@ -4925,7 +4932,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
    v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
    newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
-const EDITOR_VERSION = "2026.12.15.1408", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const EDITOR_VERSION = "2026.12.15.2206", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
 const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
 const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
 $("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);
@@ -5082,7 +5089,7 @@ document.addEventListener("submit", (ev) => {
     const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
     edit(S.file, (js) => {
       if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
-      const x = G6.setAccount(js, r, k, v);
+      const x = G6.setAccount(js, r, k, v, { big: k === "checking" && $("#bigbank") && $("#bigbank").checked });
       return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
     });
     $("#amount").value = ""; preview();

@@ -314,6 +314,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
         <button class="btn primary" id="applymoney" type="submit">Apply</button>
       </div>
       <div class="row presets" id="presets"></div>
+      <label class="check" style="font-size:13px"><input type="checkbox" id="bigbank"> Let BuckMe go up to $999,999,999 (about 666 money rows; usually 100, since many rows can make paying slow)</label>
       <p id="moneymsg" class="msg" role="status"></p>
       <p class="hint" style="font-size:13px;margin-top:6px"><b>Before Tourist Trap (end of Chapter 1):</b> the mission empties BuckMe completely and takes the cash you carry (seen on a PS5, Dec 2026; Family Savings stayed). Add money after it, not before.</p>
     </form>
@@ -541,7 +542,7 @@ function preview() {
       S.preview = { kind: "cash", amount: v };
       msg.textContent = `Preview: cash ${usd(m.wallet.amount)} → ${usd(v)}. Apply to write it.`;
     } else {
-      const a = m.accounts[S.acct], plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
+      const big = S.acct === "checking" && $("#bigbank") && $("#bigbank").checked, a0 = m.accounts[S.acct], a = big && a0 && a0.stack !== undefined ? { ...a0, max: Math.max(a0.max, 999999999) } : a0, plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
       S.preview = { kind: S.acct, amount: v, plan };
       msg.textContent = `Preview: ${a.label} ${usd(a.total)} → ${usd(v)}${adds ? `, adding ${adds} money box${adds > 1 ? "es" : ""} (pink)` : ""}. Apply to write it.`;
     }
@@ -1062,7 +1063,7 @@ function pShop(js) {
     opts += `<button type="button" class="shopopt${o.v === S.shop.pick ? " on" : ""}" data-act="shoppick" data-opt="${esc(o.v)}" data-q="${esc((o.name + " " + o.group).toLowerCase())}">${esc(o.name)}</button>`; }); }
   return `<section class="shop">
 <div class="shophead"><button class="btn" type="button" data-act="shopback">‹ Back to garage</button>
-<div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span></h2>
+<div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span>${v.plate.trim() && !G6.plateShown(v.plate) ? ` <span class="dim" style="font-size:13px;font-weight:400">(not a plate the game shows; it shows another. Set plate to choose one)</span>` : ""}</h2>
 <div class="dim">${esc(where)}${v.special ? ` · ${esc(v.special.name)}` : ""}${perf ? ` · ${esc(perf[0])} · speed ${perf[2]}, accel. ${perf[3]}, handling ${perf[4]}, brakes ${perf[5]}${perf[7] ? ` · ${perf[7].toLocaleString()} kg` : ""}` : ""}</div></div>
 ${ownerCtl}
 <select data-act="shopcar" aria-label="Open another car">${cars.map((x) => `<option value="${x.n}"${x.n === v.n ? " selected" : ""}>${esc(carLabel(x))}</option>`).join("")}</select></div>
@@ -1442,7 +1443,7 @@ document.addEventListener("submit", (ev) => {
     const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
     edit(S.file, (js) => {
       if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
-      const x = G6.setAccount(js, r, k, v);
+      const x = G6.setAccount(js, r, k, v, { big: k === "checking" && $("#bigbank") && $("#bigbank").checked });
       return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
     });
     $("#amount").value = ""; preview();
