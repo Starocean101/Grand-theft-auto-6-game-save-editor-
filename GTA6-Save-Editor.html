@@ -2068,7 +2068,7 @@ const G6 = (() => {
     0xe94f3148: ["Mobility scooter mugging"], 0xc9bd000b: ["Gang execution"], 0xf37467e0: ["Separated couple"], 0x6aa9bfb8: ["Emergency landing"],
     0x9055121a: ["ATM mugging"], 0xd75ebaa9: ["Boat disaster"], 0x4688e4a2: ["Gas fill-up"], 0xbb9599e4: ["Yard sale (Keys)"],
     0x822fd795: ["Stunt influencer"], 0x2af71dd2: ["Drive-by"], 0x767db466: ["Busybody neighbour"], 0xdea69078: ["Nervous clerk"],
-    0xab4596f9: ["Mistaken valet"], 0x6a20753b: ["Armored car robbery"] };
+    0xab4596f9: ["Mistaken valet"], 0x6a20753b: ["Armored car robbery"], 0xf0e8fc3e: ["Gang initiation (man beaten on the ground)"] };
   function encPath(js, k) { const i = js.codeIndex(ENC_SEC); return i < 0 ? null : ["CodeSaveBlocks", i, K.WRAP, `$${hex8(ENC_SEC)}`, "$0x4eaa5ba8", k, "$data"]; }
   function encounters(js) {
     const fc = js.block(ENC_SEC), c = fc && fc.$0x4eaa5ba8; if (!c || !c.$0x126c38b0 || !c.$0x3fe7456c) return null;
@@ -4841,7 +4841,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
    v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
    newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
-const EDITOR_VERSION = "2026.12.15.0838", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const EDITOR_VERSION = "2026.12.15.1052", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
 const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
 const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
 $("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);

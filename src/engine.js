@@ -1443,7 +1443,7 @@ const G6 = (() => {
     0xe94f3148: ["Mobility scooter mugging"], 0xc9bd000b: ["Gang execution"], 0xf37467e0: ["Separated couple"], 0x6aa9bfb8: ["Emergency landing"],
     0x9055121a: ["ATM mugging"], 0xd75ebaa9: ["Boat disaster"], 0x4688e4a2: ["Gas fill-up"], 0xbb9599e4: ["Yard sale (Keys)"],
     0x822fd795: ["Stunt influencer"], 0x2af71dd2: ["Drive-by"], 0x767db466: ["Busybody neighbour"], 0xdea69078: ["Nervous clerk"],
-    0xab4596f9: ["Mistaken valet"], 0x6a20753b: ["Armored car robbery"] };
+    0xab4596f9: ["Mistaken valet"], 0x6a20753b: ["Armored car robbery"], 0xf0e8fc3e: ["Gang initiation (man beaten on the ground)"] };
   function encPath(js, k) { const i = js.codeIndex(ENC_SEC); return i < 0 ? null : ["CodeSaveBlocks", i, K.WRAP, `$${hex8(ENC_SEC)}`, "$0x4eaa5ba8", k, "$data"]; }
   function encounters(js) {
     const fc = js.block(ENC_SEC), c = fc && fc.$0x4eaa5ba8; if (!c || !c.$0x126c38b0 || !c.$0x3fe7456c) return null;
