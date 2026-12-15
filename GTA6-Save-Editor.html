@@ -1446,7 +1446,10 @@ const G6 = (() => {
       const [kk, a, z] = js.span(r.concat(key, i, SERIAL)); js.replaceSpan(kk, a, z, enc.encode(String(to))); moved++; });
     return { name: v.car ? v.car.name : "car", plate: v.plate, moved };
   }
-  function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
+  /* Spot 0 is not "parked outside": it is a registered car with no garage spot of its own. On a PS5 (Dec 2026) the
+     game showed two such cars (the Penumbra, registered in play, and an added D10) as in the garage on the phone, and
+     neither stood outside the house; Scooter Bros brings them. */
+  function place(spot, G) { return !spot ? "My Vehicles (no garage spot; call it with Scooter Bros)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
   function vehicles(js) {
     const b = js.block(K.VEH_BLOCK);
     if (!b || !b.$0x74b31be3) return [];
@@ -4747,7 +4750,7 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
   return `<div class="vsearch"><input id="vq" type="search" placeholder="Search your cars: name, plate, garage, Jason or Lucia" aria-label="Search your cars" value="${esc(S.vq)}"><span id="vqcount" class="dim"></span></div>${dupBanner(js)}${serialBanner(js)}${recNumBanner(js)}${primCard}
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
-<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><select id="park-who" aria-label="Registered to"><option value="outside">for Jason</option><option value="outside:lucia">for Lucia</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
+<details class="vact" style="margin-top:10px"><summary>Add a car to My Vehicles (Scooter Bros)</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><select id="park-who" aria-label="Registered to"><option value="outside">for Jason</option><option value="outside:lucia">for Lucia</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
 <h2 class="vsec">Garages <span class="dim">${G.length} of ${GL.length} unlocked</span></h2>
 <div class="ggrid">${GL.map(garageCard).join("")}</div>
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
@@ -4882,7 +4885,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
    v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
    newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
-const EDITOR_VERSION = "2026.12.15.1129", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const EDITOR_VERSION = "2026.12.15.1201", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
 const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
 const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
 $("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);

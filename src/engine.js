@@ -820,7 +820,10 @@ const G6 = (() => {
       const [kk, a, z] = js.span(r.concat(key, i, SERIAL)); js.replaceSpan(kk, a, z, enc.encode(String(to))); moved++; });
     return { name: v.car ? v.car.name : "car", plate: v.plate, moved };
   }
-  function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
+  /* Spot 0 is not "parked outside": it is a registered car with no garage spot of its own. On a PS5 (Dec 2026) the
+     game showed two such cars (the Penumbra, registered in play, and an added D10) as in the garage on the phone, and
+     neither stood outside the house; Scooter Bros brings them. */
+  function place(spot, G) { return !spot ? "My Vehicles (no garage spot; call it with Scooter Bros)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
   function vehicles(js) {
     const b = js.block(K.VEH_BLOCK);
     if (!b || !b.$0x74b31be3) return [];
