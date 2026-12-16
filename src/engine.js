@@ -673,6 +673,8 @@ const G6 = (() => {
     let v = Number(value); if (!Number.isFinite(v) || v < 0) throw new Error("enter a number of 0 or more");
     if (val.cat === "dist") v = v * 1609.344;
     if (val.type !== "float") v = Math.round(v);
+    // A one-byte stat holds 0-255 and a two-byte one 0-65,535 (Save Garage 1.63.0 caps byte stats at 255).
+    const CAP = { u8: 255, u16: 65535 }[val.type]; if (CAP !== undefined && v > CAP) throw new Error(`this stat holds at most ${CAP.toLocaleString("en-US")}`);
     const put = (r, x) => { const p = r.path.slice(0, -1), i = r.path[r.path.length - 1], t = js.tokens(p); t[i] = r.type === "float" ? Number(x).toFixed(6) : String(x); js.setTokens(p, t); };
     const old = Number(val.value); put(val, v);
     if (pct) { const tot = GS_TOTALS[title] || (Number(pct.value) > 0 ? Math.round(old * 100 / Number(pct.value)) : 0); if (tot) put(pct, Math.min(100, (v / tot) * 100)); }
@@ -1076,6 +1078,48 @@ const G6 = (() => {
      and the model's factory 01/02, if 03 had replaced it, goes back. */
   const BP = { glass: [0xb8f23806], tyres: [0x814a5969, 0x701436fd], body: [0xf9951ee2, 0x06f8b9a9] }, BP_LOW = [0xcdfb47ab, 0xdb37e224];
   const BP_ALL = new Set([...BP.glass, ...BP.tyres, ...BP.body]);
+  /* Record words from Predatuh's Leoniduh Edituh (GPL-3.0 with Save Garage's NOTICE; data/record_words.json says what was
+     PS5-tested). Each is a part word in the car's own record, written alone, no shop row: headlight and tail light tint
+     (the tail tint's 10% alone makes factory-red tail lights clear), sun strip, rim lights, chrome rims, roll coal,
+     drops, lifts, biggest rim and widebody kits. EXPERIMENTAL in this editor: not yet tried with it in game. */
+  let RW = { lights: {}, addons: {}, rimColour: {}, coal: {} };
+  function setRecordWordsData(d) { if (d) RW = d; }
+  /* Which copied version (car_templates.json "alts") a car is: most of its record words match that version's record.
+     Armour, plate words and the looks above may differ, so 80% of the version's words is enough. */
+  function copiedVersion(js, n) {
+    const v = vehicles(js)[n], mid = v && v.car && v.car.id, alts = (mid && TEMPLATES[mid] && TEMPLATES[mid].alts) || {}; if (!Object.keys(alts).length) return null;
+    let mine; try { mine = new Set(carWords(js, n)); } catch (e) { return null; }
+    for (const [k, a] of Object.entries(alts)) { let ps; try { ps = recordParts(Uint8Array.from(atob(a.b), (c) => c.charCodeAt(0))).map((p) => p >>> 0); } catch (e) { continue; }
+      if (ps.length && ps.filter((p) => mine.has(p)).length >= 0.8 * ps.length) return { key: k, name: a.name }; }
+    return null; }
+  const H = (w) => parseInt(w, 16) >>> 0;
+  function carWords(js, n) { return recordParts(rawOf(js, n).raw).map((p) => p >>> 0); }
+  function editWords(js, n, add, remove) {
+    const { raw } = rawOf(js, n), rm = new Set(remove.map(H)); let ps = recordParts(raw).map((p) => p >>> 0).filter((p) => !rm.has(p));
+    for (const w of add.map(H)) if (!ps.includes(w)) ps.push(w);
+    writeRecord(js, n, withRecordParts(raw, ps)); return carWords(js, n); }
+  function carLooks(js, n) {
+    const w = new Set(carWords(js, n)), has = (x) => w.has(H(x));
+    const lights = Object.fromEntries(Object.entries(RW.lights).map(([k, L]) => [k, { label: L.label, none: L.none, list: L.list, now: (L.list.find(([x]) => has(x)) || [""])[0] }]));
+    const R = RW.rimColour || {}, chrome = (R.chrome || []).length && R.chrome.every(has);
+    const addons = Object.fromEntries(Object.entries(RW.addons).map(([k, A]) => [k, { label: A.label, short: A.short, on: A.add.length > 0 && A.add.every(has) }]));
+    return { lights, chrome, coal: RW.coal && has(RW.coal.word), addons }; }
+  function setCarLight(js, n, k, word) {
+    const L = RW.lights[k]; if (!L) throw new Error("unknown light");
+    if (word && !L.list.some(([x]) => x === word)) throw new Error("not one of that light's choices");
+    const all = L.list.map(([x]) => x).concat(L.extra || []); editWords(js, n, word ? [word] : [], all.filter((x) => x !== word)); return carLooks(js, n).lights[k]; }
+  function setChromeRims(js, n, on) {
+    const R = RW.rimColour, w = new Set(carWords(js, n)), has = (x) => w.has(H(x));
+    const lipNow = R.lipChrome.every(has) ? R.lipChrome : R.lipDefault.filter(has);
+    // a car's own rim colour: the marker words and the 6 words after the last of them (Predatuh's rimColourOf)
+    const ps = carWords(js, n), at = R.marks.map((m) => ps.indexOf(H(m))).filter((i) => i >= 0);
+    const own = at.length ? at.map((i) => ps[i]).concat(ps.slice(Math.max(...at) + 1, Math.max(...at) + 7)).map(hex8).map((x) => x.slice(2)) : R.chrome.filter(has);
+    if (on) editWords(js, n, R.chrome.concat(R.lipChrome), own.concat(lipNow).filter((x) => !R.chrome.includes(x) && !R.lipChrome.includes(x)));
+    else editWords(js, n, R.lipDefault, R.chrome.concat(R.lipChrome));
+    return carLooks(js, n).chrome; }
+  function setRollCoal(js, n, on) { editWords(js, n, on ? [RW.coal.word] : [], on ? [] : [RW.coal.word]); return carLooks(js, n).coal; }
+  function setCarAddon(js, n, k, on) { const A = RW.addons[k]; if (!A) throw new Error("unknown kit");
+    editWords(js, n, on ? A.add : [], on ? A.drop || [] : A.add); return carLooks(js, n).addons[k]; }
   function bulletproof(js, n) { let ps; try { ps = recordParts(rawOf(js, n).raw).map((p) => p >>> 0); } catch (e) { return null; }
     const has = (w) => ps.includes(w), body = has(BP.body[0]);
     return { glass: has(BP.glass[0]), tyres: BP.tyres.some(has), body, full: [...BP_ALL].every(has),
@@ -1312,7 +1356,7 @@ const G6 = (() => {
     if (alt) look = "";
     if (look && look.startsWith("preset:") && LAW_ORDER().has(Number(look.slice(7)) >>> 0)) look = `pv:${Number(look.slice(7)) >>> 0}`;
     const recipeLook = look && look.startsWith("special:") && (BUILDS.specials || []).some((x) => x.model === mid && x.recipe && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
-    const src = (look && look.startsWith("pv:")) || recipeLook ? (BUILDS.builds[mid] ? "build" : null) : copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] && !BUILDS.builds[mid].lookOnly ? "build" : null) : vehicleSource(mid) === "build" && BUILDS.builds[mid] && (BUILDS.builds[mid].lookOnly || (BUILDS.modrows || {})[mid]) ? null : vehicleSource(mid);
+    const src = alt ? "copy" : (look && look.startsWith("pv:")) || recipeLook ? (BUILDS.builds[mid] ? "build" : null) : copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] && !BUILDS.builds[mid].lookOnly ? "build" : null) : vehicleSource(mid) === "build" && BUILDS.builds[mid] && (BUILDS.builds[mid].lookOnly || (BUILDS.modrows || {})[mid]) ? null : vehicleSource(mid);
     if (!src) throw new Error(policeVariants(mid).length && !look ? "only this model's police looks can be added: pick one of its versions" : "that vehicle can't be added yet");
     const b0 = js.block(K.VEH_BLOCK);
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -1320,7 +1364,9 @@ const G6 = (() => {
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
     if (src === "build") return buildVehicle(js, mid, place, seed, look);
     const T = alt ? { ...TEMPLATES[mid], ...alt } : TEMPLATES[mid];
-    if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
+    // A version copied from a game-written save of a model that is otherwise built: the item and config of its build.
+    const altEx = alt && !(ITEM_OF_MODEL[mid] && CONFIG_OF_MODEL[mid] !== undefined) && BUILDS.builds[mid] ? { item: BUILDS.builds[mid].item >>> 0, cfg: BUILDS.builds[mid].config | 0 } : null;
+    if (!T || (!altEx && (!ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined))) throw new Error("no template for that car yet");
     const b = js.block(K.VEH_BLOCK);
     if (!b || !Array.isArray(b.$0x74b31be3)) throw new Error("no vehicle list in this save");
     const ids = new Set(b.$0x74b31be3.map((x) => x.$0x1b60404d >>> 0));
@@ -1333,7 +1379,7 @@ const G6 = (() => {
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${bytes === bytes0 ? T.u : crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
-    addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : {});
+    addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : altEx || {});
     /* A copy carries its donor's plate; a second copy of the same car (or a car already holding that plate) gets a
        plate of its own, made the way a built car's is. */
     let plate = vehicles(js)[n].plate;
@@ -3375,7 +3421,7 @@ const G6 = (() => {
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    setMissions, missions, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, copiedVersion, setRecordWordsData, carLooks, setCarLight, setChromeRims, setRollCoal, setCarAddon, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
