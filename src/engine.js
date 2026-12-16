@@ -1676,7 +1676,7 @@ const G6 = (() => {
     VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop)
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)", 0x00f59f65: "Frost (Grey, Solid Metallic)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop; resprays 1-50 on plated test cars, PS5, Dec 2026)
   function optName(p) { p >>>= 0; if (RIM_NAME.has(p)) return RIM_NAME.get(p); if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
