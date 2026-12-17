@@ -1114,18 +1114,23 @@ const G6 = (() => {
     // a car's own rim colour: the marker words and the 6 words after the last of them (Predatuh's rimColourOf)
     const ps = carWords(js, n), at = R.marks.map((m) => ps.indexOf(H(m))).filter((i) => i >= 0);
     const own = at.length ? at.map((i) => ps[i]).concat(ps.slice(Math.max(...at) + 1, Math.max(...at) + 7)).map(hex8).map((x) => x.slice(2)) : R.chrome.filter(has);
-    if (on) editWords(js, n, R.chrome.concat(R.lipChrome), own.concat(lipNow).filter((x) => !R.chrome.includes(x) && !R.lipChrome.includes(x)));
-    else editWords(js, n, R.lipDefault, R.chrome.concat(R.lipChrome));
+    /* Rim words only. The twelve "lip" words in Predatuh's tables are the car's wear words (cmn_wearstate_*_clean and
+       *_used, names checked by joaat; research log 16 Dec 2026), so writing them cleaned the whole car ("on") or made it
+       look used ("off"). Wear is now left as it is. */
+    void lipNow;
+    if (on) editWords(js, n, R.chrome, own.filter((x) => !R.chrome.includes(x)));
+    else editWords(js, n, [], R.chrome);
     return carLooks(js, n).chrome; }
   function setRollCoal(js, n, on) { editWords(js, n, on ? [RW.coal.word] : [], on ? [] : [RW.coal.word]); return carLooks(js, n).coal; }
   function setCarAddon(js, n, k, on) { const A = RW.addons[k]; if (!A) throw new Error("unknown kit");
     editWords(js, n, on ? A.add : [], on ? A.drop || [] : A.add); return carLooks(js, n).addons[k]; }
   function bulletproof(js, n) { let ps; try { ps = recordParts(rawOf(js, n).raw).map((p) => p >>> 0); } catch (e) { return null; }
     const has = (w) => ps.includes(w), body = has(BP.body[0]);
-    return { glass: has(BP.glass[0]), tyres: BP.tyres.some(has), body, full: [...BP_ALL].every(has),
+    return { glass: has(BP.glass[0]), tyres: BP.tyres.some(has), body, full: has(BP.glass[0]) && BP.tyres.some(has) && body,
       weak: !body && (BP_LOW.some(has) || has(BP.body[1])), factoryLow: BP_LOW.find(has) || null }; }
-  /* Cars that had the editor's armour and lost part of it: the body 03 word is still there but a tyre or glass word is
-     gone (changing wheels in the game drops both run-flat words: Save Garage test note, 15 Dec 2026). */
+  /* Cars that had the editor's armour and lost part of it: the body 03 word is still there but the glass word, or both
+     tyre grades, are gone (changing wheels in the game drops the run-flat words: Save Garage test note, 15 Dec 2026).
+     The second tyre grade and body 04 don't count: the game drops those by itself (below). */
   function armourLost(js) { const out = []; vehicles(js).forEach((v, n) => { if (!v.owned) return; const b = bulletproof(js, n); if (b && b.body && !b.full) out.push(n); }); return out; }
   function setBulletproof(js, n, on) {
     const { raw } = rawOf(js, n); let ps = recordParts(raw).map((p) => p >>> 0);
@@ -1133,7 +1138,11 @@ const G6 = (() => {
       if (!ps.includes(BP.body[0])) { const at = ps.findIndex((w) => BP_LOW.includes(w)); if (at >= 0) ps[at] = BP.body[0]; }
       ps = ps.filter((w) => !BP_LOW.includes(w));
       const seen = new Set(); ps = ps.filter((w) => !BP_ALL.has(w) || (!seen.has(w) && seen.add(w)));
-      for (const w of [...BP.glass, ...BP.tyres, ...BP.body]) if (!ps.includes(w)) ps.push(w);
+      /* One word per place: glass 01, tyres 01, body 03. The game keeps only these: after the car was driven, the second
+         tyre grade (701436fd) and body 04 (06f8b9a9) were gone (Astra XO 1.2.7, 3 of 3 cars on their owner's PS5; and
+         StarOcean101's Emperor on his PS5, Dec 2026, armoured with all five, kept exactly these three). */
+      ps = ps.filter((w) => w !== BP.tyres[1] && w !== BP.body[1]);
+      for (const w of [BP.glass[0], BP.tyres[0], BP.body[0]]) if (!ps.includes(w)) ps.push(w);
     } else {
       const v = vehicles(js)[n], b = v && v.car ? BUILDS.builds[v.car.id] : null;
       const low = b && b.parts ? b.parts.map((p) => p >>> 0).find((w) => BP_LOW.includes(w)) : undefined;
@@ -1259,11 +1268,12 @@ const G6 = (() => {
      only; the '19 Buffalo's police markings are the same thing. Parts a paint job adds (sign panels) aren't written:
      the game's own patrol Buffalo doesn't hold them either. Not tested in game for the cars here yet. */
   let PAINTJOBS = {};
-  function setPaintJobs(d) { PAINTJOBS = (d && d.models) || {}; }
+  let SHARED_LIVERY = new Set();
+  function setPaintJobs(d) { PAINTJOBS = (d && d.models) || {}; SHARED_LIVERY = new Set(((d && d.shared) || []).map((h) => parseInt(h, 16) >>> 0)); }
   function paintJobs(mid) { const L = PAINTJOBS[mid] || [];
     return L.map(([h, st, tr], i) => ({ id: parseInt(h, 16) >>> 0, hex: h, n: i + 1, of: L.length, stickers: st, street: tr,
       name: `Paint job ${i + 1} of ${L.length}${st ? ` · ${st} sticker${st === 1 ? "" : "s"}` : " · plain"}${tr === 100 ? " · the one the game's street ones wear" : tr ? ` · on ${tr}% of street ones` : ""}` })); }
-  function withPaintJob(mid, parts, pj) { const all = new Set(paintJobs(mid).map((p) => p.id)); const out = parts.filter((p) => !all.has(p >>> 0)); if (pj) out.push(pj >>> 0); return out; }
+  function withPaintJob(mid, parts, pj) { const all = new Set([...paintJobs(mid).map((p) => p.id), ...SHARED_LIVERY]); const out = parts.filter((p) => !all.has(p >>> 0)); if (pj) out.push(pj >>> 0); return out; }
   function recordParts(raw) { const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), c = dv.getUint32(38, true);
     if (dv.getUint32(26, true) !== 1 || dv.getUint32(30, true) !== 4 * (c + 1) || 42 + 4 * c > raw.length) throw new Error("unexpected vehicle record layout");
     return Array.from({ length: c }, (_, i) => dv.getUint32(42 + 4 * i, true)); }
@@ -2894,9 +2904,11 @@ const G6 = (() => {
   const SH = (x) => (typeof x === "number" ? x >>> 0 : x.charAt(0) === "#" ? parseInt(x.slice(1), 16) >>> 0 : joaat(x) >>> 0);
   function setWeapons(W) { WEAP = W;
     for (const [spec, [ammo, n, label, seen]] of Object.entries(W.thrownExtra || {})) {
+      /* Offer it to both characters even when the spec is already known: the frag grenade and sticky bomb were in
+         GUN_DATA.thrown already, so the old early "continue" left them on Lucia's list only (research log 16 Dec 2026). */
+      for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(spec)) GUN_DATA[who].push(spec);
       if (GUN_DATA.thrown[spec]) continue;
       GUN_DATA.thrown[spec] = [ammo, n]; GUN_DATA.labels[spec] = label; if (!seen) GUN_UNSEEN.add(spec);
-      for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(spec)) GUN_DATA[who].push(spec);
     }
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
