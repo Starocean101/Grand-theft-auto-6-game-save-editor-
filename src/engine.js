@@ -1059,7 +1059,10 @@ const G6 = (() => {
      the row taken out it took the car (Schutzen, Schafter V12, Toros, V-STR, police '19 Buffalo and Tempesta). The game
      may still fit its own integrated tracker when it first builds a car (someasshole): order it, save, remove it again.
      So nothing this editor adds carries one, and Remove tracker takes them off a car already in the save. */
-  const TRACKER_WORDS = new Set([0xbcd8a25f, 0x3a402c7e]), TRACKER_ITEMS = new Set([0x2650b00f, 0x24532939]);
+  /* Military and aircraft trackers (research log 16 Dec 2026): military_tracker 6cfddd3e is in our APC, Rhino, Buzzard,
+     Valkyrie, Lazer, Riot and Cargobob builds, aircraft_tracker 499debec in Jet2, Nimbus and Shamal. StarOcean101's PS5
+     (17 Dec 2026): an editor-added Rhino came out with a red tracker on it. Taking the word out: first PS5 test pending. */
+  const TRACKER_WORDS = new Set([0xbcd8a25f, 0x3a402c7e, 0x6cfddd3e, 0x499debec]), TRACKER_ITEMS = new Set([0x2650b00f, 0x24532939]);
   function withoutTrackers(raw) { let ps; try { ps = recordParts(raw); } catch (e) { return raw; }
     const keep = ps.filter((p) => !TRACKER_WORDS.has(p >>> 0)); return keep.length === ps.length ? raw : withRecordParts(raw, keep); }
   function trackers(js, n) {
@@ -1069,7 +1072,7 @@ const G6 = (() => {
       if (inv && lk) { const g = js.tokens(["CodeSaveBlocks", js.codeIndex(K.PED_BLOCK), K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i],
         tslot = v.car ? joaat(`slotid_vmod_${v.car.id}_base_tracker`) >>> 0 : -1;
         rows = inv.kidsOfGuid(g).filter((r) => !inv.isParent(r) && (TRACKER_ITEMS.has(inv.item(r)) || inv.slot(r) === tslot)); } } catch (e) {}
-    return { words, rows: rows.length, kind: words.includes(0xbcd8a25f) ? "advanced" : words.length ? "standard" : rows.length ? "tracker row" : "" }; }
+    return { words, rows: rows.length, kind: words.includes(0xbcd8a25f) ? "advanced" : words.includes(0x6cfddd3e) ? "military" : words.includes(0x499debec) ? "aircraft" : words.length ? "standard" : rows.length ? "tracker row" : "" }; }
   /* Bulletproof (EXPERIMENTAL; Save Garage 1.62.0 engine/garage.py BULLETPROOF, NotHGM, GPL-3.0 with NOTICE terms; PR #397
      LeeXDA21, PR #395 RH-J3; Xbox Series X tests by RH-J3, ViolenTech, KillerBoy001). Armour is record words: glass
      b8f23806, tyres 814a5969 / 701436fd, body grades 01 cdfb47ab, 02 db37e224, 03 f9951ee2, 04 06f8b9a9. Bullets went
