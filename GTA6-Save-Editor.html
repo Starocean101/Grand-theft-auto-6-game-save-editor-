@@ -2306,7 +2306,7 @@ const G6 = (() => {
     VMODS = M; KIT_OF = new Map(); const dup = new Set();
     M.kits.forEach(([, ps], i) => ps.forEach((p) => { p >>>= 0; if (KIT_OF.has(p) && KIT_OF.get(p) !== i) dup.add(p); else KIT_OF.set(p, i); }));
     dup.forEach((p) => KIT_OF.delete(p)); }
-  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)", 0x00f59f65: "Frost (Grey, Solid Metallic)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop; resprays 1-50 on plated test cars, PS5, Dec 2026)
+  const KNOWN_OPT = { 0xe0c022f4: "Seafoam Gloss", 0x2874c359: "Skydive Blue Gloss", 0xe1637d9f: "Berry (Purple, Fine Flake Glitter Flip)", 0xfdcbf908: "Nocturnal (Purple, Fine Flake Glitter Flip)", 0x00f59f65: "Frost (Grey, Solid Metallic)", 0x06c0ff6b: "Licorice (Black, Gloss)", 0xf7afc2f5: "Fossil (Beige, Solid Metallic)", 0x8fdedc9f: "Shadow (Grey, Solid Metallic)" }; // named from StarOcean101's saves (Ganado and Slamvan repainted in the mod shop; resprays 1-50 on plated test cars, PS5, Dec 2026)
   function optName(p) { p >>>= 0; if (RIM_NAME.has(p)) return RIM_NAME.get(p); if (KNOWN_OPT[p]) { const k0 = KIT_OF.get(p); return k0 === undefined ? KNOWN_OPT[p] : `${KNOWN_OPT[p]} (${VMODS.types[VMODS.kits[k0][0]]})`; } const k = KIT_OF.get(p), n = name(p); if (k === undefined) return n || `Part ${hex8(p).slice(2)}`;
     const [t, ps] = VMODS.kits[k]; return `${VMODS.types[t] || "Part"} ${ps.indexOf(p) + 1} of ${ps.length}${n ? ` · ${n.replace(/^vehiclemod_/, "")}` : ""}`; }
   function modTable(js, rec) {
@@ -5013,7 +5013,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 /* Version and update check. The build stamps EDITOR_VERSION (UTC build time); the release workflow tags each release
    v<EDITOR_VERSION>. The check runs only when the button is pressed: it asks GitHub for the latest release and, if it's
    newer, links its GTA6-Save-Editor.html to download. A page can't replace its own file, so you save the new one. */
-const EDITOR_VERSION = "2026.12.16.1235", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
+const EDITOR_VERSION = "2026.12.17.0205", UPDATE_REPO = "Starocean101/Grand-theft-auto-6-game-save-editor-";
 const verKey = (v) => { const m = String(v || "").replace(/^v/, "").match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d{4}))?/); return m ? m[1] + m[2] + m[3] + (m[4] || "0000") : ""; };
 const verText = (v) => { const k = verKey(v); return k ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}${k.slice(8) !== "0000" ? ` ${k.slice(8, 10)}:${k.slice(10)} UTC` : ""}` : String(v); };
 $("#edver").textContent = EDITOR_VERSION.startsWith("private") ? EDITOR_VERSION : verText(EDITOR_VERSION);
