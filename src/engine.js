@@ -866,6 +866,37 @@ const G6 = (() => {
     const [k, s, e] = js.span(path), cur = dec.decode(js.buf.subarray(s, e)), inner = cur.slice(1, -1);
     js.replaceSpan(k, s, e, enc.encode(inner.trim() ? `[${inner},${text}]` : `[${text}]`));
   }
+  /* Delete a car (idea from Predatuh 1.4.6 on Save Garage's engine/garage.py _apply_removes, NotHGM, GPL-3.0 with NOTICE;
+     this code is ours). Takes out the car's owned-list row, the rows under it (wear, mods, registration) and its record.
+     The model stays in the 100% vehicle list (Predatuh: "the model stays owned"). Refused when the record is shared, when
+     a row under the car has rows of its own, or when the game's vehicle tracking names the car (personal vehicle, last
+     driven, impound, world position): drive another car in the game and save first. Not yet tried with this editor on a
+     console. Why: the phone lists 30 vehicles at most (StarOcean101's PS5, 17 Dec 2026). */
+  function removeVehicle(js, n) {
+    const V = vehicles(js), v = V[n]; if (!v) throw new Error("no such vehicle");
+    const links = ownedLinks(js).filter((o) => o.id === v.id);
+    if (links.length !== 1) throw new Error(links.length ? "that record is shared by more than one car" : "that car isn't in the owned list");
+    const lk = links[0], k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec];
+    const O = js.block(K.PED_BLOCK)[K.PEDS][lk.rec][OWNED], col = (c) => (O[c] && O[c].$data ? [...base, OWNED, c, "$data"] : [...base, OWNED, c]);
+    const serial = Number(js.tokens(col("$0x851442d9"))[lk.i]) | 0, g = js.tokens(col(K.ID))[lk.i];
+    const S = js.doc().ScriptSaveBlocks || [], TB = S.map((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0x39f9d084).find(Boolean);
+    if (serial && TB && new RegExp(":(" + serial + "|" + (serial >>> 0) + ")[,}\\]]").test(JSON.stringify(TB))) throw new Error("the game's vehicle tracking names this car (personal vehicle, last driven or parked in the world): drive another car in the game and save first");
+    const inv = invRaw(js, lk.rec), kids = inv.kidsOfGuid(String(g));
+    if (kids.some((r) => inv.isParent(r))) throw new Error("a part under this car has parts of its own; not removed");
+    const rows = inv.removeRows(kids); inv.save();
+    const pp = [...base, "$0xd558e4da", "$data"], carP = js.tokens(pp).indexOf(String(g)); if (carP >= 0) dropUnusedParent(js, lk.rec, carP);
+    const holderP = Number(js.tokens(col(K.CAT))[lk.i]);
+    for (const c of Object.keys(js.block(K.PED_BLOCK)[K.PEDS][lk.rec][OWNED])) { const t = js.tokens(col(c)); t.splice(lk.i, 1); js.setTokens(col(c), t); }
+    const ip = [...base, MONEY.ITEMS, "$data"], items = js.tokens(ip), out = [];
+    for (const x of items) { const h = Number(x); if ((h & 15) !== 2) { out.push(x); continue; } const r = h >> 4; if (r === lk.i) continue; out.push(String(r > lk.i ? h - 16 : h)); }
+    js.setTokens(ip, out); dropUnusedParent(js, lk.rec, holderP);
+    const lp = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"];
+    const [lk2, ls, le] = js.span(lp), [, es, ee] = js.span([...lp, n]), txt = dec.decode(js.buf.subarray(ls, le));
+    let a = es - ls, z = ee - ls; const after = txt.slice(z).match(/^\s*,/), before = txt.slice(0, a).match(/,\s*$/);
+    if (after) z += after[0].length; else if (before) a -= before[0].length;
+    js.replaceSpan(lk2, ls, le, enc.encode(txt.slice(0, a) + txt.slice(z)));
+    try { fixParkingSlots(js); } catch (e) {}
+    return { name: v.car ? v.car.name : "car", rows }; }
   function importVehicle(js, src, n) {
     const sb = src.block(K.VEH_BLOCK), db = js.block(K.VEH_BLOCK);
     if (!sb || !db || !sb.$0x74b31be3 || !db.$0x74b31be3) throw new Error("no vehicle list in one of the saves");
@@ -1111,17 +1142,24 @@ const G6 = (() => {
     const L = RW.lights[k]; if (!L) throw new Error("unknown light");
     if (word && !L.list.some(([x]) => x === word)) throw new Error("not one of that light's choices");
     const all = L.list.map(([x]) => x).concat(L.extra || []); editWords(js, n, word ? [word] : [], all.filter((x) => x !== word)); return carLooks(js, n).lights[k]; }
+  const CHROME_SHOP = ["24057d0a", "b5b05fd4", "58b6bea4"];
   function setChromeRims(js, n, on) {
     const R = RW.rimColour, w = new Set(carWords(js, n)), has = (x) => w.has(H(x));
     const lipNow = R.lipChrome.every(has) ? R.lipChrome : R.lipDefault.filter(has);
     // a car's own rim colour: the marker words and the 6 words after the last of them (Predatuh's rimColourOf)
     const ps = carWords(js, n), at = R.marks.map((m) => ps.indexOf(H(m))).filter((i) => i >= 0);
-    const own = at.length ? at.map((i) => ps[i]).concat(ps.slice(Math.max(...at) + 1, Math.max(...at) + 7)).map(hex8).map((x) => x.slice(2)) : R.chrome.filter(has);
+    /* The shop writes markers, then 785d7af9, then six colour words (Predatuh's PS5 shop visits, research log 17 Dec), so
+       the block after the last marker is 7 long when 785d7af9 comes first. */
+    const last = at.length ? Math.max(...at) : -1, blk = last >= 0 && ps[last + 1] === H("785d7af9") ? 7 : 6;
+    const own = at.length ? at.map((i) => ps[i]).concat(ps.slice(last + 1, last + 1 + blk)).map(hex8).map((x) => x.slice(2)) : R.chrome.filter(has);
     /* Rim words only. The twelve "lip" words in Predatuh's tables are the car's wear words (cmn_wearstate_*_clean and
        *_used, names checked by joaat; research log 16 Dec 2026), so writing them cleaned the whole car ("on") or made it
        look used ("off"). Wear is now left as it is. */
     void lipNow;
-    if (on) editWords(js, n, R.chrome, own.filter((x) => !R.chrome.includes(x)));
+    /* With the chrome words the shop also writes 24057d0a b5b05fd4 58b6bea4 (Predatuh 1.4.13). Chrome holds only on a car
+       whose factory wheels are chrome; on others the game puts its own rim colour back at spawn (PS5, Predatuh's tests
+       t84/t85, 17 Dec 2026). */
+    if (on) editWords(js, n, R.chrome.concat(CHROME_SHOP.filter((x) => !R.chrome.includes(x))), own.filter((x) => !R.chrome.includes(x)));
     else editWords(js, n, [], R.chrome);
     return carLooks(js, n).chrome; }
   /* Wear: one word per place, five levels each, cmn_wearstate_[<place>_]<level> (joaat; table from KyoWorks
@@ -3091,7 +3129,12 @@ const G6 = (() => {
     /* group "edited" / "itemdb": Save Garage's garments only seen in edited saves, or only in the game's item database
        (not tested; the game may drop them). Every other group offers only the game-kept ones. */
     const tierOf = (l) => (group === "edited" || group === "itemdb" ? l.tier === group : l.tier === "game");
-    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : tierOf(l) && (group === "all" || group === "story" || group === "edited" || group === "itemdb" || l.group === group) && (group === "story" ? isStoryGarment(g[0]) : withStory || !isStoryGarment(g[0]))); });
+    let want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : tierOf(l) && (group === "all" || group === "story" || group === "edited" || group === "itemdb" || l.group === group) && (group === "story" ? isStoryGarment(g[0]) : withStory || !isStoryGarment(g[0]))); });
+    /* One body-armour vest per character: the game keeps one row at slotid_wardrobe_armor_torso, and with a second the vest
+       worn turns back to black at the next load (Save Garage 1.64.0 "ONE VEST ROW", research log 17 Dec). Bulk adds skip
+       vests; a picked vest goes in only if the character has none. */
+    const VEST = 0x9fd13851, hasVest = cols[3].some((x) => Number(x) >>> 0 === VEST); let vestQ = false;
+    want = want.filter((g) => { if ((g[1] >>> 0) !== VEST) return true; if (!Array.isArray(group) || hasVest || vestQ) return false; vestQ = true; return true; });
     if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
@@ -3476,7 +3519,7 @@ const G6 = (() => {
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    setMissions, missions, armourLost, withRecordParts, writeRecord, copiedVersion, setRecordWordsData, carLooks, setCarLight, setChromeRims, setRollCoal, setCarAddon, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, moveCardItems, unlockStates, carWords, carWear, setCarWear, WEAR_LEVELS, carFuel, setCarFuel, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    setMissions, missions, armourLost, withRecordParts, writeRecord, copiedVersion, setRecordWordsData, carLooks, setCarLight, setChromeRims, setRollCoal, setCarAddon, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, moveCardItems, unlockStates, carWords, carWear, setCarWear, WEAR_LEVELS, carFuel, setCarFuel, removeVehicle, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
