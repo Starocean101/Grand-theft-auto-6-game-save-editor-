@@ -55,6 +55,12 @@ Always keep your original zip as a backup.
 python3 build.py
 ```
 
+## Tests
+
+`node --test` runs the engine tests in `tests/` (tried with Node 22; nothing to install). They build small synthetic
+saves from plain objects, so no real save is needed or kept in the repository. They check structure and rules; they are
+not a test in the game.
+
 ## Using this project?
 
 Created by **StarOcean101**. The editor and its data are free to use, change and share under the GNU GPL v3.0, with
@@ -112,6 +118,12 @@ records them (robberies, fencing, meditation, hoops, races, ranges, pool, mini g
 challenges, stunts, animals, weapons, vehicles). Ported from Save Garage 1.36.2 (GPL-3.0). Story, optional tasks and
 some collectibles can't be set from the save.
 
+Medals use the game's scale: 0 none, 1 passed, 2 bronze, 3 silver, **4 gold**, for race challenges and shooting ranges
+alike (Save Garage's activities2, GPL-3.0). Versions of this editor before 25 Dec 2026 wrote 3, which is silver, and
+counted it as gold; those lines now offer "Raise N to gold" and the counters are raised, never counted twice. Race
+challenge gold also raises the map's own medal row where the game has made one, and unlocks the red LED headlights once
+all 13 challenges are at gold. Not tested by us on a console.
+
 ## Map, characters and guns
 - Map: reveal the 722 map areas Save Garage knows (of 889) and mark 28 kinds of places discovered.
 - Jason & Lucia: capacities (health, stamina, melee stamina, focus), strength/cardio/focus levels, special meter,
@@ -140,3 +152,12 @@ GPL-3.0 (see LICENSE and NOTICE).
 - **100% tab**: sections side by side on tablets; every line opens to its own items (hoops, races, animals, vehicles, cards, robbery locations...) with what the save says about each; tick items and complete just those.
 - **Gun finishes & extra parts** (Save Garage 1.42's table), **missed event** re-offer (1010 x Grotti Collab, tested in game), and the **plate rule** (right half must be a full 3 or the game shows the registered plate).
 - **Registration and wear rows for added cars** (Save Garage 1.43, from Neon Tide's and NexusRisen's findings, tested on PS5 in garages): every road car the editor adds or registers gets the `slotid_registration` row and five base wear rows, so it doesn't spawn red/WANTED.
+
+## Added 2026-12-25
+- **Gold medals fixed** (race challenges and shooting ranges): gold is written as 4, not 3; the counters are a recount; race challenges also raise the map's own medal row and, with all 13 at gold, unlock the red LED headlights (Save Garage 1.69.0, one Xbox player).
+- **Skills to 99** raises the seven skills only; it no longer touches the weight look.
+- **Vests**: a character who owns the gun shop's body armour in any of its colours (`_001` to `_008`) can be given the armour.
+- **Checklist**: the two rows once labelled "cocaine flamingos or unique playlists" are now named apart.
+- **Ready-made outfits**: the Mascot carries a note, from a PS5 report, that the game dropped its suit, paws and tail again.
+- **Standouts**: the Charred Toros is rebuilt from a player's own unchanged car and Rosebud's Speedo is added (Save Garage 1.69.0, GPL-3.0); both are marked as not tried yet.
+- **Tests** in `tests/` (`node --test`).

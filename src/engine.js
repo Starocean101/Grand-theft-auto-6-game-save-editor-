@@ -1322,10 +1322,10 @@ const G6 = (() => {
     Object.entries((TEMPLATES[mid] && TEMPLATES[mid].alts) || {}).forEach(([k, a]) => out.push({ id: `tmpl:${k}`, name: `${a.name} (as the game saved it)`, about: a.src || "" }));
     if (!B) return out;
     policeVariants(mid).forEach((v) => out.push({ id: `pv:${v.key >>> 0}`, name: `${v.label}${v.slicktop ? "" : ""}${v.ps5 ? " (worked on a PS5)" : " (not tested)"}`, about: `${v.kind === "police" ? "Police" : v.kind === "fire" ? "Fire" : "Ambulance"} look from the game's own ${v.preset ? "Law & Order standout" : `configuration ${v.config}`}${v.slicktop ? ", a slicktop with no roof light bar" : ""}. Written as Save Garage 1.50.0 writes it: base spec, the look's own parts, no tracker.` }));
-    if (B.lookOnly || (BUILDS.modrows || {})[mid]) { (BUILDS.specials || []).filter((x) => x.model === mid && x.recipe).forEach((x) => out.push({ id: `special:${x.preset}`, name: `${x.name} (its real look, worked on a PS5)`, about: "Standout look from Save Garage 1.54.0's tested recipes: the car's own parts and rows." })); return out; }
+    if (B.lookOnly || (BUILDS.modrows || {})[mid]) { (BUILDS.specials || []).filter((x) => x.model === mid && x.recipe).forEach((x) => out.push({ id: `special:${x.preset}`, name: `${x.name} (its real look, ${x.unconfirmed ? "not tried yet" : "worked on a PS5"})`, about: x.about || "Standout look from Save Garage 1.54.0's tested recipes: the car's own parts and rows." })); return out; }
     (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
-    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + (x.recipe ? " (its real look, worked on a PS5)" : " (with its parts)"), about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
+    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + (x.recipe ? (x.unconfirmed ? " (its real look, not tried yet)" : " (its real look, worked on a PS5)") : " (with its parts)"), about: x.about || "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0) && !LAW_ORDER().has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
     paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.` }));
     return out;
@@ -1943,6 +1943,14 @@ const G6 = (() => {
     }
     return out;
   }
+  /* Raises the "unlocked" bit (state | 2) of one entry of the unlock lists, the way the cheats' unlock does. Returns 1 when
+     the bit was raised now, 0 when it was already set, when the save's lists don't hold the entry (nothing is added) or
+     when they aren't laid out as expected. */
+  function raiseUnlock(js, id) {
+    let U; try { U = unlockStates(js); } catch (e) { return 0; }
+    const s = U.get(id >>> 0); if (!s || (s.state & 2)) return 0;
+    const toks = js.tokens(s.path); toks[s.i] = String(s.state | 2); js.setTokens(s.path, toks); return 1;
+  }
   function cheats(js) {
     const S = cheatSets(js), U = unlockStates(js);
     if (!S || !CHEATS.length) return null;
@@ -2040,8 +2048,10 @@ const G6 = (() => {
     ["underwater", 0x3c1ff692, "Underwater discoveries found", 33, 1, null],
     ["magazines", "booksandmagazines", "Magazines, books & comics found", 30, 1, null],
     ["meditation", "uniquemeditations", "Meditation spots completed", 15, 1, ["uniquemeditations", 0, ST_OWNER]],
-    ["flamingos1", 0x66d7b9dd, "Cocaine flamingos or unique playlists", null, 1, null],
-    ["flamingos2", 0x69ed6abb, "Cocaine flamingos or unique playlists", null, 1, null],
+    // Save Garage 1.36.2 knew these two rows as "the cocaine flamingos or the unique playlists". 69ed6abb is the playlists row
+    // (Save Garage's radio unlocks read it as musicmixsets; 100 once both playlists are finished), so 66d7b9dd is the flamingos.
+    ["flamingos", 0x66d7b9dd, "Cocaine flamingos", null, 1, null],
+    ["playlists", 0x69ed6abb, "Unique playlists", null, 1, null],
     ["styles", "styles", "Discovered styles", 70, 1, null],
     ["races", "uniqueraceswon", "Unique races won", 30, 1, ["uniqueraceswon", 0, ST_OWNER]],
     ["racechallenges", "racechallenges", "Race challenge gold medals", 10, 1, ["numgoldmedals", "racechallenges", ST_OWNER]],
@@ -2149,6 +2159,49 @@ const G6 = (() => {
     0xf600aec8, 0xfc237a04, 0xff7f818a];
   const RACE_GROUPS = [["vcgroup", 9], ["thrillbillymudclubgroup", 8], ["gellhornracewaygroup", 11], ["hamletboonespeedwaygroup", 2], ["ambrosiagroup", 2], ["lcgroup", 8]];
   const RACE_CHALLENGES = [0x5f1c728d, 0x751cc590, 0x83bc934e, 0x9caae678, 0xf1ce4060, "gellhornracewaydragstrip", "mountkalagadownhillmtb", "hamletbackyardbmx", 0x5d16f293, "mudclubairtime", "mudclubhillclimb", "mudclubswamprun", "mudclubdragstrip"];
+  /* THE MEDAL SCALE (Save Garage activities2.py, NotHGM, GPL-3.0 with NOTICE; Whiteshark's Save Library reaches the same
+     scale on its reference saves): highestmedal is 0 none, 1 passed, 2 bronze, 3 silver, 4 gold, for shooting ranges and
+     race challenges alike. A course holds the best medal won and the medal counters are cumulative: a course at gold
+     counts once in bronze, silver and gold, and its total is highestmedal - 1. In the genuine 100% save every one of the
+     42 range courses is at 4 and the counters equal that recount (42 / 42 / 42 and 126 in total). Versions of this editor
+     before 25 Dec 2026 wrote 3, which is silver, and counted it as gold: a 3 now reads as silver and is raised to 4
+     without being counted twice. */
+  const MEDAL = { BRONZE: 2, SILVER: 3, GOLD: 4 };
+  const medalsWon = (m) => Math.max(0, Math.min(m, MEDAL.GOLD) - 1);
+  const medalName = (m) => (m >= MEDAL.GOLD ? "gold" : m === MEDAL.SILVER ? "silver" : m === MEDAL.BRONZE ? "bronze" : "");
+  /* The map keeps its own copy of a race challenge's result. Once a challenge has been finished, ScriptContentPersistent
+     (c5c89169) list 0924889d holds two rows for it: the best result (milliseconds, or points for the stunt runs; the same
+     value as the stats' besttime / bestscore) and right after it the medal, one below highestmedal: 1 bronze, 2 silver,
+     3 gold. Raising only the stats leaves the map on the old medal (Save Garage issue #117). Each challenge's medal row
+     key, in the order of RACE_CHALLENGES above. Source: Save Garage 1.51.0 - 1.69.0 (the Gellhorn trial's pair, PS5-tested
+     by dewrano, 6 Dec 2026; BMX and Motocross written and seen in game on an Xbox, issue #750) and the 13 pairs in issues
+     #750 and #779 (Ischke, Chockfreak; eight of the 13 trials set to gold and kept by an Xbox, including Boone, Mount
+     Kalaga, BMX and Motocross). Ambrosia's is structure-checked only. A row the game has not made (a challenge never
+     finished) is never added: the game makes the pair the first time it is finished. Not tested on a PS5 by us. */
+  const RACE_MAP_MEDAL = new Map([[0x5f1c728d, 0xe833ba3a], [0x751cc590, 0x289f2ec7], [0x83bc934e, 0xead62c4b], [0x9caae678, 0xe12a0d32],
+    [0xf1ce4060, 0x7cb93563], ["gellhornracewaydragstrip", 0xc346c9d9], ["mountkalagadownhillmtb", 0x2f4e0ec7], ["hamletbackyardbmx", 0x882791b3],
+    [0x5d16f293, 0x472b6791], ["mudclubairtime", 0xc36ba446], ["mudclubhillclimb", 0xb0084465], ["mudclubswamprun", 0x1374efb3],
+    ["mudclubdragstrip", 0x6b2c8da5]].map(([c, m]) => [HH(c), m]));
+  const MAP_GOLD = 3;
+  /* The race challenges' reward, the red LED headlights, is an entry of the same unlock lists the cheats use (its name is
+     not known). Save Garage 1.69.0 (issue #278, Ischke) found it locked in every save, even with every challenge at gold, so
+     the gold edit alone never gave it; `state | 2` unlocked the headlights on an Xbox and the game kept the bit through its
+     own saves (one player; no PS5 look yet). Raised here only when the edit leaves all 13 challenges at gold, and never added
+     to a save whose lists don't hold it. */
+  const RED_HEADLIGHTS = 0xcbb3299d;
+  function raiseMapMedals(js, challenges) {
+    const want = new Set(challenges.map((c) => RACE_MAP_MEDAL.get(HH(c))).filter((m) => m !== undefined));
+    const S = js.doc().ScriptSaveBlocks || [], i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0xc5c89169);
+    const L = i < 0 ? null : (S[i].$0x24d043f2.$0xc5c89169.$0x45a134ec || {}).$0x0924889d;
+    if (!want.size || !Array.isArray(L)) return 0;
+    const at = [];
+    L.forEach((x, j) => {
+      const key = x && x.$0x6098a50e && typeof x.$0x6098a50e.$data === "string" ? parseInt(x.$0x6098a50e.$data, 16) >>> 0 : null, v = x ? x.$0xf4e53011 : null;
+      if (key !== null && want.has(key) && Number.isInteger(v) && v >= 0 && v < MAP_GOLD) at.push(j);
+    });
+    for (const j of at) { const [kk, s, z] = js.span(["ScriptSaveBlocks", i, "$0x24d043f2", "$0xc5c89169", "$0x45a134ec", "$0x0924889d", j, "$0xf4e53011"]); js.replaceSpan(kk, s, z, enc.encode(String(MAP_GOLD))); }
+    return at.length;
+  }
   const TIERS = ["beginner", "intermediate", "advanced", "master"];
   const SR_RANGES = [["griffin", "3point", TIERS.slice(0, 3)], ["griffin", "hook", TIERS.slice(0, 3)], ["griffin", "loop", TIERS.slice(0, 3)], ["griffin", "compound", TIERS.slice(1)],
     ["griffin", "maze", TIERS.slice(1)], ["griffin", "villa", TIERS.slice(1)], ["rodgers", "alien", TIERS], ["rodgers", "copsandrobbers", TIERS], ["rodgers", "hunting", TIERS],
@@ -2161,13 +2214,18 @@ const G6 = (() => {
     pool: [["opponentsdefeated", "pool", ST_OWNER], "pool", 5], minigolf: [["golfcoursescompleted", 0, ST_OWNER], "golfcoursescompleted", 2],
     drones: [["droneracesroutescompleted", 0, ST_OWNER], "droneracesroutescompleted", 42], bret: [[0xa49f352b, "cs_bret_vogel", ST_OWNER], 0xa49f352b, 15] };
   function actCounter(se, key, n) { const [[b, q, o], pq, total] = ACT[key]; se.add(b, q, o, n); se.put(TP, pq, ST_OWNER, pct32(se.get(b, q, o), total)); return n; }
+  // Raises the line's counter to a recount (never lowers it) and refreshes its percentage. Used where an older version of
+  // this editor may already have counted the same rows (a 3 written as gold), so adding would count them twice.
+  function actRaise(se, key, count) { const [[b, q, o], pq, total] = ACT[key]; if (se.get(b, q, o) < count) se.put(b, q, o, count); se.put(TP, pq, ST_OWNER, pct32(se.get(b, q, o), total)); }
+  // Recount of every medal counter from {"<range>|<tier>": highestmedal}: bronze / silver / gold = courses at >= 2 / 3 / 4,
+  // total = sum of highestmedal - 1 (Save Garage's _medal_counts; equal to all 92 counters of the genuine 100% save).
   function medalCounts(medals) {
     const out = new Map(), bump = (k, v) => out.set(k, (out.get(k) || 0) + v);
     for (const [venue, rng, tier] of SR_COURSES) {
       const m = medals.get(`${rng}|${tier}`);
-      for (const [base, need] of [["shootingrangebronzemedals", 1], ["shootingrangesilvermedals", 2], ["shootingrangegoldmedals", 3]])
+      for (const [base, need] of [["shootingrangebronzemedals", MEDAL.BRONZE], ["shootingrangesilvermedals", MEDAL.SILVER], ["shootingrangegoldmedals", MEDAL.GOLD]])
         for (const k of [[base, 0, rng], [base, tier, venue], [base, 0, venue], [base, 0, ST_OWNER]]) bump(JSON.stringify(k), m >= need ? 1 : 0);
-      for (const k of [["shootingrangetotalmedals", 0, rng], ["shootingrangetotalmedals", tier, venue], ["shootingrangetotalmedals", 0, venue], ["shootingrangetotalmedals", 0, ST_OWNER]]) bump(JSON.stringify(k), Math.min(m, 3));
+      for (const k of [["shootingrangetotalmedals", 0, rng], ["shootingrangetotalmedals", tier, venue], ["shootingrangetotalmedals", 0, venue], ["shootingrangetotalmedals", 0, ST_OWNER]]) bump(JSON.stringify(k), medalsWon(m));
     }
     return out;
   }
@@ -2184,18 +2242,36 @@ const G6 = (() => {
       }
       return actCounter(se, "races", n);
     },
-    racechallenges(se) { let n = 0; for (const c of RACE_CHALLENGES) if (se.get("highestmedal", c) < 3 && pick(c)) { n++; se.put("highestmedal", c, ST_OWNER, 3); } return actCounter(se, "racechallenges", n); },
+    /* Gold is 4 (THE MEDAL SCALE above). numgoldmedals counts the challenges at gold and is raised to that recount, never
+       lowered, so rows an older version left at 3 while counting them gold are not counted twice (Save Garage's rule).
+       The map's own medal rows are raised for the challenges at gold, where the game has made them (raiseMapMedals). */
+    racechallenges(se, js, ctx) {
+      let n = 0; const chosen = [];
+      for (const c of RACE_CHALLENGES) {
+        if (!pick(c)) continue;
+        chosen.push(c);
+        if (se.get("highestmedal", c) < MEDAL.GOLD) { n++; se.put("highestmedal", c, ST_OWNER, MEDAL.GOLD); }
+      }
+      const atGold = (c) => se.get("highestmedal", c, ST_OWNER, 0) >= MEDAL.GOLD;
+      if (n) actRaise(se, "racechallenges", RACE_CHALLENGES.filter(atGold).length);
+      const maps = js ? raiseMapMedals(js, chosen.filter(atGold)) : 0;
+      // the reward for them all, the red LED headlights, is unlocked only once every challenge is at gold (RED_HEADLIGHTS)
+      const lights = js && RACE_CHALLENGES.every(atGold) ? raiseUnlock(js, RED_HEADLIGHTS) : 0;
+      if (ctx) { ctx.mapMedals += maps; ctx.redLights += lights; }
+      return n;
+    },
     shootingranges(se) {
-      const before = new Map(), after = new Map();
+      const after = new Map(); let raised = 0;
       for (const [, rng, tier] of SR_COURSES) {
-        const m = se.get("highestmedal", tier, rng); before.set(`${rng}|${tier}`, m); after.set(`${rng}|${tier}`, Math.max(m, 3));
-        if (m < 3) se.put("highestmedal", tier, rng, 3);
+        const m = se.get("highestmedal", tier, rng); after.set(`${rng}|${tier}`, Math.max(m, MEDAL.GOLD));
+        if (m < MEDAL.GOLD) { se.put("highestmedal", tier, rng, MEDAL.GOLD); raised++; }
         if (!se.get("unlocked", tier, rng)) se.put("unlocked", tier, rng, true);
         if (se.get("timescompleted", tier, rng) < 1) se.put("timescompleted", tier, rng, 1);
       }
-      const r0 = medalCounts(before), r1 = medalCounts(after), goldKey = JSON.stringify(["shootingrangegoldmedals", 0, ST_OWNER]);
-      const goldNew = r1.get(goldKey) - r0.get(goldKey);
-      for (const [k, v] of r1) if (k !== goldKey) { const [b, q, o] = JSON.parse(k); se.add(b, q, o, v - r0.get(k)); }
+      // every medal counter is raised to its recount and never lowered: a game-written save already holds the recount, and
+      // one an older version wrote with gold = 3 is not counted twice
+      const r1 = medalCounts(after), goldKey = JSON.stringify(["shootingrangegoldmedals", 0, ST_OWNER]);
+      for (const [k, v] of r1) if (k !== goldKey) { const [b, q, o] = JSON.parse(k); if (se.get(b, q, o, 0) < v) se.put(b, q, o, v); }
       const nCourses = {};
       for (const [venue, rng] of SR_COURSES) { nCourses[rng] = (nCourses[rng] || 0) + 1; nCourses[venue] = (nCourses[venue] || 0) + 1; }
       for (const [owner, n] of Object.entries(nCourses)) {
@@ -2205,7 +2281,8 @@ const G6 = (() => {
       for (const venue of ["griffin", "rodgers"]) { const n = SR_RANGES.filter((r) => r[0] === venue).length; if (se.get("shootingrangecoursesunlocked", 0, venue) < n) se.put("shootingrangecoursesunlocked", 0, venue, n); }
       for (const [base, n] of [["shootingrangelocationsunlocked", 2], ["shootingrangecoursesunlocked", SR_RANGES.length], ["shootingrangechallengesunlocked", nCourses.griffin + nCourses.rodgers]])
         if (se.get(base) < n) se.put(base, 0, ST_OWNER, n);
-      return actCounter(se, "shootingranges", goldNew);
+      actRaise(se, "shootingranges", r1.get(goldKey));
+      return raised;
     },
     pool(se) { let n = 0; for (const v of POOL_VENUES) if (!se.get(0x68ea5b9f, v) && pick(v)) { n++; se.put(0x68ea5b9f, v, ST_OWNER, true); se.add("gameswon", v, ST_OWNER, 1); } se.add("gameswon", "pool", ST_OWNER, n); se.add("gamesstarted", "pool", ST_OWNER, n); return actCounter(se, "pool", n); },
     minigolf(se) { let n = 0; for (const o of ["frontieradventuregolf", "kinggatoradventuregolf"]) if (!se.get("coursecompleted", 0, o) && pick(o)) { n++; se.put("coursecompleted", 0, o, true); se.add("gamescompleted", "holes18", o, 1); } se.add("gamescompleted", "holes18", ST_OWNER, n); se.add("gamesstarted", "holes18", ST_OWNER, n); return actCounter(se, "minigolf", n); },
@@ -2525,13 +2602,18 @@ const G6 = (() => {
   }
   // Vest (player.py): a character whose six armour parts are all 0/0 and who owns the vest garment gets part 1 = 150/150.
   const VEST = { lucia: "garment_s01_armortorsomilitary_fr1_000_001", jason: "garment_s01_armortorsomilitary_mr1_000_001" };
+  /* The vest is the shop's Body Armor in any of its colours, one model at the same slots (Save Garage 1.57.0 player.VESTS:
+     _001 Black, _002 Earthy Green, _003 Brown, _004 Brown Camo; 1.69.0 adds _005 to _008, the same four colours again,
+     issue #778, which no console has shown yet). A character who owns only a coloured one still has a vest to fill. */
+  const VEST_COLOURS = Object.fromEntries([["lucia", "fr1"], ["jason", "mr1"]].map(([who, body]) =>
+    [who, new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => joaat(`garment_s01_armortorsomilitary_${body}_000_00${n}`) >>> 0))]));
   function vestState(js, who) {
     const L = (js.block(0x9653b39d) || {}).$0x32fe6867; if (!Array.isArray(L)) return "unknown";
     const o = L.find((x) => parseInt(x.$key, 16) >>> 0 === joaat("player_" + who) >>> 0); if (!o || !Array.isArray(o.$0x5e8a4ee1) || o.$0x5e8a4ee1.length !== 6) return "unknown";
     if (o.$0x5e8a4ee1.some((p) => Number(p.$0x45b925e3) || Number(p.$0x9f8e2fa0))) return "worn";
     if (o.$0x65be54f8 === true || o.$0x5e8a4ee1.some((p) => p.$0x8034969a === true)) return "unknown";
     const inv = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).find((x) => x && (x.$0x3e226822 >>> 0) === GUN_INV[who][1]);
-    return inv && arr(inv.$0x9098d12e && inv.$0x9098d12e.$0xbe8e255c).some((x) => Number(x) >>> 0 === joaat(VEST[who]) >>> 0) ? "can_add" : "no_vest";
+    return inv && arr(inv.$0x9098d12e && inv.$0x9098d12e.$0xbe8e255c).some((x) => VEST_COLOURS[who].has(Number(x) >>> 0)) ? "can_add" : "no_vest";
   }
   function addVest(js, who) {
     if (vestState(js, who) !== "can_add") throw new Error(`${who} can't get a vest (${vestState(js, who)})`);
@@ -2553,6 +2635,11 @@ const G6 = (() => {
       return { key, label, of, weight, unit: unit || "", percent: pct, value, shown: of && value !== null ? Math.min(value, of) : value,
         done: pct !== null && pct >= 100, can: !!DOABLE[key] && pct !== null && pct < 100 };
     });
+    // The two medal lines count their gold medals in a counter, but the courses hold the medals themselves: a line an older
+    // version of this editor completed (it wrote 3 = silver and counted it) reads 100% with courses below gold.
+    const below = { racechallenges: RACE_CHALLENGES.filter((c) => se.get("highestmedal", c, ST_OWNER, MEDAL.GOLD) < MEDAL.GOLD).length,
+      shootingranges: SR_COURSES.filter(([, r, t]) => se.get("highestmedal", t, r, MEDAL.GOLD) < MEDAL.GOLD).length };
+    for (const l of lines) if (below[l.key] > 0) l.belowGold = below[l.key];
     return { lines, overall: se.get(TP, 0, ST_OWNER, null), computed: overallOf(se) };
   }
   /* Each checklist line's own items, with what this save says about each (view), and which can be ticked one by one. */
@@ -2566,8 +2653,10 @@ const G6 = (() => {
     else if (key === "hoops") items = Array.from({ length: 100 }, (_, n) => ({ id: n, label: `Hoop ${n + 1} · ${pretty((HOOP_COUNTY[n] || "").replace("basketballhoops", "").replace("county", ""))} County`, done: !!se.get("hoopscored", `basketballhoop${n}`, ST_OWNER, false) }));
     else if (key === "videogames") items = ARCADE_GAMES.map((g) => ({ id: g, label: pretty(g.replace("arcadegame", "")), done: !!se.get("started", 0, g) }));
     else if (key === "races") items = RACE_IDS.map((r, i) => ({ id: r, label: nm(r, `Race ${i + 1}`), done: se.get("raceswon", r) > 0 }));
-    else if (key === "racechallenges") items = RACE_CHALLENGES.map((c, i) => ({ id: c, label: typeof c === "string" ? pretty(c) : nm(c, `Race challenge ${i + 1}`), done: se.get("highestmedal", c) >= 3 }));
-    else if (key === "shootingranges") items = SR_COURSES.map(([v, r, t]) => ({ id: `${r}|${t}`, label: `${pretty(v)} · ${pretty(r.replace(v, "").replace("range", ""))} · ${t}`, done: se.get("highestmedal", t, r) >= 3 }));
+    else if (key === "racechallenges") items = RACE_CHALLENGES.map((c, i) => { const m = se.get("highestmedal", c, ST_OWNER, 0), lower = m < MEDAL.GOLD ? medalName(m) : "";
+      return { id: c, label: (typeof c === "string" ? pretty(c) : nm(c, `Race challenge ${i + 1}`)) + (lower ? ` (${lower})` : ""), done: m >= MEDAL.GOLD }; });
+    else if (key === "shootingranges") items = SR_COURSES.map(([v, r, t]) => { const m = se.get("highestmedal", t, r, 0), lower = m < MEDAL.GOLD ? medalName(m) : "";
+      return { id: `${r}|${t}`, label: `${pretty(v)} · ${pretty(r.replace(v, "").replace("range", ""))} · ${t}${lower ? ` (${lower})` : ""}`, done: m >= MEDAL.GOLD }; });
     else if (key === "pool") items = POOL_VENUES.map((v, i) => ({ id: v, label: typeof v === "string" ? pretty(v.replace("pool", "")) : `Venue ${i + 1}`, done: !!se.get(0x68ea5b9f, v) }));
     else if (key === "minigolf") items = ["frontieradventuregolf", "kinggatoradventuregolf"].map((o) => ({ id: o, label: pretty(o.replace("adventuregolf", " Adventure Golf")), done: !!se.get("coursecompleted", 0, o) }));
     else if (key === "drones") items = DRONE_VENUES.map((v) => ({ id: v, label: `${pretty(v)} · 3 routes`, done: ["routea", "routeb", "routec"].every((r) => se.get("completionstate", r, v)) }));
@@ -2604,7 +2693,7 @@ const G6 = (() => {
     const pick = todo.slice(0, need); complete(js, ["stunts"], { only: { stunts: pick } });
     return { added: pick.length, total: doneNow + pick.length }; }
   function complete(js, keys, opts = {}) {
-    const ch = opts.character === "jason" ? "jason" : "lucia", se = new StatEdit(js), done = [], robs = [];
+    const ch = opts.character === "jason" ? "jason" : "lucia", se = new StatEdit(js), done = [], robs = [], ctx = { mapMedals: 0, redLights: 0 };
     const only = opts.only || null;
     for (const key of keys) {
       if (!DOABLE[key]) throw new Error(`${key} can't be completed yet`);
@@ -2622,13 +2711,14 @@ const G6 = (() => {
       else if (key === "meditation") n = doMeditation(se, ch);
       else if (key === "hoops") n = doHoops(se, js);
       else if (FENCE_LINES[key]) n = doFence(se, key, ch);
-      else n = ACT_DO[key](se);
+      else n = ACT_DO[key](se, js, ctx);
       done.push([key, n]);
     }
     ONLY = only && robs.some((k) => only[k]) ? new Set(robs.flatMap((k) => (only[k] || []).map(String))) : null;
     try { if (robs.length) done.push(["robberies", doRobberies(se, js, robs)]); } finally { ONLY = null; }
     const r = finishEdit(js, se);
     if (keys.includes("cardsets")) r.cardItems = giveCardItems(js, opts.cardsTo || null);
+    r.mapMedals = ctx.mapMedals; r.redLights = ctx.redLights;
     return { done, ...r };
   }
   /* ---------------- map, characters, world ----------------
@@ -2781,9 +2871,14 @@ const G6 = (() => {
     }));
     return n;
   }
-  // Player (player.py): special meter (slot 24), skills (slots 9,10,13,14,15,19,20,35; raise only, up to 99),
+  // Player (player.py): special meter (slot 24), skills (slots 9,10,13,15,19,20,35; raise only, up to 99),
   // criminal profile (float -100..+4) and the pair's relationship (within its script caps, unless locked/disabled).
-  const SKILL_SLOTS = [9, 10, 13, 14, 15, 19, 20, 35];
+  /* Slot 14 is not a skill: it is BodyWeight, the weight look (40 / 60 / 80 / 100 from the body value; see bodyState).
+     Raising it to 99 left the body out of step, and Save Garage's own notes say the game set a raised 14 back from 99 to
+     40 (27 Nov). Slot 29 (the muscle look) is the other body slot. Neither is ever written by a skills edit (aayy-dev's
+     fork of this editor made the same fix). A save that went through the old button (14 at 99) shows "body out of
+     step" and Repair body puts it right. */
+  const SKILL_SLOTS = [9, 10, 13, 15, 19, 20, 35];
   function playerInfo(js) {
     const pc = js.block(0x22a87829); if (!pc) return null;
     const ents = pc.$0xdad204f6 || [];
@@ -3282,7 +3377,7 @@ const G6 = (() => {
   const readyTested = (o) => !!o.tested || o.src === "leonida";
   function readyOutfits(who) {
     return READY.outfits.map((o, n) => ({ n, ...o })).filter((o) => o.who === who).map((o) => ({ n: o.n, id: o.id, name: o.name || o.title || "Outfit",
-      variant: o.variant ? o.variant.replace(/_/g, " ") : "", src: o.src, tested: readyTested(o), kits: o.kits.length, notes: o.notes || [], group: o.group || "",
+      variant: o.variant ? o.variant.replace(/_/g, " ") : "", src: o.src, tested: readyTested(o), kits: o.kits.length, notes: o.notes || [], warn: o.warn || "", group: o.group || "",
       chapter: o.chapter == null ? "" : String(o.chapter), words: (o.descWords || []).slice(0, 3), story: o.kits.filter(([g]) => isStoryGarment(parseInt(g, 16) >>> 0)).length }));
   }
   function setReadyOutfit(js, who, outfitKey, n, wear = false) {
