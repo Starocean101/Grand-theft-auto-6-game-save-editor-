@@ -31,7 +31,8 @@
      "t": "Gear Up",
      "who": "",
      "ids": [
-      "5cb7db5c"
+      "5cb7db5c",
+      "ab5b5242"
      ]
     },
     {
@@ -88,7 +89,8 @@
      "t": "Coming Home",
      "who": "",
      "ids": [
-      "e5a812fe"
+      "e5a812fe",
+      "7e930962"
      ]
     },
     {
@@ -144,7 +146,8 @@
      "t": "Tourist Trap",
      "who": "",
      "ids": [
-      "bbbbebf6"
+      "bbbbebf6",
+      "c943252b"
      ]
     },
     {
@@ -254,7 +257,8 @@
      "t": "Checking Out",
      "who": "",
      "ids": [
-      "23bf8778"
+      "23bf8778",
+      "e0f59574"
      ]
     }
    ]
@@ -608,7 +612,9 @@
      "t": "Fully Catered",
      "who": "",
      "ids": [
-      "af46f8c6"
+      "af46f8c6",
+      "36e707dc",
+      "a28a5f4d"
      ]
     },
     {
@@ -622,7 +628,8 @@
      "t": "VCIA Takedown",
      "who": "",
      "ids": [
-      "360a9f27"
+      "360a9f27",
+      "6c107a05"
      ]
     },
     {
@@ -1072,7 +1079,14 @@
   "cc35fe30": "Skunk Apeology 101",
   "512baeb5": "Quit Your Job, Sell Your House",
   "1ad63200": "See You Again",
-  "d30cf4ae": "Crosstown Traffic"
+  "d30cf4ae": "Crosstown Traffic",
+  "c943252b": "Tourist Trap",
+  "7e930962": "Coming Home",
+  "ab5b5242": "Gear Up",
+  "e0f59574": "Checking Out",
+  "6c107a05": "VCIA Takedown",
+  "36e707dc": "Fully Catered",
+  "a28a5f4d": "Fully Catered"
  },
  "kinds": {
   "8913a1db": 2,
@@ -1411,6 +1425,13 @@
   "5fba7155": 2,
   "63fbdba0": 2,
   "67ea0c41": 2,
-  "7606c959": 2
+  "7606c959": 2,
+  "c943252b": 1,
+  "7e930962": 1,
+  "ab5b5242": 1,
+  "e0f59574": 1,
+  "6c107a05": 1,
+  "36e707dc": 1,
+  "a28a5f4d": 1
  }
 }

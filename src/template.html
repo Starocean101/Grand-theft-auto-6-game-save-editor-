@@ -360,6 +360,7 @@ details.sn summary{cursor:pointer;list-style:none}details.sn summary::-webkit-de
 <script type="application/json" id="paintjobs">/*PAINTJOBS*/</script>
 <script type="application/json" id="policevariants">/*POLICEV*/</script>
 <script type="application/json" id="missionsdata">/*MISSIONS*/</script>
+<script type="application/json" id="switchdata">/*SWITCHES*/</script>
 <script type="application/json" id="carditemsdata">/*CARDITEMS*/</script>
 <script type="application/json" id="recwordsdata">/*RECWORDS*/</script>
 <script type="application/json" id="standouts">/*STANDOUTS*/</script>
@@ -379,6 +380,7 @@ G6.setCheats(JSON.parse($("#cheatdata").textContent));
 G6.setBuilds(JSON.parse($("#builddata").textContent));
 try { G6.setPoliceVariants(JSON.parse($("#policevariants").textContent)); } catch (e) {}
 try { G6.setMissions(JSON.parse($("#missionsdata").textContent)); } catch (e) {}
+try { G6.setSwitches(JSON.parse($("#switchdata").textContent)); } catch (e) {}
 try { G6.setCardItems(JSON.parse($("#carditemsdata").textContent)); } catch (e) {}
 try { G6.setRecordWordsData(JSON.parse($("#recwordsdata").textContent)); } catch (e) {}
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
@@ -408,7 +410,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["missions", "Missions"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["missions", "Missions"], ["switches", "Switches"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [], gsPage: "", undo: [], shop: null, vq: "" };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -718,6 +720,38 @@ ${det("o", "Optional tasks and errands (named)", `${M.optional.length} done`, M.
 ${det("s", "Side missions", `${T.sideDone} / ${T.side}`, `<ul class="mlist">${M.side.map(row).join("")}</ul><p class="dim" style="padding:0 14px 12px;font-size:13px">Some of these IDs are only a best guess, so "Not yet" may be wrong.</p>`)}
 ${det("n", "Done but not named yet", `${M.unnamed.length}`, M.unnamed.length ? `<p class="hint" style="padding:0 14px">Each is a finished mission or task whose name we don't know yet. Do one, save, and send the save, and its new entry gets the name (that's how Clock In was named).</p><ul class="mlist">${M.unnamed.map((m) => `<li><span class="nm mono">${m.id}</span><span class="st done">${m.type === 1 ? "Story" : m.type === 3 ? "Finale" : "Optional"}</span></li>`).join("")}</ul>` : '<p class="dim" style="padding:0 14px 12px">Every finished entry has a name.</p>')}
 <p class="dim" style="font-size:13px;margin-top:12px">Titles: NotHGM's gta6-hash-database and the game's text. Chapter lists: public GTA 6 mission guides. "Done (chapter finished)" means the guides list it in a chapter this save has finished, though its ID isn't known; "Can't tell" is a mission of the current chapter with no known ID.</p></section>`;
+}
+/* World switches: every content tag the game knows, story ones by chapter, the rest by the game's own group. Look only. */
+function pSwitches(js) {
+  const W = G6.switches(js);
+  if (!W) return `<section class="card"><h2>World switches</h2><p class="hint">This save has no switch list (a Player or settings file, not a story save).</p></section>`;
+  const now = G6.gameClock(js), open = S.mOpen || (S.mOpen = new Set()), q = (S.swQ || "").trim().toLowerCase(), only = !!S.swOn, spoil = !!S.swSpoil;
+  if (!S.swSeen) { S.swSeen = true; open.add("sw-c" + W.cur); }
+  const hide = (x) => !spoil && !x.on && (x.ch > W.cur || (!x.ch && !!x.name && /^flow/.test(x.name)));
+  const hit = (x) => (!only || x.on) && (!q || x.code.includes(q.replace(/^0x/, "")) || (!hide(x) && (x.name + " " + x.label + " " + x.mission).toLowerCase().includes(q)));
+  const left = (t) => { if (!t) return ""; if (!now) return "has a timer"; const h = (t - now) / 3600; return h <= 0 ? "timer ran out" : h < 1 ? "under an hour left" : `${Math.round(h)} game hour${Math.round(h) === 1 ? "" : "s"} left`; };
+  const row = (x) => { const h = hide(x), m = !h && x.mission ? `${esc(x.mission)}: ` : "";
+    return `<li><span class="nm">${h ? '<span class="dim">Hidden: later in the story</span>' : x.name ? m + esc(x.label) : '<span class="dim">Name not known</span>'}${x.until ? ` <span class="chip">${left(x.until)}</span>` : ""}<br><span class="who mono">${x.name && !h ? esc(x.name) + " · " : ""}${x.code}</span>${x.name && !h && !x.sure ? ' <span class="who">· likely</span>' : ""}</span><span class="st ${x.on ? "done" : "no"}">${x.on ? "On" : "Off"}</span></li>`; };
+  const det = (key, title, sub, body) => `<details class="mch" data-mkey="sw-${key}"${q || open.has("sw-" + key) ? " open" : ""}><summary><span class="t">${title}</span><span class="dim">${sub}</span></summary>${body}</details>`;
+  const ul = (l) => `<ul class="mlist">${l.map(row).join("")}</ul>`;
+  const codes = (l) => (l.length ? `<details class="sn" style="padding:0 14px 12px"><summary>${l.length.toLocaleString("en-US")} more that are off and have no name</summary><p class="mono dim" style="font-size:12px;overflow-wrap:anywhere">${l.map((x) => x.code).join(" ")}</p></details>` : "");
+  const sect = (key, title, all, on, chip) => { const L = all.filter(hit), show = L.filter((x) => x.on || x.name || q), rest = L.filter((x) => !show.includes(x)); if (!L.length) return "";
+    return det(key, title + (chip || ""), `${on} on / ${all.length.toLocaleString("en-US")}`, (show.length ? ul(show.sort((a, b) => (key[0] === "c" ? 0 : b.on - a.on || (b.name ? 1 : 0) - (a.name ? 1 : 0)))) : "") + codes(rest)); };
+  const inCh = new Set(W.chapters.flatMap((c) => c.list.map((x) => x.code)));
+  const ch = W.chapters.map((c) => sect("c" + c.n, c.later && !spoil ? `Chapter ${c.n}` : `Chapter ${c.n}: ${esc(c.name)}`, c.list, c.on, c.current ? ' <span class="chip t">You are here</span>' : "")).join("");
+  const gs = W.groups.map((g) => { const l = g.list.filter((x) => !inCh.has(x.code)); return { g, l, on: l.filter((x) => x.on).length }; });
+  const story = gs.find((x) => x.g.name === "Story"), other = gs.filter((x) => x !== story);
+  const none = !ch && !gs.some((x) => x.l.some(hit)) && !W.strays.some(hit);
+  return `<section class="card"><h2>World switches</h2>
+<p class="hint">The game turns these on and off as the story and the world change: where home is, whether Key Lento is locked down, which places are active. The game has ${W.total.toLocaleString("en-US")} of them, and this save has ${W.on} on. <b>Look only:</b> nothing here can be changed yet, because flipping one doesn't finish its mission and could break the story.</p>
+<div class="mtiles"><div class="mtile"><span style="font-weight:600">On in this save</span><b>${W.on}</b></div><div class="mtile"><span style="font-weight:600">On, with a name</span><b>${W.onNamed}<span class="dim" style="font-size:18px">/${W.on}</span></b></div><div class="mtile"><span style="font-weight:600">Chapter</span><b>${W.cur || "?"}</b></div></div>
+<div class="tools"><input id="swq" type="search" aria-label="Search switches" value="${esc(S.swQ || "")}" placeholder="Search: a mission, a word or a code" autocomplete="off"></div>
+<label class="check"><input type="checkbox" id="swon"${only ? " checked" : ""}> Only show the ones that are on</label>
+<label class="check"><input type="checkbox" id="swspoil"${spoil ? " checked" : ""}> Show names from later in the story (spoilers)</label>
+<h3 style="margin-top:18px">Story, by chapter</h3>${ch}${story ? sect("story", "Story, chapter not known", story.l, story.on) : ""}
+<h3 style="margin-top:18px">Everything else, by the game's own group</h3>${other.map(({ g, l, on }) => sect("g" + g.id, g.name ? esc(g.name) : `Group <span class="mono">${g.id}</span>`, l, on)).join("")}${W.strays.length ? sect("stray", "On here, but not in the game's list", W.strays, W.strays.length) : ""}
+${none ? '<p class="dim">Nothing matches.</p>' : ""}
+<p class="hint" style="margin-top:12px">"Likely" means the code matches the name exactly, but we haven't seen it change in a save yet.</p></section>`;
 }
 function pMissions(js) { return pMissionsList(js) + encCard(js); }
 function encCard(js) {
@@ -1270,7 +1304,7 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), missions: () => pMissions(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), missions: () => pMissions(js), switches: () => pSwitches(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
   try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); if (S.tab === "vehicles") { filterCars(); filterShop(); } }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -1442,6 +1476,8 @@ document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
   if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
+  else if (t.id === "swon") { S.swOn = t.checked; panel(); }
+  else if (t.id === "swspoil") { S.swSpoil = t.checked; panel(); }
   else if (t.id === "keeparmour") { try { localStorage.setItem(ARMOUR_KEY, t.checked ? "1" : "0"); } catch (e) {} note(t.checked ? "Bulletproof cars will be re-armoured when a save opens" : "Armour is left as the game saved it", "good"); }
   else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
@@ -1469,6 +1505,7 @@ document.addEventListener("input", (ev) => {
   if (ev.target.id === "amount") preview();
   else if (ev.target.id === "vq") { S.vq = ev.target.value; filterCars(); }
   else if (ev.target.id === "shopq") { S.shop.q = ev.target.value; filterShop(); }
+  else if (ev.target.id === "swq") { S.swQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(() => { if (S.tab !== "switches") return; const at = ev.target.selectionStart; panel(); const n = $("#swq"); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 200); }
   else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
 });
 document.addEventListener("submit", (ev) => {

@@ -33,6 +33,7 @@ Always keep your original zip as a backup.
 | **Stats** | The game's own **Stats** pages with its names, order and totals (distances, times and money shown as the game shows them), editable; progress toward the money trophies; plus the raw stats tables. |
 | **Cheats** | Unlock the 62 story cheats (Super Jump's unlock isn't tested yet). Works on a PS5 in a Chapter 1 save. |
 | **Missions** | Read-only list of what the save has finished, from the game's completion list: story missions in a drop-down for each chapter, optional tasks, side missions, and finished entries we can't name yet. 100 of the 101 story entries are named. Also **brings back street encounters** the game has locked for good (experimental; tested with the VR guy on a PS5 and the Dumpster Lawyer on an Xbox). |
+| **Switches** | Look-only list of the game's 2,143 world switches (content tags): the story ones by chapter, the rest by the game's own group, with what's on in your save, any timer that's running, and a search. 188 have a name so far. Names from later chapters stay hidden unless you ask for them. |
 | **Find & set** | Search any value in the save and change it, with type and range checks. |
 | **Settings** | The game's settings file. |
 

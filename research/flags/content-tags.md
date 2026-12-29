@@ -1,6 +1,6 @@
 # Content tags: the game's world switches
 
-StarOcean101's PS5 saves, rewritten 29 December 2026 from the saves themselves (an earlier unpublished draft was lost). Nothing here is used by the editor yet.
+StarOcean101's PS5 saves, rewritten 29 December 2026 from the saves themselves (an earlier unpublished draft was lost). The editor's Switches tab shows these (look only).
 
 ## How it works
 
@@ -84,7 +84,16 @@ Section `0x3000010d` (CodeSaveBlocks 20), list `0x348d4be2` `achievementssp`: 54
 
 Enterprises Data entry for the place (`compoundkoltbowlingalley` = `ab25ee93`): Status 50, `09dc9dac` 0, Engaged, Attacked, Robbed and Recovery times 0, Cooldown and Restock times one minute before the save's clock, `716d040c` 0, VisitMemory 0, and its CooldownGroups expiry 0. Changing only the timer was not enough.
 
-## Unnamed tags (128)
+## Update, 29 December: the game's own registry
+
+- `data.rpf` holds a registry of **2,143** tags: code, a number and a group code. 172 of the 173 tags seen in our saves are in it (`99a53e04` isn't). The full list with groups is `data/switches.json`.
+- Groups with a known name: Flow (story, 783), Enterprise (206), Ambient (171), Section (42), Bank heist (15), District (5), Gang, Power grid, Selection. 525 have no group.
+- Seven more names for tags in our saves: `10d0811a` `flowbillionairefunopen`, `c2e0f641` `flowcaldespawned`, `3e7a251e` `flowmoteldrivetotownopen`, `543e347c` `flowmoteldrivetotowncomplete`, `4a9c014f` `flowbriancleanupaftermath`, `2249a5a0` `activitybasketballunlocked`, `56018c90` `metaldetectortutorialcomplete`. The first five also fit when they changed; the last two are hash and pattern only.
+- 188 names in all. Most are `flow` + mission script + `complete`, `start`, `open` or `aftermath`, or `enterprise` + place + `active`. They are in `data/switches.json` with a grade: 1 = also seen to fit in our saves, 0 = the hash and the pattern match only. **Spoilers:** the file names later missions.
+- `common.rpf` has the game's mission list in story order with chapters. Several missions have more than one entry, which is why Tourist Trap could show as not done: `BIL_PICK_DAY_TIME_START` is `bbbbebf6` and `BIL_PICK_NIGHT_TIME_START` is `c943252b`. Either one now counts.
+- Read from StarOcean101's own console. No game files are in this repo.
+
+## Unnamed tags at the time of the first list, seven of them named above
 
 | Code | Saves | Code | Saves | Code | Saves |
 |---|---|---|---|---|---|

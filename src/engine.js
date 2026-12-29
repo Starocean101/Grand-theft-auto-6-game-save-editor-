@@ -199,7 +199,14 @@ const G6 = (() => {
       if (path[0] === "ScriptSaveBlocks") return this.ncode + path[1];
       throw new Error("path must start with CodeSaveBlocks or ScriptSaveBlocks");
     }
+    /* Where a value sits in the file. Kept until the file changes: the Vehicles tab asks for the same inventory columns
+       for every car, and finding them again each time took half a minute with 30 cars. */
     span(path) {
+      if (this._spanBuf !== this.buf) { this._spanBuf = this.buf; this._spans = new Map(); } // every edit makes a new buffer
+      const id = path.join("\u0000"), hit = this._spans.get(id); if (hit) return hit.slice();
+      const r = this.findSpan(path); this._spans.set(id, r); return r.slice();
+    }
+    findSpan(path) {
       const k = this.entryOf(path), [, , , off, ln] = this.entries[k];
       const [s, e] = locate(this.buf, off, path.slice(2));
       if (!(off <= s && s < e && e <= off + ln)) throw new Error("value outside its block");
@@ -1594,6 +1601,27 @@ const G6 = (() => {
     const F = js.tokens(pF), E = js.tokens(pE); if (F.length !== E.length) throw new Error("the encounter cooldowns aren't laid out as expected");
     let n = 0; F.forEach((f, i) => { if (want.has(Number(f) >>> 0) && (Number(E[i]) >>> 0) === ENC_NEVER) { E[i] = "0"; n++; } });
     if (n) js.setTokens(pE, E); return n; }
+  /* World switches ("content tags"), read-only. The game's registry has 2,143 of them (data/switches.json: code, group,
+     and a name where joaat matches one); a save lists only the ones that are on, in ContentTags 8496351d >
+     ActiveContentTags 87fcfc4b: TagId $0x964561c1 and an expiry $0xc4a17a2d (game clock seconds, 0 = no end). */
+  let SWITCHES = { groups: [], named: {} };
+  function setSwitches(d) { if (d && Array.isArray(d.groups)) SWITCHES = d; }
+  function gameClock(js) { const b = js.block(0x765fb4e3); if (!b) return 0; // SimpleVariables; the month counts from 0
+    const v = [b.$0x9ebbbabf, b.$0xbb64a995, b.$0xdbcb068b, b.$0xc8893d05, b.$0xfb8c5018, b.$0xae65d6cb].map(Number); return v.every(Number.isFinite) ? Date.UTC(...v) / 1000 : 0; }
+  function activeTags(js) { const b = js.block(0x8496351d), L = b && b.$0x87fcfc4b; if (!Array.isArray(L)) return null;
+    const m = new Map(); for (const x of L) { const id = idOf(x && x.$0x964561c1); if (id !== null) m.set(hex8(id).slice(2), Number(x.$0xc4a17a2d) || 0); } return m; }
+  function switches(js) {
+    const on = activeTags(js); if (!on) return null;
+    const cur = [5, 4, 3, 2, 1].find((n) => on.has(hex8(joaat("flowchapter" + n) >>> 0).slice(2))) || (storyChapter(js) || {}).cur || 0, seen = new Set();
+    const item = (h) => { const n = SWITCHES.named[h]; seen.add(h); return { code: h, on: on.has(h), until: on.get(h) || 0, name: n ? n[0] : "", label: n ? n[1] : "", ch: n ? n[2] : 0, mission: n ? n[3] : "", sure: !!(n && n[4]) }; };
+    const groups = SWITCHES.groups.map((g) => { const list = g.codes.split(" ").map(item); return { id: g.id, name: g.name, list, on: list.filter((x) => x.on).length }; });
+    const order = Object.keys(SWITCHES.named);
+    // named story switches sit with their chapter even when the game keeps them in another group (Jason's house repairs)
+    const all = new Map(); groups.forEach((g) => g.list.forEach((x) => all.set(x.code, x)));
+    order.forEach((h) => { if (!all.has(h)) all.set(h, item(h)); });
+    const chapters = [1, 2, 3, 4, 5].map((n) => { const list = order.map((h) => all.get(h)).filter((x) => x.ch === n); return { n, name: (MISSIONS.chapterNames || {})[n] || "", current: n === cur, later: cur > 0 && n > cur, list, on: list.filter((x) => x.on).length }; });
+    const strays = [...on.keys()].filter((h) => !seen.has(h)).map(item); // on in this save but not in the game's list
+    return { cur, total: groups.reduce((a, g) => a + g.list.length, 0), on: on.size, named: order.length, onNamed: [...on.keys()].filter((h) => SWITCHES.named[h]).length, chapters, groups, strays }; }
   function missions(js) {
     const E = completionEntries(js); if (!E) return null;
     const done = new Map(E.map((e) => [hex8(e.id).slice(2), e.type])), ch = storyChapter(js), cur = ch ? ch.cur : 0;
@@ -3613,7 +3641,7 @@ const G6 = (() => {
     return entry.packed ? asavCodec().encrypt(data, entry.packed, progress) : data;
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    setSwitches, switches, gameClock, readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
     setMissions, missions, armourLost, withRecordParts, writeRecord, copiedVersion, setRecordWordsData, carLooks, setCarLight, setChromeRims, setRollCoal, setCarAddon, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, moveCardItems, unlockStates, carWords, carWear, setCarWear, WEAR_LEVELS, carFuel, setCarFuel, removeVehicle, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
