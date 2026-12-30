@@ -1667,7 +1667,19 @@ const G6 = (() => {
         side: side.length, sideDone: side.filter((m) => m.state === "done").length, unnamed: unnamed.length } };
   }
   function flowPath(js) { const p = scriptPath(js, 0xd9851844); return p ? p.concat("$0xb1c573d9") : null; }
-  function storyFixes(js) {
+  /* Wyman's $1,500 that BuckMe won't take (Save Garage 1.70.0 engine/wymanpay.py, #889, Lx152-G4 on a PS5 Pro: all five cars came
+     this way, once per car). Two entries of the unlock lists per car; he has asked (enabled) and it isn't paid: the paid one gets
+     the unlocked bit. No money moves. */
+  const WYMAN_CARS = { transgressor: "Transgressor", riata_classic: "Riata Classic", mamba_gt: "Mamba GT", kit_car: "Kit Car", deviant: "Deviant" };
+  function wymanPay(js) {
+    let U; try { U = unlockStates(js); } catch (e) { return null; }
+    const id = (c, w) => joaat(`unlock_flow_story000_wyman_${c}_payment_${w}`) >>> 0, cars = Object.keys(WYMAN_CARS);
+    if (!cars.every((c) => U.has(id(c, "enabled")) && U.has(id(c, "paid")))) return { state: "unknown", owed: [], ids: [] };
+    const asked = cars.filter((c) => U.get(id(c, "enabled")).state & 2), owed = asked.filter((c) => !(U.get(id(c, "paid")).state & 2));
+    return { state: owed.length ? "stuck" : asked.length ? "done" : "not_reached", owed: owed.map((c) => WYMAN_CARS[c]), ids: owed.map((c) => id(c, "paid")) };
+  }
+  function storyFixes(js) { const w = wymanPay(js); return raulFix(js).concat(w ? [{ key: "wymanPay", name: "BuckMe won't take Wyman's $1,500", state: w.state, canFix: w.state === "stuck", cars: w.owed }] : []); }
+  function raulFix(js) {
     const fp = flowPath(js); if (!fp) return [];
     const F = fp.reduce((o, k) => o[k], js.doc()), C = F.$0xaabfe8db, N = F.$0xe528edb8; if (!Array.isArray(C) || !Array.isArray(N)) return [];
     const inC = C.filter((x) => x.$0xe30a73b2 === RAUL.flow).length, inN = N.filter((x) => x.$0xe30a73b2 === RAUL.flow).length;
@@ -1679,6 +1691,7 @@ const G6 = (() => {
     return [{ key: "raulCall", name: "Raul won't call Lucia (Chapter 4)", state, canFix: state === "stuck", flow, photoShoot: rec ? rec.has(RAUL.photo) : null }]; }
   function applyStoryFix(js, key) {
     const f = storyFixes(js).find((x) => x.key === key); if (!f) throw new Error("unknown story fix");
+    if (key === "wymanPay") { const w = wymanPay(js); if (!w || w.state !== "stuck") throw new Error("Wyman isn't waiting for money in this save"); let n = 0; for (const id of w.ids) n += raiseUnlock(js, id); return `Wyman's money marked as paid: ${w.owed.join(", ")} (${n})`; }
     if (f.state === "armed") return "already waiting for Raul's call"; if (!f.canFix) throw new Error(`not for this save (${f.state.replace("_", " ")})`);
     const fp = flowPath(js), F = () => fp.reduce((o, k) => o[k], js.doc());
     const ni = F().$0xe528edb8.findIndex((x) => x.$0xe30a73b2 === RAUL.flow), nodes = F().$0xe528edb8;
@@ -2375,7 +2388,7 @@ const G6 = (() => {
     return d;
   }
   // Robberies (robberies.py): Discovery FlagState bits per location and the fully-hit counters.
-  const ROB_LOCS = [["f11a988d","fleeca",1],["7766a407","fleeca",0],["2b180578","fleeca",0],["6f955edd","fleeca",1],["0c2f516b","fleeca",1],["22c7ce5a","fleeca",0],["b23735cd","fleeca",1],["1566072a","fleeca",1],["7e8e1a62","lombank",1],["c55cca6c","lombank",1],["1dcac6d7","lombank",0],["4e0ef11d","lombank",1],["e9f95df9","lombank",1],["9daaa2f6","lombank",0],["a1eac464","shorefront",0],["07b6e194","shorefront",0],["03aa7058","shorefront",1],["e5ca5fc6","shorefront",0],["2b79e9b6","shorefront",0],["ed362a35","shorefront",0],["a973392d","otherbank",1],["9b0e2588","otherbank",1],["b0246bc1","payday",0],["d5b94534","payday",0],["edde6d45","payday",0],["bf67d280","payday",0],["0f8eecb0","payday",0],["f81da5ed","payday",0],["c3119f9e","payday",0],["becb39d8","jewelry",0],["58cf004b","jewelry",0],["0179139d","jewelry",0],["ffb6d4a4","jewelry",0],["89602855","jewelry",0],["47cc4c94","jewelry",0],["cbac4a98","jewelry",0],["b349f375","jewelry",0],["16ac21b3","jewelry",0],["32ebec61","jewelry",0],["66a032cd","jewelry",0],["caa6518e","jewelry",0],["bc9492c2","jewelry",0],["6a9ef610","jewelry",0],["f9dbbf07","jewelry",0],["428c8127","jewelry",0],["827f773c","jewelry",0],["df2db5c7","jewelry",0],["a392952e","jewelry",0],["f96c2437","jewelry",0],["623f0093","pawn",0],["b57115fe","pawn",0],["76ec4459","pawn",0],["37e744ca","pawn",0],["2d638f9a","pawn",0],["e5454bee","pawn",0],["d28cd5fa","pawn",0],["b2660dd9","pawn",0],["21d99007","pawn",0],["e88ce2b2","pawn",0],["77f44c32","pawn",0],["3f25767f","pawn",0],["20d8b5db","pawn",0],["ffe1c6ce","pawn",0],["4d08abbc","pawn",0],["59124834","convenience",0],["e60a0b3d","convenience",0],["0bab32ce","convenience",0],["45bb24f9","convenience",0],["31211e9a","convenience",0],["aee411c4","convenience",0],["02ac6134","convenience",0],["6b1d9c99","convenience",0],["ffb926cb","convenience",0],["cb1a5297","convenience",0],["b250c982","convenience",0],["2b95adf0","convenience",0],["faec63b5","convenience",0],["779f8d42","convenience",0],["b1b87b00","convenience",0],["f2f92fff","convenience",0],["d62ec2ce","convenience",0],["22a6e5a1","convenience",0],["d146b65b","convenience",0],["d8e7cb0b","convenience",0],["69fddb54","convenience",0],["90c3765c","convenience",0],["9adfda57","convenience",0],["975d27c5","convenience",0],["d55baccd","convenience",0],["4ce53748","convenience",0],["c79987f5","convenience",0],["63149819","convenience",0],["4647837b","convenience",0],["9b4c698d","convenience",0],["6f2e2636","convenience",0],["5ff9fcd3","convenience",0],["9d630954","convenience",0],["7f6f79ad","convenience",0],["440c291e","convenience",0],["4b7f9792","convenience",0],["a8f78a48","convenience",0],["59e19801","convenience",0],["c7abe44a","convenience",0],["deaf37ba","convenience",0],["79eca914","convenience",0],["d9e40fe7","convenience",0],["590f5f17","convenience",0],["aa369fcc","convenience",0],["b4138891","convenience",0],["2e364eaa","convenience",0],["863e76c7","convenience",0],["ef5c3bd1","convenience",0],["73d254b9","convenience",0],["aa24df40","convenience",0],["76e8aa7a","convenience",0],["65689e79","convenience",0],["59e0db98","convenience",0],["f3c726b7","convenience",0],["7563e914","convenience",0],["cf3fa435","convenience",0],["1bbcb6f3","convenience",0],["ba991f38","convenience",0],["1d4eb308","convenience",0],["b36c8845","convenience",0],["16942e4a","convenience",0],["d1c33c01","convenience",0],["242b298c","convenience",0],["83fed7a1","convenience",0],["8c147a96","convenience",0],["d6034104","convenience",0],["5dbc7382","convenience",0],["ec919f83","convenience",0],["dfb782a4","convenience",0],["16703b0b","convenience",0],["cbcf59dd","convenience",0],["ed282625","convenience",0],["e84c867e","liquor",0],["c36b9e22","liquor",0],["ada38d42","liquor",0],["66766cdb","liquor",0],["7927fc97","liquor",0],["7ce0aade","liquor",0],["03040242","liquor",0],["74b5f13b","liquor",0],["a6bc8c2f","liquor",0],["d51cefaa","liquor",0],["6f11c9d9","liquor",0],["75489175","liquor",0],["d8d1e843","liquor",0]];
+  const ROB_LOCS = [["f11a988d","fleeca",1],["7766a407","fleeca",0],["2b180578","fleeca",0],["6f955edd","fleeca",1],["0c2f516b","fleeca",1],["22c7ce5a","fleeca",0],["b23735cd","fleeca",1],["1566072a","fleeca",1],["7e8e1a62","lombank",1],["c55cca6c","lombank",1],["1dcac6d7","lombank",0],["4e0ef11d","lombank",1],["e9f95df9","lombank",1],["9daaa2f6","lombank",0],["a1eac464","shorefront",0],["07b6e194","shorefront",0],["03aa7058","shorefront",1],["e5ca5fc6","shorefront",0],["2b79e9b6","shorefront",0],["ed362a35","shorefront",0],["a973392d","otherbank",1],["9b0e2588","otherbank",1],["b0246bc1","payday",0],["d5b94534","payday",0],["edde6d45","payday",0],["bf67d280","payday",0],["0f8eecb0","payday",0],["f81da5ed","payday",0],["c3119f9e","payday",0],["becb39d8","jewelry",0],["58cf004b","jewelry",0],["0179139d","jewelry",0],["ffb6d4a4","jewelry",0],["89602855","jewelry",0],["47cc4c94","jewelry",0],["cbac4a98","jewelry",0],["b349f375","jewelry",0],["16ac21b3","jewelry",0],["32ebec61","jewelry",0],["66a032cd","jewelry",0],["caa6518e","jewelry",0],["bc9492c2","jewelry",0],["6a9ef610","jewelry",0],["f9dbbf07","jewelry",0],["428c8127","jewelry",0],["827f773c","jewelry",0],["df2db5c7","jewelry",0],["a392952e","jewelry",0],["f96c2437","jewelry",0],["623f0093","pawn",0],["b57115fe","pawn",0],["76ec4459","pawn",0],["37e744ca","pawn",0],["2d638f9a","pawn",0],["e5454bee","pawn",0],["d28cd5fa","pawn",0],["b2660dd9","pawn",0],["21d99007","pawn",0],["e88ce2b2","pawn",0],["77f44c32","pawn",0],["3f25767f","pawn",0],["20d8b5db","pawn",0],["ffe1c6ce","pawn",0],["4d08abbc","pawn",0],["59124834","convenience",0],["e60a0b3d","convenience",0],["0bab32ce","convenience",0],["45bb24f9","convenience",0],["31211e9a","convenience",0],["aee411c4","convenience",0],["02ac6134","convenience",0],["6b1d9c99","convenience",0],["ffb926cb","convenience",0],["cb1a5297","convenience",0],["b250c982","convenience",0],["2b95adf0","convenience",0],["faec63b5","convenience",0],["779f8d42","convenience",0],["b1b87b00","convenience",0],["f2f92fff","convenience",0],["d62ec2ce","convenience",0],["22a6e5a1","convenience",0],["d146b65b","convenience",0],["d8e7cb0b","convenience",0],["69fddb54","convenience",0],["90c3765c","convenience",0],["9adfda57","convenience",0],["975d27c5","convenience",0],["d55baccd","convenience",0],["4ce53748","convenience",0],["c79987f5","convenience",0],["63149819","convenience",0],["4647837b","convenience",0],["9b4c698d","convenience",0],["6f2e2636","convenience",0],["5ff9fcd3","convenience",0],["9d630954","convenience",0],["7f6f79ad","convenience",0],["440c291e","convenience",0],["4b7f9792","convenience",0],["a8f78a48","convenience",0],["59e19801","convenience",0],["c7abe44a","convenience",0],["deaf37ba","convenience",0],["79eca914","convenience",0],["d9e40fe7","convenience",0],["590f5f17","convenience",0],["aa369fcc","convenience",0],["b4138891","convenience",0],["2e364eaa","convenience",0],["863e76c7","convenience",0],["ef5c3bd1","convenience",0],["73d254b9","convenience",0],["aa24df40","convenience",0],["76e8aa7a","convenience",0],["65689e79","convenience",0],["59e0db98","convenience",0],["f3c726b7","convenience",0],["7563e914","convenience",0],["cf3fa435","convenience",0],["1bbcb6f3","convenience",0],["ba991f38","convenience",0],["1d4eb308","convenience",0],["b36c8845","convenience",0],["16942e4a","convenience",0],["d1c33c01","convenience",0],["242b298c","convenience",0],["83fed7a1","convenience",0],["8c147a96","convenience",0],["d6034104","convenience",0],["5dbc7382","convenience",0],["ec919f83","convenience",0],["dfb782a4","convenience",0],["16703b0b","convenience",0],["cbcf59dd","liquor",0],["ed282625","convenience",0],["e84c867e","liquor",0],["c36b9e22","liquor",0],["ada38d42","liquor",0],["66766cdb","liquor",0],["7927fc97","liquor",0],["7ce0aade","liquor",0],["03040242","liquor",0],["74b5f13b","liquor",0],["a6bc8c2f","liquor",0],["d51cefaa","liquor",0],["6f11c9d9","liquor",0],["75489175","liquor",0],["d8d1e843","liquor",0]];
   const ROB_TYPES = { fleeca: ["fleecabanklocations", "bankrobbery"], lombank: ["lombankbankrobberylocations", "bankrobbery"], shorefront: ["shorefrontbankrobberylocations", "bankrobbery"],
     otherbank: ["otherbankrobberylocations", "bankrobbery"], payday: ["paydayloanrobberylocations", "paydayloanrobbery"], jewelry: ["jewelrystorerobberylocations", "smashngrabsrobbery"],
     pawn: ["pawnstorerobberylocations", "smashngrabsrobbery"], convenience: ["conveniencestorerobberylocations", "holdupsrobbery"], liquor: ["liquorstorerobberylocations", "holdupsrobbery"] };
@@ -2388,6 +2401,10 @@ const G6 = (() => {
     const P = ["CodeSaveBlocks", k, K.WRAP, "$0x940e954d", "$0xe7c7e525"], idx = new Map();
     D.$0xe7c7e525.forEach((e, i) => idx.set(parseInt(e.$0xacec22be.$data, 16) >>> 0, [i, Number(e.$0x56df0684)]));
     const types = new Set(); lines.forEach((l) => ROB_LINES[l][3].forEach((t) => types.add(t)));
+    /* Stick ups count convenience stores, liquor stores and fast food (Save Garage 1.70.0 robberies.py). "Complete" marks the
+       convenience stores, which are enough for the line; a liquor store only when it is ticked. Fast food is only read:
+       the value the game writes for a finished one isn't known. */
+    if (lines.includes("stickups") && ONLY) types.add("liquor");
     const want = new Map();
     for (const [h, typ, large] of ROB_LOCS) {
       if (!pick(h)) continue;
@@ -2395,6 +2412,10 @@ const G6 = (() => {
       if (types.has(typ)) want.set(id, (want.get(id) || 0) | R_HIT | R_FULL);
       if (lines.includes("vaults") && large && ROB_TYPES[typ][1] === "bankrobbery") want.set(id, (want.get(id) || 0) | R_HIT | R_VAULT);
     }
+    /* Dutch Courage was a convenience store here until 30 Dec 2026 (and in Save Garage until 1.45): a save marked then has its count
+       on the wrong counter. The count moves over when a liquor store is marked. */
+    if (types.has("liquor")) { const DC = parseInt("cbcf59dd", 16), dc = idx.get(DC), q = ROB_TYPES.liquor[0], c = ROB_TYPES.convenience[0], full = ROB_LOCS.filter(([h, t]) => t === "liquor" && ((idx.get(parseInt(h, 16) >>> 0) || [0, 0])[1] & R_FULL)).length;
+      if (dc && dc[1] & R_FULL && se.get(FULLYHIT, q) === full - 1 && se.get(FULLYHIT, c) >= 1) { se.add(FULLYHIT, q, ST_OWNER, 1); se.add(FULLYHIT, c, ST_OWNER, -1); } }
     let newHit = 0; const newFull = {}, newVault = {}, appends = [], sets = [];
     for (const [h, typ] of ROB_LOCS) {
       const id = parseInt(h, 16) >>> 0; if (!want.has(id)) continue;
@@ -2776,14 +2797,18 @@ const G6 = (() => {
       items = items.filter((x) => x.here || x.done);
     }
     else if (ROB_LINES[key]) { const D = js.block(0x940e954d), st = new Map(((D && D.$0xe7c7e525) || []).map((e) => [parseInt(e.$0xacec22be.$data, 16) >>> 0, Number(e.$0x56df0684)]));
-      const types = new Set(ROB_LINES[key][3]); const bit = key === "vaults" ? R_VAULT : R_FULL;
-      items = ROB_LOCS.filter(([, typ, large]) => (key === "vaults" ? large && ROB_TYPES[typ][1] === "bankrobbery" : types.has(typ))).map(([h, typ], i) => ({ id: h, label: pn("rob", h, `${pretty(typ)} location ${i + 1}`), done: !!((st.get(parseInt(h, 16) >>> 0) || 0) & bit) })); }
+      const types = new Set(ROB_LINES[key][3]); const bit = key === "vaults" ? R_VAULT : R_FULL, at = (h) => st.get(parseInt(h, 16) >>> 0) || 0; if (key === "stickups") types.add("liquor");
+      const kind = key === "stickups" ? { convenience: "", liquor: " · liquor store" } : {};
+      items = ROB_LOCS.filter(([, typ, large]) => (key === "vaults" ? large && ROB_TYPES[typ][1] === "bankrobbery" : types.has(typ))).map(([h, typ], i) => ({ id: h, label: `${pn("rob", h, `${pretty(typ)} location ${i + 1}`)}${kind[typ] || ""}${!(at(h) & bit) && at(h) & R_HIT ? " (robbed, not finished)" : ""}`, done: !!(at(h) & bit) }));
+      if (key === "stickups") for (const [h, n] of Object.entries(PNAMES.fastfood || {})) items.push({ id: h, label: `${n} · fast food${!(at(h) & bit) && at(h) & R_HIT ? " (robbed, not finished)" : ""}`, done: !!(at(h) & bit), view: true });
+      // Hank's Waffles, robbed in the story: the game counts it with fast food and keeps no record of the place
+      if (key === "stickups") { const ff = se.get(FULLYHIT, "fastfoodjointrobberylocations", ST_OWNER, 0), seen = Object.keys(PNAMES.fastfood || {}).filter((h) => at(h) & bit).length; items.push({ id: "04ceda3c", label: "Hank's Waffles · fast food, in the story", done: ff > seen, view: true }); } }
     else if (key === "stunts") items = STUNT_GROUPS.flatMap(([hs], g) => hs.filter((h) => se.has("completionstate", parseInt(h, 16) >>> 0)).map((h) => ({ id: h, label: pn("stunts", h, `${["Stunt jump", "Base jump", "Bridge or knife flight"][g]} ${h}`), done: !!se.get("completionstate", parseInt(h, 16) >>> 0) })));
     else if (key === "gangs") items = Object.entries(PNAMES.gangs || {}).filter(([h]) => se.has("ganglocationcleared", 0, parseInt(h, 16) >>> 0)).map(([h, [n, g]]) => { const o = parseInt(h, 16) >>> 0, done = !!se.get("ganglocationcleared", 0, o); return { id: h, label: `${GANG_NAMES[g] || pretty(g)}: ${n}${!done && se.get("ganglocationdiscovered", 0, o, false) ? " (found)" : ""}`, done }; });
     else if (key === "flamingos" || key === "kenton" || key === "playlists") { const on = uniqueState(js); items = Object.entries(PNAMES[key] || {}).map(([h, label]) => ({ id: h, label, done: on(h) })); }
     if (!items || !items.length) return null;
     if (["stunts", "gangs", "flamingos", "kenton", "stickups", "smashngrabs", "bankjobs", "paydayloans", "vaults", "cardsets"].includes(key)) items.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
-    return { key, pickable: PICKABLE.has(key), items: items.map((x) => ({ id: String(x.id), label: x.label, done: !!x.done })) };
+    return { key, pickable: PICKABLE.has(key), items: items.map((x) => ({ id: String(x.id), label: x.label, done: !!x.done, ...(x.view ? { view: true } : {}) })) };
   }
   /* Stunts up to a number (PS5-tested, Dec 2026: 300 stunts written this way unlocked Cunning Stunts, 250 of any type, as
      the save loaded). Marks stunts not done yet until the count reaches the target: stunt jumps first (one left open, for
@@ -2878,13 +2903,16 @@ const G6 = (() => {
      Every strength or weight write now writes all three, and Repair body puts a save edited before back in step. */
   const STR_PROG = "$0x98a91935";
   const MUSCLE_LOOK = { lucia: [40, 60, 80, 90, 100], jason: [40, 60, 80, 100] }, WEIGHT_LOOK = [40, 60, 80, 100];
+  const TOP_LOCKED = new Set(["lucia"]); // whose top strength holds no weight
   function bodyState(js, who) {
     const pp = physPath(js); if (!pp) return null; const rec = getAt(js.doc(), pp.concat(LV_REC[who])); if (!rec || rec[STR_PROG] == null) return null;
     const s = Number(rec[LV.muscle[0]]), w = rec[LV.weight[0]] == null ? null : Number(rec[LV.weight[0]]), body = Number(rec[STR_PROG]);
     /* Save Garage 1.57.0 (NotHGM, GPL-3.0 with NOTICE terms; report blackcat0173): every game-written record at the top
        strength holds weight 0 (Lucia body 16, Jason 12). Bodies 17-19 / 13-15 are in no game save and the game drew them
-       low: players stayed at low muscle however much they trained. So at the top strength the weight counts as 0. */
-    const top = MUSCLE_LOOK[who].length - 1, atTop = s >= top, want = 4 * Math.min(s, top) + (atTop ? 0 : Math.min(Math.max(w || 0, 0), 3));
+       low: players stayed at low muscle however much they trained. So at Lucia's top strength the weight counts as 0.
+       Jason keeps his (Save Garage 1.70.0, #816, Nicholas-Ferguson on an Xbox: strength at the top with the top weight, reached by
+       eating, and the game says "you will maintain weight"): 13 to 15 are the end of his scale, 16 was the old strength 4. */
+    const top = MUSCLE_LOOK[who].length - 1, atTop = s >= top && TOP_LOCKED.has(who), want = 4 * Math.min(s, top) + (atTop ? 0 : Math.min(Math.max(w || 0, 0), 3));
     const pc = js.block(0x22a87829), e = ((pc && pc.$0xdad204f6) || []).find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
     const slots = a.length > 29 && Number.isInteger(Number(a[29])) && Number.isInteger(Number(a[14])) ? [Number(a[29]), Number(a[14])] : null;
     const look = [MUSCLE_LOOK[who][Math.floor(want / 4)], WEIGHT_LOOK[want % 4]];
@@ -2924,21 +2952,26 @@ const G6 = (() => {
     toks[ci] = String(v); toks[ci + 30] = String(v); js.setTokens(P, toks);
     const se = new StatEdit(js); se.put("points", q, "char" + who, v); se.put("rank", q, "char" + who, v); se.commit();
   }
+  const LV_RING = { muscle: "$0x9e5680ec", cardio: "$0x62d12a89" };
   function setLevel(js, who, key, v) {
     const [lk, pk] = LV[key], max = lvMax(who, key); v = Math.round(Number(v)); if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}${max < LV[key][2] ? ` (${who === "jason" ? "Jason's" : ""} strength above 3 broke a player's game)` : ""}`);
     const pp = physPath(js); if (!pp) throw new Error("no ScriptCharacterPhysique in this save");
     const topS = MUSCLE_LOOK[who].length - 1, bs = bodyState(js, who);
-    if (key === "weight" && v > 0 && bs && bs.strength >= topS) throw new Error(`at the top strength (${topS}) the game always keeps weight 0; lower strength to ${topS - 1} first for a higher weight`);
+    if (key === "weight" && v > 0 && bs && bs.strength >= topS && TOP_LOCKED.has(who)) throw new Error(`at the top strength (${topS}) the game always keeps weight 0; lower strength to ${topS - 1} first for a higher weight`);
     const base = pp.concat(LV_REC[who]), old = Number(js.text(base.concat(lk)));
     if (old !== v) {
       let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
       [kk, s, z] = js.span(base.concat(pk)); js.replaceSpan(kk, s, z, enc.encode("0"));
+      /* The ring round a level on the phone: workouts done toward the next one, 0 after a level-up and 3 (full) at the top
+         (Save Garage 1.70.0; saves of three players hold 3 there and never below the top). */
+      const ring = LV_RING[key], rec = getAt(js.doc(), base);
+      if (ring && rec && rec[ring] != null) { [kk, s, z] = js.span(base.concat(ring)); js.replaceSpan(kk, s, z, enc.encode(v === max && v > old ? "3" : "0")); }
     }
     const se = new StatEdit(js), o = "char" + who;
     se.put("currentlevel", key, o, v);
     if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
     se.commit();
-    if (key === "muscle" && v >= topS && bs && (bs.weight || 0) > 0) { setLevel(js, who, "weight", 0); return; }
+    if (key === "muscle" && v >= topS && TOP_LOCKED.has(who) && bs && (bs.weight || 0) > 0) { setLevel(js, who, "weight", 0); return; }
     if (key === "muscle" || key === "weight") writeBody(js, who);
   }
   /* Repair: Jason's strength above 3 (either copy) or progress past level 3 goes back to the consistent level 3 state,
