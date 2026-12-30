@@ -10,6 +10,20 @@ const { G6, h8, jsav, statsBlock, open } = require("./fixture.js");
 
 const data = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", file), "utf8"));
 
+/* ---------------- the game's own names ---------------- */
+test("paints, parts and clothes have the game's names, and the 250 main paints all differ", () => {
+  const d = data("game_names.json"), n = (h) => d.words[d.parts[h]];
+  // seen in the mod shop on StarOcean101's PS5 before the list was read
+  assert.equal(n("fdcbf908"), "Nocturnal"); assert.equal(n("e1637d9f"), "Berry"); assert.equal(n("e0c022f4"), "Seafoam");
+  // four names that used to be on the wrong paint: Fossil is beige, Frost a light grey
+  assert.equal(n("06c2c88c"), "Fossil"); assert.equal(n("68fea020"), "Frost"); assert.equal(n("20355a33"), "Licorice"); assert.equal(n("c9bbbe87"), "Shadow");
+  const paints = data("vehicle_mods.json"), type = Object.keys(paints.types).find((t) => paints.types[t] === "Respray");
+  const lists = paints.kits.filter(([t]) => t === type).map(([, ps]) => ps.map((p) => n((p >>> 0).toString(16).padStart(8, "0"))).filter(Boolean));
+  assert.equal(lists.reduce((s, l) => s + l.length, 0), 318);
+  const main = lists.find((l) => l.length === 250); assert.equal(new Set(main).size, 250);
+  assert.ok(!d.words.some((w) => /~|\n/.test(w)));
+});
+
 /* ---------------- red LED headlights ---------------- */
 const CHALLENGES = [0x5f1c728d, 0x751cc590, 0x83bc934e, 0x9caae678, 0xf1ce4060, "gellhornracewaydragstrip", "mountkalagadownhillmtb", "hamletbackyardbmx", 0x5d16f293,
   "mudclubairtime", "mudclubhillclimb", "mudclubswamprun", "mudclubdragstrip"];

@@ -144,6 +144,7 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .shopq{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .shopopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:46vh;overflow:auto;align-content:start}.shopopts .shopgrp{grid-column:1/-1}
 .shopopt{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 14px "IBM Plex Sans",sans-serif;text-align:left;cursor:pointer}
+.sw{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line);margin-right:8px;vertical-align:-4px;flex:none}
 .shopopt:hover{border-color:var(--pink)}.shopopt.on{border:3px solid var(--pink);font-weight:700}
 .shopbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);position:sticky;bottom:96px}.shopbar .grow{flex:1}.shopbar .arrow{color:var(--pink);font-weight:700}
 @media (max-width:760px){.shopbar{position:static}}
@@ -355,6 +356,7 @@ details.sn summary{cursor:pointer;list-style:none}details.sn summary::-webkit-de
 <script type="application/json" id="compdata">/*COMPENDIUM*/</script>
 <script type="application/json" id="tileicons">/*TILEICONS*/</script>
 <script type="application/json" id="vehicons">/*VEHICONS*/</script>
+<script type="application/json" id="gamenames">/*GAMENAMES*/</script>
 <script type="application/json" id="hashlabels">/*HASHLABELS*/</script>
 <script type="application/json" id="storygarments">/*STORYG*/</script>
 <script type="application/json" id="paintjobs">/*PAINTJOBS*/</script>
@@ -386,7 +388,7 @@ try { G6.setRecordWordsData(JSON.parse($("#recwordsdata").textContent)); } catch
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
 G6.setWeapons(JSON.parse($("#weapondata").textContent));
 G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
-G6.setVehicleMods(JSON.parse($("#vmoddata").textContent)); try { G6.setRims(JSON.parse($("#rimdata").textContent)); } catch (e) {} try { G6.setReadyOutfits(JSON.parse($("#readyoutfits").textContent)); } catch (e) {}
+G6.setVehicleMods(JSON.parse($("#vmoddata").textContent)); try { G6.setGameNames(JSON.parse($("#gamenames").textContent)); } catch (e) {} try { G6.setRims(JSON.parse($("#rimdata").textContent)); } catch (e) {} try { G6.setReadyOutfits(JSON.parse($("#readyoutfits").textContent)); } catch (e) {}
 let VPERF = {}; try { VPERF = JSON.parse($("#vstatdata").textContent).v; } catch (e) {}
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
@@ -1097,6 +1099,7 @@ function shopSlots(js, n) {
   const order = ["Paint", "Wheels", "Body", "Lights", "Interior", "Performance", "Plates & stickers", "Security"];
   return { m, slots: out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.type.localeCompare(b.type)) };
 }
+const swatch = (type, part) => { const c = /^(Paint colour|Respray)/.test(type) && G6.paintColor(Number(part)); return c ? `<span class="sw" style="background:#${c}" aria-hidden="true"></span>` : ""; };
 function pShop(js) {
   const V = G6.vehicles(js), v = V[S.shop.n]; if (!v || !v.owned) return "";
   const { slots } = shopSlots(js, v.n), GL = G6.garageList(js);
@@ -1112,7 +1115,7 @@ function pShop(js) {
     groups += `<button type="button" class="shopslot${s.key === S.shop.key ? " on" : ""}" data-act="shopslot" data-key="${s.key}"><span>${esc(s.type)}</span><span class="shopnow">${esc(s.now)}</span></button>`; });
   let opts = "";
   if (sl) { let g0 = null; sl.options.forEach((o) => { if (o.group !== g0) { if (o.group) opts += `<div class="shopgrp">${esc(o.group)}</div>`; g0 = o.group; }
-    opts += `<button type="button" class="shopopt${o.v === S.shop.pick ? " on" : ""}" data-act="shoppick" data-opt="${esc(o.v)}" data-q="${esc((o.name + " " + o.group).toLowerCase())}">${esc(o.name)}</button>`; }); }
+    opts += `<button type="button" class="shopopt${o.v === S.shop.pick ? " on" : ""}" data-act="shoppick" data-opt="${esc(o.v)}" data-q="${esc((o.name + " " + o.group).toLowerCase())}">${swatch(sl.type, o.v)}${esc(o.name)}</button>`; }); }
   return `<section class="shop">
 <div class="shophead"><button class="btn" type="button" data-act="shopback">‹ Back to garage</button>
 <div class="grow"><h2>${esc(v.car ? v.car.name : "Unknown car")} <span class="mono dim">${esc(v.plate.trim())}</span>${v.plate.trim() && !G6.plateShown(v.plate) ? ` <span class="dim" style="font-size:13px;font-weight:400">(not a plate the game shows; it shows another. Set plate to choose one)</span>` : ""}</h2>
@@ -1124,10 +1127,10 @@ ${slots.length ? `<div class="shopgrid"><div class="shoplist" role="list">${grou
 ${sl.shared ? '<p class="hint">Two parts share this slot on this car, so it\'s left alone.</p>' : !sl.options.length ? '<p class="hint">No other option for this slot.</p>' : ""}
 ${sl.options.length > 12 ? `<input id="shopq" class="shopq" type="search" placeholder="Filter ${esc(sl.type.toLowerCase())} options" aria-label="Filter options" value="${esc(S.shop.q || "")}">` : ""}
 <div class="shopopts">${opts}</div>
-<div class="shopbar"><span class="shoplbl">In this slot</span><span>${esc(sl.now)}</span>${pick ? `<span class="arrow" aria-hidden="true">→</span><b>${esc(pick.name)}</b>` : '<span class="dim">pick an option</span>'}
+<div class="shopbar"><span class="shoplbl">In this slot</span><span>${esc(sl.now)}</span>${pick ? `<span class="arrow" aria-hidden="true">→</span>${swatch(sl.type, pick.v)}<b>${esc(pick.name)}</b>` : '<span class="dim">pick an option</span>'}
 <span class="grow"></span><button class="btn" type="button" data-act="shopcancel"${pick ? "" : " disabled"}>Cancel</button><button class="btn primary" type="button" data-act="shopfit"${pick ? "" : " disabled"}>Fit it</button></div>` : ""}
 </div></div>` : '<p class="hint">No mod-shop slot on this car can be changed yet. Cars bought or built in the mod shop show their parts here.</p>'}
-<p class="hint">Only slots this car has and lists the editor knows are shown. Interior colours (seats, dash, stitching) are named in the game's data but can't be changed yet: we haven't seen how a save stores them. Paint: the colour is changed on the car; where both colours' record parts are known (your Ganado's original, Seafoam Gloss, Skydive Blue Gloss, and the Slamvan's Nocturnal and Berry) the car's own record changes too, as the game does. Rims: lists from GTA VI Explorer (six.mics.dev). Experimental: keep your original zip.</p>
+<p class="hint">Only slots this car has and lists the editor knows are shown. Interior colours (seats, dash, stitching) are named in the game's data but can't be changed yet: we haven't seen how a save stores them. Paint: the colour is changed on the car; where both colours' record parts are known (your Ganado's original, Seafoam, Skydiver, and the Slamvan's Nocturnal and Berry) the car's own record changes too, as the game does. Rims: lists from GTA VI Explorer (six.mics.dev). Experimental: keep your original zip.</p>
 </section>`;
 }
 function shopFit() {
@@ -1290,7 +1293,8 @@ function pCredits() {
 <p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
 <p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
 <p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
-<p><b>StarOcean101's saves</b>: the Seafoam Gloss, Skydive Blue Gloss, Nocturnal and Berry repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
+<p><b>The game's own item names</b> (paints, car parts, rims and clothes): read by StarOcean101 from the running game on his own PS5, 29 Dec 2026. Where the game keeps the list and how it is laid out comes from <b>OpenLeonidaMenu</b> by James St-Pierre (MIT, github.com/jamesst20/OpenLeonidaMenu).</p>
+<p><b>StarOcean101's saves</b>: the Seafoam, Skydiver, Nocturnal and Berry repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
 <p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
 <p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
 <p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>

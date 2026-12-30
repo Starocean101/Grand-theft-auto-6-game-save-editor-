@@ -164,6 +164,9 @@ GPL-3.0 (see LICENSE and NOTICE).
 - **Tests** in `tests/` (`node --test`).
 
 ## Added 2026-12-30
+- **The game's own names** for all 318 paints of the mod shop (with a colour sample each), 4,341 car parts and rims, and 4,820 clothes, read from the running game by StarOcean101 on his own PS5. How the game keeps its item list: [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) by James St-Pierre (MIT). **Fixed:** Frost, Licorice, Fossil and Shadow were on the wrong paints.
+- **Research**: `research/item-names.csv` (22,130 items with their names), and names in `research/paint-colors.csv`.
+- **Research**: [animals, wraps, tattoos and looks](research/2026-12-29-catalog.md), sorted, with codes for 5,640 items in `research/game-catalog.csv`; and how vehicle part files are named (`research/vehicle-part-files.csv`).
 - **162 special versions with their real parts**, on 97 models: 161 standouts that only had a name before, and the **Lowballers Customs Slamvan**. The parts lists are the game's own (vehicle data of 1.003.001, read by StarOcean101 on his own PS5). All are marked as not tried yet; recipes that already worked on a PS5 are unchanged.
 - **Swap in** can turn a car into a special version of the same model.
 - **Research**: how preset codes and names work, the Lowballers truck's 15 parts, and the game's 4,955 English vehicle names (`research/vehicle-names.csv`).
