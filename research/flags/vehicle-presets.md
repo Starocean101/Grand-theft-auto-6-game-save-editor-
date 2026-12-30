@@ -8,15 +8,37 @@ Proof grades: **confirmed** = the name hashes to the code and the vehicle model 
 
 The preset code of a one-off vehicle is the plain joaat hash of its name in lower case (confirmed). The usual form is `MODEL_KIND_PLACE_NAME_PRESET1`. The game data we read has 1,157 names of this form. **72 of the 281 presets in our editor** get a name this way, and in every one the model in the name is the model we already had.
 
-The other presets have no name yet. They are probably named in files we have not read.
+The other presets have no code name yet.
+
+**A one-off's shop name uses the same rule** (confirmed): the hash of `vehiclepreset_` + the preset's name is the code of its English name. All 49 we could compare give exactly the name the editor already had.
+
+**Each preset is a full parts list** (confirmed), stored in the game's vehicle data. We read 3,602 of them, for 305 models. Against the 55 standout recipes the editor already had (nearly all proven on a PS5), 35 differ by 8 parts or fewer; most of the others were saved from players' own cars, so wear, dirt and later mods are the likely reason. The game never writes part `41c9fac3` ("completion status of preset") into a save. The base version of a car is the hash of its model + `_base_spec` (191 of 194 builds).
 
 ## The Lowballers Slamvan (the purple truck at Lowballers Customs)
 
 - It is the normal `slamvan` (`2b7f9de3`) plus one style piece, `SLAMVAN_BRAND_LOWBALLERS` (`f8b2fcdb`) (confirmed in the game's list of vehicle looks).
-- It is **not a preset**: its name has no `PRESET`, and we have not seen the game accept a style piece where a preset goes (open).
-- Its stored colors are nearly all very dark purple. The closest mod-shop color is Nocturnal, `fdcbf908` (likely).
-- Its door logo is probably paint job `1ca0e8c8` (likely): the Slamvan has two paint jobs with stickers, and this is the one the game's street Slamvans wear. The other is `9564cce3`. Not checked in game.
-- Its exact parts are open.
+- It is **not a preset** (confirmed): presets are complete parts lists, and this is a style piece laid over a car. A style piece's code must not go where a preset's code goes.
+- The style sets **15 parts, each at 100%** (confirmed, read in the game's own vehicle data):
+
+| Part type | Part |
+|---|---|
+| Exterior Props | `5eca4156` |
+| Cargo | `8f0467fe` |
+| Livery (the door logo) | `1ca0e8c8` |
+| Manufacturer Paints (Nocturnal, `fdcbf908`) | `702cf171` |
+| Manufacturer Trim Presets | `906e2096` |
+| Paint type | `37a61856` |
+| Rim Colourways | `da30a6e0` |
+| Rims (`vehiclemod_rim_lowrider_032`) | `0cef1e25` |
+| `1e262ed5` (no name found) | `7b67ef91` |
+| Suspension | `6d067daf` |
+| Spacing | `a904d169` |
+| Engine | `af0083dc` |
+| Dirt | `4dbcb422` |
+| Arch Cover Respray | `78013cf5` |
+| Window Tints | `2cf4cafc` |
+
+- The style leaves every other part open. Our copy in the editor fills those from Grady's plain Slamvan, so small parts can differ from the parked truck. Not tried in game yet.
 - The game says the shop's vehicles can't be stolen. The player tried many times without success.
 - `slamvan3` is GTA Online's Slamvan Custom, not a GTA VI vehicle.
 

@@ -1376,7 +1376,7 @@ const G6 = (() => {
     if (next.length === parts.length && next.every((p, i) => p === parts[i])) return pj ? pj.name : "Plain";
     writeRecord(js, n, withRecordParts(raw, next)); return pj ? pj.name : "Plain (no paint job)"; }
   function standouts() { const wp = new Set((BUILDS.specials || []).map((x) => x.preset >>> 0)), unsure = new Set((BUILDS.specials || []).filter((x) => x.unconfirmed).map((x) => x.preset >>> 0));
-    return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]], unsure: unsure.has(parseInt(h, 16) >>> 0) }))
+    return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]], unsure: unsure.has(parseInt(h, 16) >>> 0) })).concat((BUILDS.specials || []).filter((x) => x.noRow).map((x) => ({ model: x.model, preset: x.preset >>> 0, name: x.name, about: x.about || "", ok: !!vehicleSource(x.model), parts: true, unsure: !!x.unconfirmed, shop: true })))
     .sort((a, b) => a.name.localeCompare(b.name)); }
   function buildVehicle(js, mid, place, seed, look) {
     const B0 = BUILDS.builds[mid];
@@ -1405,7 +1405,7 @@ const G6 = (() => {
     } else if (look && look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
-      B = { ...B0, parts: sp.parts, name: sp.name || `${B0.name} (special version)`, ...(sp.spec ? { spec: sp.spec >>> 0 } : {}), ...(sp.item ? { item: sp.item >>> 0 } : {}) }; preset = sp.preset;
+      B = { ...B0, parts: sp.parts, name: sp.name || `${B0.name} (special version)`, ...(sp.spec ? { spec: sp.spec >>> 0 } : {}), ...(sp.item ? { item: sp.item >>> 0 } : {}) }; preset = sp.noRow ? 0 : sp.preset;
       if (sp.kids && sp.kids.length) pvRows = sp.kids.filter(([it, sl]) => !TRACKER_ITEMS.has(it >>> 0) && sl >>> 0 !== joaat(`slotid_vmod_${mid}_base_tracker`) >>> 0);
     }
     const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
@@ -1707,9 +1707,9 @@ const G6 = (() => {
     if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
     if (look) { if (!B) throw new Error("versions need the model's stock build");
       if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
-      else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
+      else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.noRow ? 0 : sp.preset >>> 0; vname = sp.name || ""; }
       src = "build"; }
-    if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
+    if (v.car && v.car.id === mid && !fromRec && !look) throw new Error("it's already that car"); // with a look, the same car becomes that version
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg0 = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0, cfg = isStandoutId(cfg0) && !(fromRec && fromRec.preset) ? freshSerial(js, `${v.id}:${mid}:${Date.now()}`) : cfg0;
     if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);

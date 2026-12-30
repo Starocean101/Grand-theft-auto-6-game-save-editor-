@@ -162,3 +162,9 @@ GPL-3.0 (see LICENSE and NOTICE).
 - **Ready-made outfits**: the Mascot carries a note, from a PS5 report, that the game dropped its suit, paws and tail again.
 - **Standouts**: the Charred Toros is rebuilt from a player's own unchanged car and Rosebud's Speedo is added (Save Garage 1.69.0, GPL-3.0); both are marked as not tried yet.
 - **Tests** in `tests/` (`node --test`).
+
+## Added 2026-12-30
+- **162 special versions with their real parts**, on 97 models: 161 standouts that only had a name before, and the **Lowballers Customs Slamvan**. The parts lists are the game's own (vehicle data of 1.003.001, read by StarOcean101 on his own PS5). All are marked as not tried yet; recipes that already worked on a PS5 are unchanged.
+- **Swap in** can turn a car into a special version of the same model.
+- **Research**: how preset codes and names work, the Lowballers truck's 15 parts, and the game's 4,955 English vehicle names (`research/vehicle-names.csv`).
+

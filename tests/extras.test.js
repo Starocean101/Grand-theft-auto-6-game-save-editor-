@@ -172,3 +172,23 @@ test("standouts: the page lists both as looks not yet tried, never as 'worked on
   const penumbra = G6.versions("penumbraff").find((v) => v.id === `special:${2633463060}`);
   assert.ok(penumbra && /worked on a PS5/.test(penumbra.name));
 });
+
+/* ---------------- standouts from the game's own lists ---------------- */
+test("standouts: the game's own parts lists fill in the rest, marked not tried, without touching the recipes that worked", () => {
+  const game = data("standouts_game.json"), builds = data("vehicle_builds.json"), recipes = data("standout_recipes.json");
+  assert.equal(game.specials.length, 162);
+  const worked = new Set(recipes.specials.map((s) => s.preset >>> 0)), seen = new Set();
+  for (const s of game.specials) {
+    assert.ok(!worked.has(s.preset >>> 0) && !seen.has(s.preset >>> 0), s.name); seen.add(s.preset >>> 0);
+    assert.equal(s.unconfirmed, true); assert.ok(builds.builds[s.model], s.model);
+    assert.equal(new Set(s.parts).size, s.parts.length, s.name);
+    for (const no of [0x41c9fac3, 0x8bc8be8d, 0x3a402c7e, 0xbcd8a25f, 0x2147f71c, 0x6cfddd3e]) assert.ok(!s.parts.includes(no), s.name);
+  }
+  const low = game.specials.find((s) => s.preset === 0xf8b2fcdb);
+  assert.ok(low.noRow);                                       // a shop style, not a preset: it must never go in the owned row
+  for (const p of [0x1ca0e8c8, 0x702cf171, 0x0cef1e25, 0xaf0083dc]) assert.ok(low.parts.includes(p));
+  G6.setBuilds(builds); G6.setStandoutRecipes(recipes); G6.setStandoutRecipes(game);
+  const v = G6.versions("slamvan").map((x) => x.name);
+  assert.ok(v.includes("Lowballers Customs Slamvan (its real look, not tried yet)"));
+  assert.ok(/worked on a PS5/.test(G6.versions("penumbraff").find((x) => x.id === "special:2633463060").name));
+});
