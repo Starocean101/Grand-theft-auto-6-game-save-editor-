@@ -125,6 +125,11 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .tools input:not([type=checkbox]){flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .hint{color:var(--dim);font-size:15px;margin:0 0 12px}
+.wksw{display:flex;gap:12px;align-items:center;flex:1;padding:8px 0;cursor:pointer;font-weight:400}
+.wksw input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:13px;border:1px solid var(--line);background:color-mix(in srgb,var(--dim) 30%,transparent);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.wksw input::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .15s}
+.wksw input:checked{background:var(--pink)}.wksw input:checked::after{transform:translateX(18px)}.wksw input:disabled{opacity:.5;cursor:not-allowed}.wksw input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.wknote h4{margin:0 0 6px;font-size:19px}.cbody{margin-top:8px}.citems .mlist .nm{overflow-wrap:anywhere}.wknote{border:1px solid #ffb020;border-left-width:6px;border-radius:10px;padding:12px 16px;margin:0 0 16px}.wknote p{margin:0 0 8px}.wknote ul{margin:0 0 8px;padding-left:20px}.wknote li{margin:0 0 6px}
 .chip.warn{background:#5a3a00;border-color:#ffb020;color:#ffd27a}
 .toolgrid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vsec{font-size:24px;margin:22px 0 8px}
@@ -363,6 +368,8 @@ details.sn summary{cursor:pointer;list-style:none}details.sn summary::-webkit-de
 <script type="application/json" id="policevariants">/*POLICEV*/</script>
 <script type="application/json" id="missionsdata">/*MISSIONS*/</script>
 <script type="application/json" id="switchdata">/*SWITCHES*/</script>
+<script type="application/json" id="wainkdata">/*WAINK*/</script>
+<script type="application/json" id="pnamesdata">/*PNAMES*/</script>
 <script type="application/json" id="carditemsdata">/*CARDITEMS*/</script>
 <script type="application/json" id="recwordsdata">/*RECWORDS*/</script>
 <script type="application/json" id="standouts">/*STANDOUTS*/</script>
@@ -373,6 +380,8 @@ details.sn summary{cursor:pointer;list-style:none}details.sn summary::-webkit-de
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+/* Money, ammo and items are kept in record 0 for Lucia and 1 for Jason. */
+const whoRec = (r) => ["Lucia", "Jason"][r] || `Record ${r}`;
 const short = (n) => n.split("/").pop();
 const folder = (n) => n.split("/")[0];
 G6.setNames(JSON.parse($("#names").textContent));
@@ -383,6 +392,8 @@ G6.setBuilds(JSON.parse($("#builddata").textContent));
 try { G6.setPoliceVariants(JSON.parse($("#policevariants").textContent)); } catch (e) {}
 try { G6.setMissions(JSON.parse($("#missionsdata").textContent)); } catch (e) {}
 try { G6.setSwitches(JSON.parse($("#switchdata").textContent)); } catch (e) {}
+try { G6.setWainkData(JSON.parse($("#wainkdata").textContent)); } catch (e) {}
+try { G6.setProgressNames(JSON.parse($("#pnamesdata").textContent)); } catch (e) {}
 try { G6.setCardItems(JSON.parse($("#carditemsdata").textContent)); } catch (e) {}
 try { G6.setRecordWordsData(JSON.parse($("#recwordsdata").textContent)); } catch (e) {}
 try { G6.setStandoutRecipes(JSON.parse($("#standouts").textContent)); } catch (e) {}
@@ -513,7 +524,7 @@ function band() {
   if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
   else S.money = [EXAMPLE];
   if (S.rec >= S.money.length) S.rec = 0;
-  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? "Record " + r : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
+  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? whoRec(r) : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
   const m = S.money[S.rec], parts = [];
   { const A = (m && m.accounts) || {}, cell = (l, v) => `<div><span>${l}</span><b>${v == null ? "—" : usd(v)}</b></div>`;
     $("#hud").innerHTML = m ? cell("Cash", m.wallet ? m.wallet.amount : null) + cell("BuckMe", A.checking ? A.checking.total : null) + cell("Savings", A.savings ? A.savings.total : null) : ""; }
@@ -624,9 +635,9 @@ function pAmmo(js) {
   let h = '<div class="cols">';
   for (let r = 0; r < G6.playerRecords(js); r++) {
     const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
-    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
+    h += `<section class="card"><h3>${whoRec(r)}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.full || (a.thrown ? 5 : 999)}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
   }
-  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js) + variantCard(js) + finishCard(js);
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that. Thrown ones stop at 5, flares at 6, speargun at 10, launched grenades and stun charges at 12, rockets at 5. A higher number is written as the full load, because the game would cut it anyway.</p>` + gunsCard(js) + attachCard(js) + variantCard(js) + finishCard(js);
 }
 
 function pGameStats() {
@@ -723,6 +734,15 @@ ${det("s", "Side missions", `${T.sideDone} / ${T.side}`, `<ul class="mlist">${M.
 ${det("n", "Done but not named yet", `${M.unnamed.length}`, M.unnamed.length ? `<p class="hint" style="padding:0 14px">Each is a finished mission or task whose name we don't know yet. Do one, save, and send the save, and its new entry gets the name (that's how Clock In was named).</p><ul class="mlist">${M.unnamed.map((m) => `<li><span class="nm mono">${m.id}</span><span class="st done">${m.type === 1 ? "Story" : m.type === 3 ? "Finale" : "Optional"}</span></li>`).join("")}</ul>` : '<p class="dim" style="padding:0 14px 12px">Every finished entry has a name.</p>')}
 <p class="dim" style="font-size:13px;margin-top:12px">Titles: NotHGM's gta6-hash-database and the game's text. Chapter lists: public GTA 6 mission guides. "Done (chapter finished)" means the guides list it in a chapter this save has finished, though its ID isn't known; "Can't tell" is a mission of the current chapter with no known ID.</p></section>`;
 }
+/* Street encounters on the Switches tab: the Dumpster Lawyer's parts, then every kind the save knows. Look only. */
+function streetCard(js, det, q) {
+  let E = null; try { E = G6.streetEvents(js); } catch (e) {} if (!E) return "";
+  const li = (nm, who, on, a, b) => `<li><span class="nm">${nm}${who ? `<br><span class="who mono">${who}</span>` : ""}</span><span class="st ${on ? "done" : "no"}">${on ? a : b}</span></li>`, L = E.lawyer;
+  const hit = (x) => !q || (x.name + " " + x.script + " " + x.code).toLowerCase().includes(q), named = E.list.filter((x) => x.name && hit(x)), rest = E.list.filter((x) => !x.name);
+  const law = !q || "dumpster lawyer".includes(q) ? det("law", "Dumpster Lawyer", `${L.parts.filter((p) => p.on).length} / ${L.parts.length} parts seen`, `<ul class="mlist">${L.parts.map((p) => li(esc(p.label), "", p.on, "Seen", "Not yet")).join("")}${L.kit === null ? "" : li("His gun, the Dumpster K17 MCD", "9e7557a0", L.kit === 15, "Unlocked", "Not yet")}</ul><p class="dim" style="padding:0 14px 12px;font-size:13px">Which part is which comes from one of our saves and one player's report.</p>`) : "";
+  const all = named.length ? det("street", "Street encounters", `${named.length} named${q ? "" : `, ${rest.length} not named yet`}`, `<ul class="mlist">${named.map((x) => li(esc(x.name), `${x.script ? esc(x.script) + " · " : ""}${x.code}${x.met ? ` · met ${x.met}×` : ""}`, x.met || x.locked || x.timed, x.timed ? "Waiting" : x.locked ? "Won't repeat" : "Can come back", "Not met")).join("")}</ul>`) : "";
+  return law || all ? `<h3 style="margin-top:18px">Street stories</h3>${law}${all}` : "";
+}
 /* World switches: every content tag the game knows, story ones by chapter, the rest by the game's own group. Look only. */
 function pSwitches(js) {
   const W = G6.switches(js);
@@ -751,9 +771,37 @@ function pSwitches(js) {
 <label class="check"><input type="checkbox" id="swon"${only ? " checked" : ""}> Only show the ones that are on</label>
 <label class="check"><input type="checkbox" id="swspoil"${spoil ? " checked" : ""}> Show names from later in the story (spoilers)</label>
 <h3 style="margin-top:18px">Story, by chapter</h3>${ch}${story ? sect("story", "Story, chapter not known", story.l, story.on) : ""}
+${streetCard(js, det, q)}
 <h3 style="margin-top:18px">Everything else, by the game's own group</h3>${other.map(({ g, l, on }) => sect("g" + g.id, g.name ? esc(g.name) : `Group <span class="mono">${g.id}</span>`, l, on)).join("")}${W.strays.length ? sect("stray", "On here, but not in the game's list", W.strays, W.strays.length) : ""}
 ${none ? '<p class="dim">Nothing matches.</p>' : ""}
 <p class="hint" style="margin-top:12px">"Likely" means the code matches the name exactly, but we haven't seen it change in a save yet.</p></section>`;
+}
+/* WAiNK and underwater scans on the 100% tab: a drop-down for each kind, a switch for each spot, behind a notice about the story. */
+function scanBody(js, key) {
+  const W = G6.scanSpots(js, key); if (!W) return '<p class="dim">This save has no scan list.</p>';
+  const open = S.mOpen || (S.mOpen = new Set()), q = ((S.wkQ || {})[key] || "").trim().toLowerCase(), only = !!S.wkOff, ok = !!S.wkOk, done = W.story != null && W.story >= 99.999, wk = key === "waink";
+  const hit = (x) => (!only || !x.on) && (!q || (x.name + " " + x.area).toLowerCase().includes(q));
+  const row = (x) => `<li><label class="wksw"><input type="checkbox" role="switch" class="wkspot" data-key="${key}" value="${x.id}"${x.on ? " checked" : ""}${ok && x.here ? "" : " disabled"}><span class="nm">${esc(x.name)}${x.note ? ` <span class="chip warn">${esc(x.note)}</span>` : ""}<br><span class="who">${x.area ? esc(x.area) + " · " : ""}map ${x.x}, ${x.y}${x.here ? "" : " · not in this save"}</span></span><span class="st ${x.on ? "done" : "no"}">${x.on ? "Scanned" : "Not yet"}</span></label></li>`;
+  const group = (t) => { const all = W.list.filter((x) => x.type === t.i), L = all.filter(hit); if (!L.length) return "";
+    return `<details class="mch" data-mkey="wk-${t.i}"${q || W.types.length === 1 || open.has("wk-" + t.i) ? " open" : ""}><summary><span class="t">${esc(t.name)}</span><span class="dim">${all.filter((x) => x.on).length} / ${all.length}</span></summary><ul class="mlist">${L.map(row).join("")}</ul></details>`; };
+  const body = W.types.map(group).join("");
+  return `<div class="wknote" role="note"><h4>Read this first: it can affect your story</h4>
+<p>${done ? "This save has finished the story, so no story mission is waiting for a scan." : `<b>This save hasn't finished the story${W.story == null ? "" : ` (${Math.floor(W.story)}%)`}.</b> Scanning in the game is the safe way. A spot switched on here can't be scanned in the game, so anything that waits for that scan may never start.`}</p>
+<ul><li><b>The one known case:</b> a mass edit marked everything scannable as found, and Wyman's '70 Riata job stopped for good. Those car wrecks aren't in this list, and these switches never touch them. No report names one of the spots here.</li>
+${wk ? "<li><b>Peewees billboards:</b> all four lead to a rewards quest. <b>No Flusher tags:</b> ten of them start the CantCloneThis89 quest. Scan these in the game, or the quest may not start.</li>" : "<li><b>The three Nuestra Señora wrecks</b> marked here are where Kenton's treasures lie. Scan those in the game.</li>"}
+<li>Rewards aren't given, and the spot's marker on the map may stay as it was. Not tested on a PS5 yet, so keep your original zip.</li></ul>
+<label class="check"><input type="checkbox" class="wkok"${ok ? " checked" : ""}> I've read this. Let me use the switches</label></div>
+<div class="tools"><input class="wkq" data-key="${key}" type="search" aria-label="Search ${wk ? "WAiNK" : "underwater"} spots" value="${esc((S.wkQ || {})[key] || "")}" placeholder="Search: a name or an area" autocomplete="off"></div>
+<label class="check" style="margin-bottom:10px"><input type="checkbox" class="wkoff"${only ? " checked" : ""}> Only show the ones not scanned yet</label>
+${body || '<p class="dim">Nothing matches.</p>'}`;
+}
+const SCANS = { waink: "WAiNK spots", underwater: "underwater discoveries" };
+/* The items of a line, written when its drop-down opens: all of them together are about 2,300. */
+function compBody(js, key) {
+  if (SCANS[key]) return scanBody(js, key);
+  const r = G6.completionItems(js, key), done = r.items.filter((x) => x.done).length;
+  return `<div class="cgrid">${r.items.map((x) => `<label class="check cit"><input type="checkbox" value="${esc(x.id)}"${x.done ? " checked disabled" : r.pickable ? "" : " disabled"}> ${esc(x.label)}</label>`).join("")}</div>
+${r.pickable && done < r.items.length ? `<div class="row" style="margin-top:8px"><button class="btn small" type="button" data-act="ctick" data-key="${key}" data-v="all">Tick all</button><button class="btn small primary" type="button" data-act="complete1" data-key="${key}" data-only="1">Complete ticked</button></div>` : ""}`;
 }
 function pMissions(js) { return pMissionsList(js) + encCard(js); }
 function encCard(js) {
@@ -761,21 +809,20 @@ function encCard(js) {
   const blocked = E.named.filter((f) => f.never), seenOk = E.named.filter((f) => !f.never);
   const row = (f) => `<label class="check"><input type="checkbox" class="encpick" value="${f.hash}"${f.tested ? " checked" : ""}> ${esc(f.name)} <span class="dim">· ${f.tested ? `tested on ${f.tested === "ps5" ? "a PS5" : "an Xbox"}` : "untested"}</span></label>`;
   return `<section class="card"><h2>Street encounters that won't come back</h2>
-<p class="hint">Experimental. Once you've seen a street encounter's variations, the game can lock it for good. Bringing one back puts its cooldown records to 0 and changes nothing else; the encounter can then start again near its spot. The VR guy came back this way on a PS5 and the Dumpster Lawyer on an Xbox. The others are the same write but nobody has tested them.</p>
+<p class="hint">Experimental. Once you've seen a street encounter's variations, the game can lock it for good. Bringing one back puts its cooldown records to 0 and changes nothing else; the encounter can then start again near its spot. The VR guy came back this way on a PS5. The others are the same write, but nobody has tested them.</p>
 ${blocked.length ? `<div class="enclist">${blocked.map(row).join("")}</div><div class="row"><button class="btn" type="button" data-act="encreset">Bring back the ticked encounters</button></div>` : `<p class="hint">None of the named encounters is locked in this save.</p>`}
 <p class="dim" style="font-size:13px">${E.other.families ? `${E.other.families} other locked encounter families have no name yet, so they aren't offered. ` : ""}${seenOk.length ? `Seen and still able to come back: ${seenOk.map((f) => esc(f.name)).join(", ")}.` : ""} Source: Save Garage's encounters research (NotHGM).</p></section>`;
 }
 function pComplete(js) {
   const c = G6.completion(js), can = c.lines.filter((l) => l.can);
   const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
-  const items = (l) => { let r = null; try { r = G6.completionItems(js, l.key); } catch (e) {} if (!r || !r.items.length) return "";
-    const done = r.items.filter((x) => x.done).length, open = S.compOpen && S.compOpen.has(l.key);
-    return `<details class="citems" data-key="${l.key}"${open ? " open" : ""}><summary>${done} of ${r.items.length} items${r.pickable ? " · tick to complete" : " · view only"}</summary>
-<div class="cgrid">${r.items.map((x) => `<label class="check cit"><input type="checkbox" value="${esc(x.id)}"${x.done ? " checked disabled" : r.pickable ? "" : " disabled"}> ${esc(x.label)}</label>`).join("")}</div>
-${r.pickable && done < r.items.length ? `<div class="row" style="margin-top:8px"><button class="btn small" type="button" data-act="ctick" data-key="${l.key}" data-v="all">Tick all</button><button class="btn small primary" type="button" data-act="complete1" data-key="${l.key}" data-only="1">Complete ticked</button></div>` : ""}</details>`; };
+  const items = (l) => { const open = S.compOpen && S.compOpen.has(l.key), box = (sum) => `<details class="citems" data-key="${l.key}"${open ? " open" : ""}><summary>${sum}</summary><div class="cbody">${open ? compBody(js, l.key) : ""}</div></details>`;
+    if (SCANS[l.key]) { const W = G6.scanSpots(js, l.key); return W ? box(`${W.on} of ${W.list.length} ${SCANS[l.key]} · a switch for each`) : ""; }
+    let r = null; try { r = G6.completionItems(js, l.key); } catch (e) {} if (!r || !r.items.length) return "";
+    return box(`${r.items.filter((x) => x.done).length} of ${r.items.length} items${r.pickable ? " · tick to complete" : " · view only"}`); };
   const line = (l) => `<div class="cline"><div class="ctop"><span class="cl">${esc(l.label)}</span><span class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</span>
 <div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div>
-<span>${l.done ? `<span class="dim">done</span>${l.belowGold ? ` <button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Raise ${l.belowGold} to gold</button>` : ""}` : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</span></div>
+<span>${l.done ? `<span class="dim">done</span>${l.belowGold ? ` <button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Raise ${l.belowGold} to gold</button>` : ""}` : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SCANS[l.key] ? '<span class="dim">switches below</span>' : '<span class="dim">play it in game</span>'}</span></div>
 ${PARTIAL[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">only ${PARTIAL[l.key]}</span>` : ""}${l.belowGold ? `<span class="dim" style="display:block;font-size:13px">${l.belowGold} ${l.key === "shootingranges" ? "course" : "challenge"}${l.belowGold === 1 ? " is" : "s are"} below gold in this save. Gold is medal 4 and silver is 3.${l.done ? " Versions of this editor before 25 Dec 2026 wrote silver and counted it as gold." : ""} ${l.key === "racechallenges" ? "The map's own medal copy is raised too, for challenges the game has made it for." : ""}</span>` : ""}${l.key === "stunts" ? `${!l.done && (l.shown || 0) < 300 ? `<div class="row" style="margin-top:6px"><button class="btn small primary" type="button" data-act="stunts300">Set to 300</button></div>` : ""}<p class="hint" style="font-size:13px;margin:6px 0 0"><b>Trophy (PS5-tested, Dec 2026):</b> 300 stunts set here unlocked Cunning Stunts (250 stunts of any type) as the save loaded. Stunt jumps only go to 130, so the rest come from base jumps, bridges and knife flights. <i>Set to 300</i> marks just enough to reach 300 (also the 100% requirement) and leaves one stunt jump open; <i>Complete</i> marks all 397.</p>` : ""}${l.key === "cardsets" ? (() => { let m = 0; try { m = G6.cardItemsMissing(js).length; } catch (e) {} return `${m ? `<div class="row" style="margin-top:6px"><button class="btn small primary" type="button" data-act="carditems">Put ${m} found card${m === 1 ? "" : "s"} in your pockets</button></div>` : ""}<p class="hint" style="font-size:13px;margin:6px 0 0">A card the game picks up is marked found <i>and</i> put in a pocket as a card item; the item is what the safe house shows and what you can sell. <i>Complete</i> now does both. Saves edited before Dec 15 2026 have the cards marked but no items: the button adds them (to whoever already carries cards, otherwise Jason). Card sets and the Don't Touch My Deck trophy only count when a real pickup completes a set, so a set marked all at once won't count.</p>${(() => { let P = []; try { P = G6.cardSetsPlan(js); } catch (e) {} const ready = P.filter((p) => p.state === "ready" && p.team !== "delights"), open = P.filter((p) => p.state === "open"); return ready.length ? `<p class="hint" style="font-size:13px;margin:6px 0 0"><b>For the trophy (experimental):</b> reopen one player in 3 sets, then pick their cards up in game; each pickup completes its set the way the game counts it (tested on an Xbox through Save Garage, not yet on a PS5).${open.length ? ` Open already: ${open.map((p) => esc(p.name)).join(", ")}.` : ""}</p><div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="reopensets">Reopen 3 sets (${ready.slice(0, 3).map((p) => `${esc(p.name)}: ${esc(p.label)}`).join("; ")})</button></div>` : ""; })()}`; })() : ""}${items(l)}</div>`;
   return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
 <p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage). Open a line to see each item and what this save says about it; where a line can be done item by item, tick the ones you want and press Complete ticked. Rewards, trophies and prize money aren't given. Experimental: keep your original zip.</p>
@@ -1349,6 +1396,8 @@ async function download() {
 }
 
 const OPTS = {}; // big vehicle lists are filled in when their menu opens
+document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d || !d.classList || !d.classList.contains("citems")) return; S.compOpen = S.compOpen || new Set();
+  if (!d.open) { S.compOpen.delete(d.dataset.key); return; } S.compOpen.add(d.dataset.key); const b = d.querySelector(".cbody"); if (b && !b.innerHTML) b.innerHTML = compBody(cur(), d.dataset.key); }, true);
 document.addEventListener("toggle", (ev) => { const d = ev.target; if (d && d.dataset && d.dataset.mkey) { S.mOpen = S.mOpen || new Set(); d.open ? S.mOpen.add(d.dataset.mkey) : S.mOpen.delete(d.dataset.mkey); } }, true);
 document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open || !d.querySelectorAll) return;
   d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || vehOpts(k); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
@@ -1425,7 +1474,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "phoneapps") { edit(S.file, (js) => { const n = G6.unlockPhoneApps(js); return `Phone apps unlocked on ${n} phone${n === 1 ? "" : "s"}`; }); }
   else if (t.dataset.act === "fixrecnums") { edit(S.file, (js) => { const n = G6.fixRecNums(js); return `${n} car${n === 1 ? "" : "s"} given a record number of ${n === 1 ? "its" : "their"} own`; }); }
   else if (t.dataset.act === "fixserials") { edit(S.file, (js) => { const r = G6.fixStandoutSerials(js); return `${r.length} serial${r.length === 1 ? "" : "s"} fixed`; }); }
-  else if (t.dataset.act === "encreset") { const hs = [...document.querySelectorAll(".encpick:checked")].map((x) => Number(x.value)); if (!hs.length) { note("Tick an encounter first"); return; } edit(S.file, (js) => { const n = G6.resetEncounters(js, hs); return n ? `Brought back ${hs.length} encounter${hs.length === 1 ? "" : "s"} (${n} cooldown record${n === 1 ? "" : "s"} set to 0)` : "Nothing was locked"; }); }
+  else if (t.dataset.act === "encreset") { const hs = [...document.querySelectorAll(".encpick:checked")].map((x) => Number(x.value)); if (!hs.length) { note("Tick an encounter first"); return; } edit(S.file, (js) => { const n = G6.resetEncounters(js, hs); return n ? `Brought back ${hs.length} encounter${hs.length === 1 ? "" : "s"} (${n} cooldown entr${n === 1 ? "y" : "ies"} cleared)` : "Nothing was locked"; }); }
   else if (t.dataset.act === "carchrome") { const n = Number(t.dataset.n), on = t.dataset.on === "1"; edit(S.file, (js) => { G6.setChromeRims(js, n, on); return on ? "Chrome rims written (experimental)" : "Chrome rims off"; }); }
   else if (t.dataset.act === "carcoal") { const n = Number(t.dataset.n), on = t.dataset.on === "1"; edit(S.file, (js) => { G6.setRollCoal(js, n, on); return on ? "Roll coal on (experimental)" : "Roll coal off"; }); }
   else if (t.dataset.act === "carkit") { const n = Number(t.dataset.n), on = t.dataset.on === "1", k = t.dataset.k; edit(S.file, (js) => { const r = G6.setCarAddon(js, n, k, on); return `${r.label}: ${on ? "on" : "off"} (experimental)`; }); }
@@ -1444,7 +1493,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); const w = gr === "all" ? G6.shopStepsPending(js) : []; return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? " (story clothes left out)" : gr === "story" ? " (story clothes)" : ` (${gr})`}${w.length ? `. Not finished yet: ${w.join(", ")}; if its shop step finds nothing to sell, Undo this` : ""}`; }); }
   else if (t.dataset.act === "uwear" || t.dataset.act === "uoff") { const who = t.dataset.who, which = t.dataset.which, it = t.dataset.act === "uwear" ? Number($(`#uw-${who}-${which}`).value) : 0, nm = who === "lucia" ? "Lucia" : "Jason";
     edit(S.file, (js) => { const r = G6.setUnderwear(js, who, which, it); return it ? `${nm}: now wearing ${r.name}${r.removed ? " (swapped)" : ""}${r.addedToCloset ? ", added to the closet" : ""}` : `${nm}: underwear ${which} taken off`; }); }
-  else if (t.dataset.act === "loc") { const [x, y, z] = ["#locx", "#locy", "#locz"].map((q) => $(q).value); edit(S.file, (js) => { const l = G6.setLocation(js, x, y, z); return `Spawn point set to ${l.spawn.x}, ${l.spawn.y}, ${l.spawn.z} (player moved with it)`; }); }
+  else if (t.dataset.act === "loc") { const [x, y, z] = ["#locx", "#locy", "#locz"].map((q) => $(q).value); edit(S.file, (js) => { const l = G6.setLocation(js, x, y, z); return `Spawn point set to ${l.spawn.x}, ${l.spawn.y}, ${l.spawn.z} (player moved with it)${l.renewed ? "; the save's date was renewed, because the game ignores the spot on an old save" : ""}`; }); }
   else if (t.dataset.act === "locpreset") { const [x, y, z] = t.dataset.xyz.split(","); $("#locx").value = x; $("#locy").value = y; $("#locz").value = z; }
   else if (t.dataset.act === "takeoff") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: took off ${G6.takeOff(js, who, it)}`); }
   else if (t.dataset.act === "barechest") { const who = t.dataset.who; edit(S.file, (js) => { const n = G6.bareChest(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: bare chest, took ${n} top piece${n === 1 ? "" : "s"} off the worn outfit`; }); }
@@ -1466,12 +1515,12 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
-  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
+  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${whoRec(r)}: added ${x.label} ammo × ${x.qty}`; }); }
     else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, String(to).startsWith("outside") ? to : Number(to), Date.now(), lk || $("#addver").value); return `${G6.vehicles(js).length > 30 ? "Over 30 vehicles: the phone shows only 30. " : ""}Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); const to = $(`#regwho-${n}`) ? $(`#regwho-${n}`).value : "outside"; edit(S.file, (js) => { const x = G6.registerVehicle(js, n, Date.now(), to); return `Registered ${x.model} to ${x.who}${x.untracked ? `, ${x.untracked} tracker removed` : ""} (experimental)`; }); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
-    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
+    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `${whoRec(r)}: filled to a full load (${done.join(", ")})` : `${whoRec(r)}: already full`; });
   } else if (t.id === "undo") undo();
   else if (t.id === "reset") { S.work = {}; S.log = []; S.undo = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); savedFlash(); }
@@ -1480,6 +1529,9 @@ document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
   if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
+  else if (t.classList.contains("wkok")) { S.wkOk = t.checked; panel(); }
+  else if (t.classList.contains("wkoff")) { S.wkOff = t.checked; panel(); }
+  else if (t.classList.contains("wkspot")) { const id = t.value, on = t.checked, key = t.dataset.key; edit(S.file, (js) => { const r = G6.setScan(js, key, id, on); return `${key === "waink" ? "WAiNK" : "Underwater"}: ${r.name} ${r.on ? "marked scanned" : "back to not scanned"} (${r.count} of ${r.total})`; }); }
   else if (t.id === "swon") { S.swOn = t.checked; panel(); }
   else if (t.id === "swspoil") { S.swSpoil = t.checked; panel(); }
   else if (t.id === "keeparmour") { try { localStorage.setItem(ARMOUR_KEY, t.checked ? "1" : "0"); } catch (e) {} note(t.checked ? "Bulletproof cars will be re-armoured when a save opens" : "Armour is left as the game saved it", "good"); }
@@ -1497,7 +1549,7 @@ document.addEventListener("change", (ev) => {
   else if (a === "relationship") edit(S.file, (js) => { G6.setRelationship(js, t.value); return `Relationship → ${t.value}`; });
   else if (a === "time") { const m = /^(\d{1,2}):(\d{2})$/.exec(t.value.trim()); edit(S.file, (js) => { if (!m) throw new Error("use hh:mm"); G6.setTime(js, +m[1], +m[2]); return `Time of day → ${t.value}`; }); }
   else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
-  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
+  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmoCapped(js, r, i, t.value); return `${whoRec(r)} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
   else if (a === "carwear") { const n = Number(t.dataset.n), pl = t.dataset.place, lv = Number(t.value); edit(S.file, (js) => { G6.setCarWear(js, n, pl, lv); return `Wear: ${pl === "*" ? "everything" : pl || "whole car"} set to ${["rusty", "worn", "tarnished", "used", "clean"][lv]} (experimental)`; }); }
   else if (a === "carlight") { const n = Number(t.dataset.n), k = t.dataset.k, w = t.value; edit(S.file, (js) => { const r = G6.setCarLight(js, n, k, w); return `${r.label}: ${w ? (r.list.find((x) => x[0] === w) || [, w])[1] : "no tint"} (experimental)`; }); }
   else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
@@ -1509,6 +1561,7 @@ document.addEventListener("input", (ev) => {
   if (ev.target.id === "amount") preview();
   else if (ev.target.id === "vq") { S.vq = ev.target.value; filterCars(); }
   else if (ev.target.id === "shopq") { S.shop.q = ev.target.value; filterShop(); }
+  else if (ev.target.classList.contains("wkq")) { const key = ev.target.dataset.key; (S.wkQ = S.wkQ || {})[key] = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(() => { if (S.tab !== "complete") return; const at = ev.target.selectionStart; panel(); const n = document.querySelector(`.wkq[data-key="${key}"]`); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 200); }
   else if (ev.target.id === "swq") { S.swQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(() => { if (S.tab !== "switches") return; const at = ev.target.selectionStart; panel(); const n = $("#swq"); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 200); }
   else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
 });
@@ -1521,9 +1574,9 @@ document.addEventListener("submit", (ev) => {
     const r = S.rec, k = S.acct;
     const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
     edit(S.file, (js) => {
-      if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
+      if (k === "cash") { const x = G6.setCash(js, r, v); return `${whoRec(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
       const x = G6.setAccount(js, r, k, v, { big: k === "checking" && $("#bigbank") && $("#bigbank").checked });
-      return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
+      return `${whoRec(r)} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
     });
     $("#amount").value = ""; preview();
   } else if (id === "findform") {

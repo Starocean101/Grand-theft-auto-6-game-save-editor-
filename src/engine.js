@@ -566,6 +566,8 @@ const G6 = (() => {
     });
     return rows;
   }
+  /* An amount above the full load is written as the full load, which is what the game would make of it. */
+  function setAmmoCapped(js, rec, i, qty) { const a = ammo(js, rec).find((x) => x.i === Number(i)), q = Number(String(qty).replace(/[$,_\s]/g, "")); return setAmmo(js, rec, i, a && a.full && q > a.full ? a.full : qty); }
   function setAmmo(js, rec, i, qty) { return setValue(js, pedPath(js, rec, K.QTY).concat(i), qty); }
   // Ammo types seen in real saves (item in slot slotid_ammo under the character's ammo container).
   const SLOT_AMMO = joaat("slotid_ammo");
@@ -576,18 +578,20 @@ const G6 = (() => {
   /* A full load of each type. The game cuts anything above it back to this when it loads the save (Save Garage tested
      9,999 rounds on a PS5; StarOcean101's 999 came back as full loads too), and nothing raises it. Published figures,
      or what a full refill leaves in a real save (Save Garage 1.36's table). */
-  const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200, ammo_special_stun: 12 }; // stun charges: Vice Editor's stack limit
+  const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200, ammo_special_stun: 12,
+    ammo_thrown_grenade: 5, ammo_thrown_bomb: 5, ammo_molotov: 5, ammo_thrown_flashbang: 5, ammo_special_flare: 6, ammo_launched_spear: 10, ammo_launched_grenade: 12, ammo_launched_rpg: 5 }; // thrown and special ones: a PS5 cut 9,999 back to these (Save Garage 1.70.0, #617, StackTheFennec)
   const AMMO_FULL_H = new Map(Object.entries(AMMO_FULL).map(([k, v]) => [joaat(k) >>> 0, v]));
   function ammoFull(hash) { return AMMO_FULL_H.get(hash >>> 0); }
   function fillAmmo(js, rec) { const out = []; ammo(js, rec).forEach((a) => { const h = a.hash !== undefined ? a.hash : a.item, f = ammoFull(h); if (f && Number(a.qty) < f) { setAmmo(js, rec, a.i, f); out.push(`${a.label} ${f}`); } }); return out; }
-  function ammoTypes() { return AMMO_TYPES; }
+  function ammoTypes() { return AMMO_TYPES.map((a) => ({ ...a, full: ammoFull(a.hash) })); }
   function missingAmmo(js, rec) {
     const v = invRaw(js, rec), have = new Set();
     for (let i = 0; i < v.n(); i++) if (v.slot(i) === SLOT_AMMO) have.add(v.item(i));
-    return AMMO_TYPES.filter((a) => !have.has(a.hash));
+    return ammoTypes().filter((a) => !have.has(a.hash));
   }
   function addAmmo(js, rec, hash, qty) {
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > 9999) throw new Error("enter an amount from 1 to 9,999");
+    if (ammoFull(hash)) qty = Math.min(qty, ammoFull(hash));
     const v = invRaw(js, rec);
     let tpl = -1;
     for (let i = 0; i < v.n(); i++) if (v.slot(i) === SLOT_AMMO) { tpl = i; if (v.item(i) === hash >>> 0) throw new Error("that ammo is already there; change its amount instead"); }
@@ -1580,19 +1584,20 @@ const G6 = (() => {
      one record per index. 0xFFFFFFFF never ends; 0 lets the game start the encounter again. Only those ExpireTimes are
      written; nothing is added, removed or moved. Names are joaat of the script name. */
   const ENC_SEC = 0x749dffa7, ENC_NEVER = 0xffffffff;
-  const ENC_NAMES = { 0x3a4319f1: ["Dumpster Lawyer", "xbox"], 0x8cb946ac: ["The VR guy (Key Lento house)", "ps5"],
+  const ENC_NAMES = { 0x8cb946ac: ["The VR guy (Key Lento house)", "ps5"],
     0xd5258221: ["Backseat hold-up (carjacker wants a ride)"], 0x7a1df6cc: ["Partner wants a lift to work"], 0x2ae53d60: ["Stuck vehicle"],
     0xe94f3148: ["Mobility scooter mugging"], 0xc9bd000b: ["Gang execution"], 0xf37467e0: ["Separated couple"], 0x6aa9bfb8: ["Emergency landing"],
     0x9055121a: ["ATM mugging"], 0xd75ebaa9: ["Boat disaster"], 0x4688e4a2: ["Gas fill-up"], 0xbb9599e4: ["Yard sale (Keys)"],
     0x822fd795: ["Stunt influencer"], 0x2af71dd2: ["Drive-by"], 0x767db466: ["Busybody neighbour"], 0xdea69078: ["Nervous clerk"],
     0xab4596f9: ["Mistaken valet"], 0x6a20753b: ["Armored car robbery"], 0xf0e8fc3e: ["Gang initiation (man beaten on the ground)"] };
+  const DUMPSTER = 0x3a4319f1; // shown on the Switches tab, look only (StarOcean101's wish): never offered to bring back
   function encPath(js, k) { const i = js.codeIndex(ENC_SEC); return i < 0 ? null : ["CodeSaveBlocks", i, K.WRAP, `$${hex8(ENC_SEC)}`, "$0x4eaa5ba8", k, "$data"]; }
   function encounters(js) {
     const fc = js.block(ENC_SEC), c = fc && fc.$0x4eaa5ba8; if (!c || !c.$0x126c38b0 || !c.$0x3fe7456c) return null;
     const F = arr(c.$0x126c38b0.$data), E = arr(c.$0x3fe7456c.$data); if (F.length !== E.length) return null;
     const m = new Map(); F.forEach((f, i) => { const h = f >>> 0, r = m.get(h) || { hash: h, records: 0, never: 0 }; r.records++; if ((E[i] >>> 0) === ENC_NEVER) r.never++; m.set(h, r); });
     const named = [], other = { families: 0, never: 0 };
-    for (const r of m.values()) { const n = ENC_NAMES[r.hash]; if (n) named.push({ ...r, name: n[0], tested: n[1] || "" }); else if (r.never) { other.families++; other.never += r.never; } }
+    for (const r of m.values()) { const n = ENC_NAMES[r.hash]; if (r.hash === DUMPSTER) continue; if (n) named.push({ ...r, name: n[0], tested: n[1] || "" }); else if (r.never) { other.families++; other.never += r.never; } }
     named.sort((a, b) => (b.tested ? 1 : 0) - (a.tested ? 1 : 0) || a.name.localeCompare(b.name));
     return { named, other }; }
   function resetEncounters(js, hashes) {
@@ -1606,6 +1611,22 @@ const G6 = (() => {
      ActiveContentTags 87fcfc4b: TagId $0x964561c1 and an expiry $0xc4a17a2d (game clock seconds, 0 = no end). */
   let SWITCHES = { groups: [], named: {} };
   function setSwitches(d) { if (d && Array.isArray(d.groups)) SWITCHES = d; }
+  /* Street encounters, look only: what the save holds for each kind (Cooldowns 749dffa7: FamilyCooldowns records with variation
+     $0x2db5fcdb and end $0x3fe7456c; FamilyEngagement 4355c489 with how often it drew the player in, $0xda3b659a). Names:
+     data/switches.json "events", where joaat matches one. The Dumpster Lawyer's parts are variations 0 to 2; 2 came with
+     StarOcean101's hiding in the dumpster (22 Dec 2026), 0 in Chapter 1, and 1 is the one between (AnthonyDB90's report). */
+  const LAWYER_PARTS = [[0, "First meeting: he wants something for his nerves"], [1, "The cigarette"], [2, "Hiding in his dumpster"]], LAWYER_KIT = 0x9e7557a0;
+  function streetEvents(js) {
+    const b = js.block(ENC_SEC), c = b && b.$0x4eaa5ba8, g = b && b.$0x4355c489; if (!c || !c.$0x126c38b0 || !c.$0x3fe7456c || !c.$0x2db5fcdb) return null;
+    const F = arr(c.$0x126c38b0.$data).map((x) => x >>> 0), E = arr(c.$0x3fe7456c.$data).map((x) => x >>> 0), V = arr(c.$0x2db5fcdb.$data).map(Number), now = gameClock(js), m = new Map(), names = SWITCHES.events || {};
+    if (F.length !== E.length || F.length !== V.length) return null;
+    const of = (h) => { if (!m.has(h)) { const n = names[hex8(h).slice(2)]; m.set(h, { code: hex8(h).slice(2), script: n ? n[0] : "", name: n ? n[1] : "", met: 0, locked: 0, timed: 0, parts: new Set() }); } return m.get(h); };
+    F.forEach((h, i) => { const r = of(h); r.parts.add(V[i]); if (E[i] === ENC_NEVER) r.locked++; else if (E[i]) r.timed++; });
+    if (g && g.$0x126c38b0 && g.$0xda3b659a) { const N = arr(g.$0x126c38b0.$data), M = arr(g.$0xda3b659a.$data); N.forEach((h, i) => { of(h >>> 0).met = Number(M[i]) || 0; }); }
+    const L = m.get(DUMPSTER); let kit = null; try { const u = unlockStates(js).get(LAWYER_KIT); kit = u === undefined ? null : typeof u === "object" ? u.state : u; } catch (e) {}
+    return { list: [...m.values()].sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || a.name.localeCompare(b.name)),
+      lawyer: { met: L ? L.met : 0, parts: LAWYER_PARTS.map(([v, label]) => ({ label, on: !!L && L.parts.has(v) })), kit } };
+  }
   function gameClock(js) { const b = js.block(0x765fb4e3); if (!b) return 0; // SimpleVariables; the month counts from 0
     const v = [b.$0x9ebbbabf, b.$0xbb64a995, b.$0xdbcb068b, b.$0xc8893d05, b.$0xfb8c5018, b.$0xae65d6cb].map(Number); return v.every(Number.isFinite) ? Date.UTC(...v) / 1000 : 0; }
   function activeTags(js) { const b = js.block(0x8496351d), L = b && b.$0x87fcfc4b; if (!Array.isArray(L)) return null;
@@ -2543,6 +2564,35 @@ const G6 = (() => {
     const T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"]), n = markFound(T, WATCHES.filter(pick), { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 });
     if (!n) return 0; T.save(); se.add("numcollected", "collectibles", ST_OWNER, n); se.put(TP, "styles", ST_OWNER, pct32(lineValue(se, "styles", 70) + n, 70)); return n;
   }
+  /* WAiNK scans and underwater discoveries, one spot at a time. A real scan writes (save time, 5) on the spot's entry in the
+     unique collectibles and raises its line (1% for a WAiNK spot, 1 of 33 for an underwater one); it adds nothing to the
+     collectibles count (StarOcean101's PS5 saves of 1 to 8 Dec 2026: Badger R&D Tower, Nuestra Senora del Ocio).
+     It also sets one of the 122 bits of the map category a452f0bf (WAiNK landmarks, curiosities and sculptures, and the
+     underwater discoveries); which bit belongs to which spot isn't known for all of them, so the map marker isn't written.
+     Never here: Wyman's shells, the 1010 murals and Kenton's treasures. */
+  let WAINK = { types: [], spots: [] };
+  function setWainkData(d) { if (d && Array.isArray(d.spots)) WAINK = d; }
+  const SCAN_COLS = ["$0x2c99b768", "$0xa7cc5745", "$0xcab27d5f"], UNDERWATER = 5;
+  const SCAN_LINES = { waink: { is: (t) => t !== UNDERWATER, line: "wainklocations", of: 100, what: "a WAiNK spot" }, underwater: { is: (t) => t === UNDERWATER, line: 0x3c1ff692, of: 33, what: "an underwater discovery" } };
+  const scanNote = (type, name) => (type === 3 || type === 4 ? "starts a quest" : /^Nuestra Se/.test(name) ? "Kenton's wreck" : "");
+  function scanSpots(js, key) {
+    const L = SCAN_LINES[key]; let T, se; if (!L) return null; try { T = collTable(js, "$0xbc515b02", SCAN_COLS); se = new StatEdit(js); } catch (e) { return null; }
+    const list = WAINK.spots.filter((s) => L.is(s[0])).map(([type, name, area, x, y, id]) => { const i = (T.pos.get(parseInt(id, 16) >>> 0) || [])[0];
+      return { id, type, name, area, x, y, here: i !== undefined, on: i !== undefined && Number(T.c.$0xcab27d5f[i]) === 5, note: scanNote(type, name) }; });
+    if (!list.some((x) => x.here)) return null;
+    return { key, types: WAINK.types.map((name, i) => ({ i, name })).filter((t) => L.is(t.i)), list, on: list.filter((x) => x.on).length, story: se.get(TP, "story", ST_OWNER, null) };
+  }
+  function setScan(js, key, id, on) {
+    const L = SCAN_LINES[key], spot = L && WAINK.spots.find((s) => s[5] === id && L.is(s[0])); if (!spot) throw new Error(`that isn't ${L ? L.what : "a scan spot"}`);
+    const T = collTable(js, "$0xbc515b02", SCAN_COLS), at = T.pos.get(parseInt(id, 16) >>> 0) || [], se = new StatEdit(js);
+    if (at.length !== 1) throw new Error(`${spot[1]} isn't in this save's list`);
+    const i = at[0], was = Number(T.c.$0xcab27d5f[i]);
+    if (was !== 0 && was !== 5) throw new Error(`${spot[1]} is in a state the editor doesn't know`);
+    if ((was === 5) !== !!on) { T.c.$0xa7cc5745[i] = on ? String(saveTime(js)) : "0"; T.c.$0xcab27d5f[i] = on ? "5" : "0"; T.save(); }
+    const all = WAINK.spots.filter((s) => L.is(s[0])), n = all.filter((s) => (T.pos.get(parseInt(s[5], 16) >>> 0) || []).some((j) => Number(T.c.$0xcab27d5f[j]) === 5)).length;
+    se.put(TP, L.line, ST_OWNER, pct32(Math.min(n, L.of), L.of)); finishEdit(js, se);
+    return { name: spot[1], on: !!on, count: n, total: all.length };
+  }
   /* Card items (Save Garage 1.62.0 engine/collectibles2.py CARD ITEMS + carddata.py, NotHGM, GPL-3.0 with NOTICE terms;
      GitHub #121, #403). A picked-up card is two things: its collectible entry (found) and its card item in a pocket, a
      main-list row at slotid_pocket under the character, quantity 1. The item is what the safe house shows and what can
@@ -2683,26 +2733,36 @@ const G6 = (() => {
   }
   /* Each checklist line's own items, with what this save says about each (view), and which can be ticked one by one. */
   const pretty = (x) => String(x).replace(/^discoverable_name_|^weaponkit_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const PICKABLE = new Set(["meditation", "hoops", "videogames", "racechallenges", "pool", "minigolf", "drones", "challenges", "animals", "weapons", "vehicles", "magazines", "styles", "cardsets", "bankjobs", "paydayloans", "smashngrabs", "stickups", "vaults"]);
+  const PICKABLE = new Set(["meditation", "hoops", "videogames", "racechallenges", "pool", "minigolf", "drones", "challenges", "animals", "weapons", "vehicles", "magazines", "styles", "cardsets", "bankjobs", "paydayloans", "smashngrabs", "stickups", "vaults", "stunts"]);
+  const VENUE_NAMES = { pooldelights: "Delights Cabaret Club", poolkowaachobee: "Kowaachobee", poolrustyanchor: "Rusty Anchor", poolskeetersbar: "Skeeter's Bar", poolthethirstywolf: "The Thirsty Wolf", poolzoticos: "Zotico's" };
+  const GANG_NAMES = { criminal: "Fronts and other criminals", koltandassociates: "Kolt & Associates", san4san: "San4San", finalchapter: "Final Chapter", guardiabrothers: "Guardia Brothers", kingfishers: "Kingfishers", lapolillanegra: "La Polilla Negra", m7: "M7", ptty: "PTTY" };
+  const cardLabel = (h, i) => { const c = CARD_ITEMS[h]; return c ? `${CARD_TEAMS[c[1]] || c[1]}: ${CARD_SHOWN[h] || c[3]}` : `Card ${i + 1}`; };
+  /* Names and places for the checklist's items (data/progress_names.json). */
+  let PNAMES = {};
+  function setProgressNames(d) { PNAMES = d || {}; }
+  const pn = (kind, h, fb) => { const v = (PNAMES[kind] || {})[typeof h === "number" ? hex8(h).slice(2) : /^[0-9a-f]{8}$/.test(h) ? h : hex8(joaat(h)).slice(2)]; return v || fb; };
+  const word = (x) => (PNAMES.words || {})[x] || pretty(x);
+  const COUNTY = { vicedale: "Vice-Dale", mariana: "Mariana", lummox: "Lummox", kelly: "Kelly", leonard: "Leonard" };
+  const uniqueState = (js) => { let T = null; try { T = collTable(js, "$0xbc515b02", ["$0x2c99b768", "$0xcab27d5f"]); } catch (e) {} return (h) => !!T && (T.pos.get(parseInt(h, 16) >>> 0) || []).some((j) => [5, 7].includes(Number(T.c.$0xcab27d5f[j]))); };
   function completionItems(js, key) {
     const se = new StatEdit(js), H = (h) => (typeof h === "number" ? hex8(h).slice(2) : h);
     const nm = (h, fb) => { const x = typeof h === "number" ? name(h >>> 0) : null; return x ? pretty(x) : fb; };
     let items = null;
-    if (key === "meditation") items = MED_SPOTS.map((h, i) => ({ id: h, label: `Meditation spot ${i + 1}`, done: !!se.get(MED_BASE, h) }));
-    else if (key === "hoops") items = Array.from({ length: 100 }, (_, n) => ({ id: n, label: `Hoop ${n + 1} · ${pretty((HOOP_COUNTY[n] || "").replace("basketballhoops", "").replace("county", ""))} County`, done: !!se.get("hoopscored", `basketballhoop${n}`, ST_OWNER, false) }));
-    else if (key === "videogames") items = ARCADE_GAMES.map((g) => ({ id: g, label: pretty(g.replace("arcadegame", "")), done: !!se.get("started", 0, g) }));
-    else if (key === "races") items = RACE_IDS.map((r, i) => ({ id: r, label: nm(r, `Race ${i + 1}`), done: se.get("raceswon", r) > 0 }));
+    if (key === "meditation") items = MED_SPOTS.map((h, i) => ({ id: h, label: pn("meditation", h, `Meditation spot ${i + 1}`), done: !!se.get(MED_BASE, h) }));
+    else if (key === "hoops") items = Array.from({ length: 100 }, (_, n) => ({ id: n, label: `Hoop ${n + 1} · ${COUNTY[(HOOP_COUNTY[n] || "").replace("basketballhoops", "").replace("county", "")] || "?"} County${((PNAMES.hoops || {})[n] || [])[0] ? ` · ${PNAMES.hoops[n][0]}` : ""}`, done: !!se.get("hoopscored", `basketballhoop${n}`, ST_OWNER, false) }));
+    else if (key === "videogames") items = ARCADE_GAMES.map((g) => ({ id: g, label: word(g.replace("arcadegame", "")), done: !!se.get("started", 0, g) }));
+    else if (key === "races") items = RACE_IDS.map((r, i) => ({ id: r, label: pn("races", r, "Race not identified yet"), done: se.get("raceswon", r) > 0 }));
     else if (key === "racechallenges") items = RACE_CHALLENGES.map((c, i) => { const m = se.get("highestmedal", c, ST_OWNER, 0), lower = m < MEDAL.GOLD ? medalName(m) : "";
-      return { id: c, label: (typeof c === "string" ? pretty(c) : nm(c, `Race challenge ${i + 1}`)) + (lower ? ` (${lower})` : ""), done: m >= MEDAL.GOLD }; });
+      return { id: c, label: pn("racechallenges", c, typeof c === "string" ? pretty(c) : nm(c, `Race challenge ${i + 1}`)) + (lower ? ` (${lower})` : ""), done: m >= MEDAL.GOLD }; });
     else if (key === "shootingranges") items = SR_COURSES.map(([v, r, t]) => { const m = se.get("highestmedal", t, r, 0), lower = m < MEDAL.GOLD ? medalName(m) : "";
-      return { id: `${r}|${t}`, label: `${pretty(v)} · ${pretty(r.replace(v, "").replace("range", ""))} · ${t}${lower ? ` (${lower})` : ""}`, done: m >= MEDAL.GOLD }; });
-    else if (key === "pool") items = POOL_VENUES.map((v, i) => ({ id: v, label: typeof v === "string" ? pretty(v.replace("pool", "")) : `Venue ${i + 1}`, done: !!se.get(0x68ea5b9f, v) }));
-    else if (key === "minigolf") items = ["frontieradventuregolf", "kinggatoradventuregolf"].map((o) => ({ id: o, label: pretty(o.replace("adventuregolf", " Adventure Golf")), done: !!se.get("coursecompleted", 0, o) }));
-    else if (key === "drones") items = DRONE_VENUES.map((v) => ({ id: v, label: `${pretty(v)} · 3 routes`, done: ["routea", "routeb", "routec"].every((r) => se.get("completionstate", r, v)) }));
+      return { id: `${r}|${t}`, label: `${pretty(v)} · ${word(r.replace(v, "").replace("range", ""))} · ${t}${lower ? ` (${lower})` : ""}`, done: m >= MEDAL.GOLD }; });
+    else if (key === "pool") items = POOL_VENUES.map((v, i) => ({ id: v, label: typeof v === "string" ? VENUE_NAMES[v] || pretty(v.replace("pool", "")) : pn("pool", v, `Venue ${i + 1}`), done: !!se.get(0x68ea5b9f, v) }));
+    else if (key === "minigolf") items = ["frontieradventuregolf", "kinggatoradventuregolf"].map((o) => ({ id: o, label: word(o.replace("adventuregolf", "")) + " Adventure Golf", done: !!se.get("coursecompleted", 0, o) }));
+    else if (key === "drones") items = DRONE_VENUES.map((v) => ({ id: v, label: `${word(v)} · 3 routes`, done: ["routea", "routeb", "routec"].every((r) => se.get("completionstate", r, v)) }));
     else if (key === "challenges") { const b = js.block(0x3000010d); items = []; (b && b.$0x0d01aa6b || []).forEach((set, si) => { const sid = parseInt(set.$0xe3232852.$data, 16) >>> 0; const ci = CH_CATS.indexOf(sid); if (ci < 0) return;
-      (set.$0x272d68ad || []).forEach((r, ri) => { const rid = r.$0xb96168ee && r.$0xb96168ee.$data ? parseInt(r.$0xb96168ee.$data, 16) >>> 0 : 0; items.push({ id: `${si}:${ri}`, label: nm(rid, `Category ${ci + 1} · challenge ${ri + 1}`), done: r.$0x5b6d61b8 === true }); }); }); }
-    else if (key === "animals") { const have = compListed(js, 1); items = COMP_ANIMALS.map((h) => ({ id: h, label: nm(parseInt(h, 16), `Animal ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
-    else if (key === "weapons") { const have = compListed(js, 5); items = COMP_WEAPONS.map(([h]) => ({ id: h, label: nm(parseInt(h, 16), `Weapon ${h}`), done: have.has(parseInt(h, 16) >>> 0) })); }
+      (set.$0x272d68ad || []).forEach((r, ri) => { const rid = r.$0xb96168ee && r.$0xb96168ee.$data ? parseInt(r.$0xb96168ee.$data, 16) >>> 0 : 0; items.push({ id: `${si}:${ri}`, label: pn("challenges", rid, nm(rid, `Category ${ci + 1} · challenge ${ri + 1}`)), done: r.$0x5b6d61b8 === true }); }); }); }
+    else if (key === "animals") { const have = compListed(js, 1); items = COMP_ANIMALS.map((h) => ({ id: h, label: pn("animals", h, nm(parseInt(h, 16), `Animal ${h}`)), done: have.has(parseInt(h, 16) >>> 0) })); }
+    else if (key === "weapons") { const have = compListed(js, 5); items = COMP_WEAPONS.map(([h]) => ({ id: h, label: pn("weapons", h, nm(parseInt(h, 16), `Weapon ${h}`)), done: have.has(parseInt(h, 16) >>> 0) })); }
     else if (key === "vehicles") { const have = compListed(js, 3), seen = new Set(); items = [];
       for (const [page, , models] of COMP_PAGES) for (const m of models) { if (COMP_HELD.includes(m)) continue; const h = joaat(COMP_GAMENAME[m] || m) >>> 0, c = car(joaat(m)) || car(h); seen.add(h);
         items.push({ id: m, label: `${c ? c.name : pretty(m)} · ${page}`, done: have.has(h) }); }
@@ -2712,13 +2772,17 @@ const G6 = (() => {
     else if (key === "magazines" || key === "styles" || key === "cardsets") {
       const list = key === "magazines" ? MAGAZINES : key === "styles" ? WATCHES : CARDS.map((h) => parseInt(h, 16) >>> 0);
       let T = null; try { T = collTable(js, key === "cardsets" ? "$0xa474d047" : "$0xbc515b02", ["$0x2c99b768", "$0xcab27d5f"]); } catch (e) {}
-      items = list.map((h, i) => ({ id: key === "cardsets" ? CARDS[i] : h, label: key === "magazines" ? (MAG_LABELS[i] || `Magazine ${i + 1}`) : key === "styles" ? WATCH_LABELS[i] : nm(h, `Card ${i + 1}`), done: !!T && (T.pos.get(h >>> 0) || []).some((j) => Number(T.c.$0xcab27d5f[j]) === 5), here: !!T && T.pos.has(h >>> 0) }));
+      items = list.map((h, i) => ({ id: key === "cardsets" ? CARDS[i] : h, label: key === "magazines" ? pn("magazines", h, MAG_LABELS[i] || `Magazine ${i + 1}`) : key === "styles" ? pn("styles", h, WATCH_LABELS[i]) : cardLabel(CARDS[i], i), done: !!T && (T.pos.get(h >>> 0) || []).some((j) => Number(T.c.$0xcab27d5f[j]) === 5), here: !!T && T.pos.has(h >>> 0) }));
       items = items.filter((x) => x.here || x.done);
     }
     else if (ROB_LINES[key]) { const D = js.block(0x940e954d), st = new Map(((D && D.$0xe7c7e525) || []).map((e) => [parseInt(e.$0xacec22be.$data, 16) >>> 0, Number(e.$0x56df0684)]));
       const types = new Set(ROB_LINES[key][3]); const bit = key === "vaults" ? R_VAULT : R_FULL;
-      items = ROB_LOCS.filter(([, typ, large]) => (key === "vaults" ? large && ROB_TYPES[typ][1] === "bankrobbery" : types.has(typ))).map(([h, typ], i) => ({ id: h, label: `${pretty(typ)} location ${i + 1}`, done: !!((st.get(parseInt(h, 16) >>> 0) || 0) & bit) })); }
-    if (!items) return null;
+      items = ROB_LOCS.filter(([, typ, large]) => (key === "vaults" ? large && ROB_TYPES[typ][1] === "bankrobbery" : types.has(typ))).map(([h, typ], i) => ({ id: h, label: pn("rob", h, `${pretty(typ)} location ${i + 1}`), done: !!((st.get(parseInt(h, 16) >>> 0) || 0) & bit) })); }
+    else if (key === "stunts") items = STUNT_GROUPS.flatMap(([hs], g) => hs.filter((h) => se.has("completionstate", parseInt(h, 16) >>> 0)).map((h) => ({ id: h, label: pn("stunts", h, `${["Stunt jump", "Base jump", "Bridge or knife flight"][g]} ${h}`), done: !!se.get("completionstate", parseInt(h, 16) >>> 0) })));
+    else if (key === "gangs") items = Object.entries(PNAMES.gangs || {}).filter(([h]) => se.has("ganglocationcleared", 0, parseInt(h, 16) >>> 0)).map(([h, [n, g]]) => { const o = parseInt(h, 16) >>> 0, done = !!se.get("ganglocationcleared", 0, o); return { id: h, label: `${GANG_NAMES[g] || pretty(g)}: ${n}${!done && se.get("ganglocationdiscovered", 0, o, false) ? " (found)" : ""}`, done }; });
+    else if (key === "flamingos" || key === "kenton" || key === "playlists") { const on = uniqueState(js); items = Object.entries(PNAMES[key] || {}).map(([h, label]) => ({ id: h, label, done: on(h) })); }
+    if (!items || !items.length) return null;
+    if (["stunts", "gangs", "flamingos", "kenton", "stickups", "smashngrabs", "bankjobs", "paydayloans", "vaults", "cardsets"].includes(key)) items.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
     return { key, pickable: PICKABLE.has(key), items: items.map((x) => ({ id: String(x.id), label: x.label, done: !!x.done })) };
   }
   /* Stunts up to a number (PS5-tested, Dec 2026: 300 stunts written this way unlocked Cunning Stunts, 250 of any type, as
@@ -3389,7 +3453,12 @@ const G6 = (() => {
     const ped = [t[0] + L.x - L.spawn.x, t[1] + L.y - L.spawn.y, t[2] + L.z - L.spawn.z];
     put(spawnPath(js).concat("$0xdee94c27", "$0x2118c848"), t);
     put(["CodeSaveBlocks", js.codeIndex(PSTATE), K.WRAP, `$${hex8(PSTATE)}`, "$0x0c928991"], ped);
-    return location(js);
+    /* The game drops the saved position when the save's real-world time is over 21 days away or in the future (Save Garage 1.70.0, read
+       from its script; tried on the author's PC). An older save is dated a day ago, not now, in case the console's clock is behind. */
+    const at = spawnPath(js).concat("$0xdee94c27", "$0xebeb1c7f"), now = Math.floor(Date.now() / 1000), DAY = 86400; let was = 0, renewed = false;
+    try { was = Number(js.text(at)); } catch (e) {}
+    if (was > 0 && (was < now - 7 * DAY || was > now)) { setValue(js, at, String(now - DAY)); renewed = true; }
+    return { ...location(js), renewed };
   }
   function setOutfit(js, who, outfitKey, preset, wear = true) {
     const O = outfits(js).find((x) => x.who === who);
@@ -3653,7 +3722,7 @@ const G6 = (() => {
     return entry.packed ? asavCodec().encrypt(data, entry.packed, progress) : data;
   }
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    setSwitches, switches, gameClock, readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    setWainkData, setProgressNames, scanSpots, setScan, streetEvents, setSwitches, switches, gameClock, readZip, writeZip, crc32, openEntry, exportEntry, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, setAmmoCapped, playerRecords,
     setGameNames, paintColor, setMissions, missions, armourLost, withRecordParts, writeRecord, copiedVersion, setRecordWordsData, carLooks, setCarLight, setChromeRims, setRollCoal, setCarAddon, plateShown, cardSetsPlan, reopenCardSets, setPlateRaw, setCardItems, cardItemsMissing, giveCardItems, moveCardItems, unlockStates, carWords, carWear, setCarWear, WEAR_LEVELS, carFuel, setCarFuel, removeVehicle, stuntsTo, recordParts, invRaw, encounters, resetEncounters, shopStepsPending, bulletproof, setBulletproof, phoneApps, unlockPhoneApps, gearUpPending, recNumClashes, fixRecNums, ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, repairJasonStrength, relationshipLevel, bodyState, repairBody, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, setStandoutRecipes, ganadoState, restoreGanado, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, gameStats, setGameStat, toFullRecord, fixParkingSlots, fixStandoutSerials, standoutSerials, setVehicleMods, setRims, vehicleMods, vehicleOwner, setOwner, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, setReadyOutfits, readyOutfits, setReadyOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
