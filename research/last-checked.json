@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-30",
+  "checked": "2026-12-31",
   "heads": {
     "CoreyLyu76/gta6-save-editor": "ae577a5ae6168e04953594868f4ee1d0e3042287",
     "Cuebert/gta6-save-editor": "c3d0f2c3d4f6780156377154fa7cb78673d19f27",
@@ -11,7 +11,7 @@
     "Light02d/GTA-VI-Save-Transfer": "7164acb3c0d6577249c7cebd68745bdaf293ef0b",
     "LilBigJP/ztrx-ps5-save-import": "b9b5593169a6c47b30afb0739e7a655f7c42db65",
     "NeonTideVI/neon-tide": "1c6c1c8e08edb1f26becac5f93bcd91f05cdabd5",
-    "Noamb15/gta6-ps5-to-victory": "17cb43de2fc374252f6bfe1ae428035ff0933dab",
+    "Noamb15/gta6-ps5-to-victory": "8af7fe915aee3fcf4ef1797b3463d854bca1ce98",
     "NotHGM/gta6-hash-database": "35ce734666acf316bfef1e82190b55a6ce314ad4",
     "NotHGM/save-garage": "4113549e9ddccd00e7b3485b0cc9c280ce18aa3a",
     "Twiggy4K/gta-vi-save-tools": "90f54dbe63e001d80c5243e0eadd094b9c9e881d",
@@ -33,7 +33,7 @@
     "luvycharm/matrix-GTA-IV-story-mode-editor": "9e2c6a79bdf0fae2cbce513b43fbbf97856d36e3",
     "Calvin600k/wysprit-mod-menu": "43ae2de600888e8c1192a9f8b9fccff66c55d953",
     "expcodes/save-garage": "2740dc02304e77296f329c8640db0dd16d676741",
-    "NexusRisen/Vice-Custom": "d7f475ecfe6935f3d2f19437e636630279371bf5",
+    "NexusRisen/Vice-Custom": "e52cc5f6695b8210e0d08adcabe91e2b4870810e",
     "htsecurity/HTransferPS5": "26ccc790c94c7ebfda720aaf78a9f58f65d4e5af",
     "Bigo47025/gta6-garage-tracker": "8b7eeff9edf89fe293e5b067a2257ff84ba2a0fe",
     "m0rhua/six-companion": "ef2ce52cf2d52f4f6c0a993a29bb0d1fb1ebac8b",
@@ -42,11 +42,11 @@
     "ll2Rawll/ViceCitySaves": "9d00a744e3bfd4a23418e7589b2f6f069c507e14",
     "dev-eds/unlocked-garage": "b4ee297f32b259cebaa839655a6088b53207cf06",
     "gugahartmann/Save2AI-GTA6": "7bb0f35b90e5dbfd393db34b05960e6e8255f4d2",
-    "SenjuWoo/GTA6-Save-Forge": "9913d53b1aa869d41db3d1ebb192aaf533603fa6",
+    "SenjuWoo/GTA6-Save-Forge": "5e23ce142dcc632dab3c0be565c8886ddaa9e937",
     "Stenda-Group/LeonidaSaveEditor": "7b1ffea9b85dec50a6037d3236df1a23227b735b",
     "NspxMiguel/FreeGarage": "4a30038ab810d938f28456f7811d02a3c0a0334a",
     "M4TDOA/LeonidaEditor": "5c505fd9244198e1d752906470f6190b652e3f46",
-    "Predatuh/Predatuh-Leoniduh-Edituh": "3c60186bcfde5a69ce6b0499b3780114391f06bc",
+    "Predatuh/Predatuh-Leoniduh-Edituh": "d4fca1636c2b09e118fff9313b1d5d07a3055a9b",
     "therym1br/gta6-vehicle-research": "e710ea3f32e7f816e022b0403d7d189d388a88b7",
     "kyoshinusr/KyoWorks": "4fcb64b3c2ea84a83cde6baf943e9cde37ca3569",
     "fmdhost/garage-pro-releases": "39f3a3d8fd418f5790b23f4b3c599e90d7e9cf0e",
@@ -66,6 +66,7 @@
     "ImWeeabooTrash/DriveBay": "80627968a9e9c54dbf5b26fd9bb4d7c819b90c2b",
     "dotxh/save-garage": "9551a67ffad089a91f76fa783fc3e059dbce4e65",
     "CrimsonFlam3s/VI-Region-Tool": "3a55e92ba28c947686e4c6de5106e1396e30e9ae",
-    "L0688/SaveGarage-Android": "d0e5dbb1424cb026ec6cc5dd973b4e7af4a00621"
+    "L0688/SaveGarage-Android": "d0e5dbb1424cb026ec6cc5dd973b4e7af4a00621",
+    "Boyley1996/LeonidaLabsSE": "a24e9b27b30bcfdb8c15d2bf9f0fa932049429ef"
   }
 }
